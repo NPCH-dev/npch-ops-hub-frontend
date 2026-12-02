@@ -4053,7 +4053,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                               ? renderSP02SectionBody(oIdx, sec.key, si, currentSp)
                               : `<div style="color:var(--fg3);font-size:12px">Not started yet.</div>`;
 
-            const isOpen = isActive || isDone; // active + done open
+            const isOpen = false; // all sections collapsed by default — click to expand
             html += `<div class="sp02-section" id="sp02sec_${sec.key}">
               <div class="sp02-section-header${isActive?' is-first':isDone?' is-active':''}" onclick="toggleSP02Section('${sec.key}')">
                 <span class="sp02-section-icon">${icon}</span>
