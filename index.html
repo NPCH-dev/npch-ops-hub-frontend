@@ -163,6 +163,25 @@ body {
 }
 .hdr-icon-btn:hover { background: var(--bg); color: var(--fg); }
 
+/* ── Dev Role Switcher ───────────────────────────────────────────────── */
+.dev-role-switcher {
+  display: flex; align-items: center; gap: 6px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 8px; padding: 4px 10px 4px 8px;
+  flex-shrink: 0;
+}
+.dev-role-switcher .dev-role-label {
+  font-size: 10px; font-weight: 700; letter-spacing: .6px;
+  color: var(--accent); text-transform: uppercase; white-space: nowrap;
+}
+.dev-role-switcher select {
+  background: transparent; border: none; outline: none; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--fg);
+  padding: 0; min-width: 120px;
+}
+.dev-role-switcher select option { background: var(--bg2); color: var(--fg); }
+
 /* ── Admin Mode toggle ───────────────────────────────────────────────── */
 #admin-mode-btn {
   display: none; /* hidden until admin role confirmed */
@@ -1589,6 +1608,22 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
     <span style="margin-left:auto;font-size:11px;background:var(--border);padding:1px 5px;border-radius:4px;flex-shrink:0;">⌘K</span>
   </div>
   <span id="hdr-greeting" style="font-size:13px;color:var(--fg2);white-space:nowrap;flex-shrink:0;"></span>
+  <!-- Dev Role Switcher — prototype testing only -->
+  <div class="dev-role-switcher" title="Dev mode: switch role perspective for testing">
+    <span class="dev-role-label">👤 Role</span>
+    <select id="dev-role-select" onchange="onDevRoleChange(this.value)">
+      <option value="management">Management</option>
+      <option value="head_of_delivery">Head of Delivery</option>
+      <option value="coord_manager">Coordination Manager</option>
+      <option value="coordination">Coordinator (own tasks)</option>
+      <option value="sales_manager">Sales Manager</option>
+      <option value="sales">Sales</option>
+      <option value="finance">Finance</option>
+      <option value="recruitment">Recruitment</option>
+      <option value="admin">Admin</option>
+      <option value="system">System</option>
+    </select>
+  </div>
   <div class="hdr-right">
     <button class="hdr-icon-btn" onclick="refreshPage()" title="Refresh">
       <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
@@ -6961,8 +6996,31 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
         function canAccess(page){ const r=PAGE_ACCESS[page]; return !r || r.includes(DEV_ROLE); }
         function canWrite(page){  const r=PAGE_WRITE[page];  return !r || r.includes(DEV_ROLE); }
+        // Role → workboard view config
+        const ROLE_BOARD_CONFIG = {
+          management:       { view: 'dept', dept: null },
+          admin:            { view: 'dept', dept: null },
+          head_of_delivery: { view: 'dept', dept: 'Coordination' },
+          coord_manager:    { view: 'dept', dept: 'Coordination' },
+          coordination:     { view: 'mine', dept: null },
+          sales_manager:    { view: 'dept', dept: 'Sales' },
+          sales:            { view: 'dept', dept: 'Sales' },
+          finance:          { view: 'dept', dept: 'Finance' },
+          recruitment:      { view: 'dept', dept: 'Recruitment' },
+          system:           { view: 'dept', dept: null },
+        };
+
+        // Map extended dev roles → canonical PAGE_ACCESS role
+        const ROLE_ACCESS_MAP = {
+          head_of_delivery: 'management',
+          coord_manager:    'coordination',
+          sales_manager:    'management',
+        };
+
         function setDevRole(r){
-          DEV_ROLE=r;
+          DEV_ROLE = ROLE_ACCESS_MAP[r] || r;
+          // Store original extended role for board config
+          window._devRoleKey = r;
           updateRoleUI();
           applyNavAccess();
           // Re-render costs if that tab is currently open
@@ -6970,6 +7028,32 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const costsBody = document.getElementById('od-costs-body');
             if(costsBody && costsBody.offsetParent !== null) renderCosts(currentOrderIdx);
           }
+          // Update workboard state if board is loaded
+          const cfg = ROLE_BOARD_CONFIG[r] || { view:'dept', dept:null };
+          if(typeof CK_VIEW !== 'undefined'){
+            CK_VIEW = cfg.view;
+            CK_DEPT_FILTER = cfg.dept;
+            // Sync view button active states
+            document.querySelectorAll('.ck-view-btn').forEach(b =>
+              b.classList.toggle('active', b.dataset.view === CK_VIEW));
+            if(typeof renderDeptSubtabs === 'function') renderDeptSubtabs();
+            if(typeof renderBoard === 'function' && typeof CK_LOADED !== 'undefined' && CK_LOADED) renderBoard();
+          }
+        }
+
+        function onDevRoleChange(r){
+          localStorage.setItem('npch_dev_role', r);
+          setDevRole(r);
+          // Update greeting / badge
+          const sel = document.getElementById('dev-role-select');
+          if(sel) sel.value = r;
+        }
+
+        function initDevRole(){
+          const saved = localStorage.getItem('npch_dev_role') || 'management';
+          const sel = document.getElementById('dev-role-select');
+          if(sel) sel.value = saved;
+          setDevRole(saved);
         }
         function canEdit(){ return ['coordination','admin','management'].includes(DEV_ROLE); }
 
@@ -10804,6 +10888,7 @@ window.addEventListener('load', () => {
   // Use URL hash if set, otherwise always start at cockpit
   const page = hashPage() || 'cockpit';
   if (checkAuth()) {
+    initDevRole();
     navigate(page);
     loadUser();
     updateNavBadges();
@@ -12182,14 +12267,24 @@ function ckUserRole() {
 }
 
 function ckCanSeeAllDepts() {
+  // In dev mode, use the extended role key for board config
+  const devKey = window._devRoleKey || '';
+  if (devKey) {
+    const cfg = (typeof ROLE_BOARD_CONFIG !== 'undefined') ? ROLE_BOARD_CONFIG[devKey] : null;
+    if (cfg) return cfg.dept === null; // null dept = sees all
+  }
   const r = ckUserRole();
-  // Unknown role (not yet loaded) → show all tabs; restricted only for known non-management roles
   const RESTRICTED = new Set(['coordination','finance','sales','recruitment']);
-  return !RESTRICTED.has(r); // management, admin, system, '' all get all tabs
+  return !RESTRICTED.has(r);
 }
 
 function ckUserDept() {
-  // Map role → department label (best-effort)
+  // In dev mode, use the extended role key for board config
+  const devKey = window._devRoleKey || '';
+  if (devKey && typeof ROLE_BOARD_CONFIG !== 'undefined') {
+    const cfg = ROLE_BOARD_CONFIG[devKey];
+    if (cfg) return cfg.dept;
+  }
   const MAP = { sales:'Sales', coordination:'Coordination', recruitment:'Recruitment',
                 finance:'Finance', management:'Management', admin:'Management' };
   return MAP[ckUserRole()] || null;
