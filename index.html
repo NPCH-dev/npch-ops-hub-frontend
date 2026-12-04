@@ -2934,6 +2934,25 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .od-substatus-tab.ss-future::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; border:1px solid var(--fg3); flex-shrink:0; }
         .od-substatus-tab.ss-viewing { background:rgba(255,255,255,.04); border-bottom-color:var(--fg) !important; color:var(--fg) !important; }
 
+        /* SP Context Bar — prev / current / next step strip below SLA timeline */
+        .sp-ctx-bar { display:flex; align-items:center; gap:0; padding:6px 16px 8px; background:color-mix(in srgb,var(--bg) 60%,var(--bg2)); border-bottom:1px solid var(--border); }
+        .sp-ctx-prev, .sp-ctx-next { background:none; border:none; font-size:11px; color:var(--fg3); cursor:pointer; padding:5px 10px; border-radius:6px; transition:all .15s; white-space:nowrap; flex-shrink:0; }
+        .sp-ctx-prev:hover, .sp-ctx-next:hover { background:rgba(255,255,255,.07); color:var(--fg); }
+        .sp-ctx-empty { width:80px; flex-shrink:0; }
+        .sp-ctx-arrow { color:var(--fg3); opacity:.35; padding:0 6px; font-size:14px; flex-shrink:0; }
+        .sp-ctx-current { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; }
+        .sp-ctx-id { font-size:10px; font-weight:700; color:var(--fg3); background:rgba(255,255,255,.07); padding:2px 7px; border-radius:4px; white-space:nowrap; }
+        .sp-ctx-name { font-size:12px; font-weight:600; color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .sp-ctx-badge { font-size:10px; font-weight:600; padding:2px 8px; border-radius:10px; white-space:nowrap; flex-shrink:0; }
+        .sp-ctx-badge--done    { background:rgba(52,211,153,.15); color:#34d399; }
+        .sp-ctx-badge--active  { background:rgba(251,191,36,.15);  color:#fbbf24; }
+        .sp-ctx-badge--future  { background:rgba(255,255,255,.07); color:var(--fg3); }
+
+        /* Sub-status panel content area */
+        .od-substatus-panels { padding:0; }
+        .od-substatus-panel  { display:none; }
+        .od-substatus-panel.ss-panel-active { display:block; }
+
         /* AI Insights Panel */
         .od-insights-body { padding:18px 20px; overflow-y:auto; flex:1; }
         .od-insight-card { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:14px 16px; margin-bottom:12px; }
@@ -3702,6 +3721,30 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             </div>`;
           }).join('');
 
+          // Prev / current / next SP context strip
+          const vSi    = viewingStepIdx >= 0 ? viewingStepIdx : currentSp;
+          const prevSP = vSi > 0 ? PROCESS_STEPS[vSi-1] : null;
+          const currSP = PROCESS_STEPS[vSi];
+          const nextSP = vSi < PROCESS_STEPS.length-1 ? PROCESS_STEPS[vSi+1] : null;
+          const ctxBadge = vSi < currentSp ? 'done' : vSi===currentSp ? 'active' : 'future';
+          const ctxLbl   = vSi < currentSp ? 'Completed' : vSi===currentSp ? 'In Progress' : 'Upcoming';
+
+          const ctxBar = `<div class="sp-ctx-bar">
+            ${prevSP
+              ? `<button class="sp-ctx-prev" onclick="viewStep(${vSi-1})">← ${prevSP.id} · ${prevSP.label}</button>`
+              : `<div class="sp-ctx-empty"></div>`}
+            <div class="sp-ctx-arrow">›</div>
+            <div class="sp-ctx-current">
+              <span class="sp-ctx-id">${currSP?.id||''}</span>
+              <span class="sp-ctx-name">${currSP?.label||''}</span>
+              <span class="sp-ctx-badge sp-ctx-badge--${ctxBadge}">${ctxLbl}</span>
+            </div>
+            <div class="sp-ctx-arrow">‹</div>
+            ${nextSP
+              ? `<button class="sp-ctx-next" onclick="viewStep(${vSi+1})">${nextSP.id} · ${nextSP.label} →</button>`
+              : `<div class="sp-ctx-empty"></div>`}
+          </div>`;
+
           el.innerHTML = `<div class="sla-tl-track">
             <div class="sla-tl-line"></div>
             <div class="sla-tl-fill" style="width:calc(${fillPct}% - 18px)"></div>
@@ -3710,7 +3753,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <div class="sla-tl-pct" title="Total Progress">
             <div class="sla-tl-pct-bar"><div class="sla-tl-pct-fill" style="width:${pct}%;background:${col}"></div></div>
             <span class="sla-tl-pct-lbl" style="color:${col};font-weight:700">${pct}%</span>
-          </div>`;
+          </div>
+          ${ctxBar}`;
         }
 
         // ── Ribbon ────────────────────────────────────────────────────────────
@@ -3743,23 +3787,38 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
           const o = currentOrderIdx >= 0 ? MOCK[currentOrderIdx] : null;
           const curSeqIdx = o ? STATUS_SEQUENCE.indexOf(o.status) : -1;
+          // Determine which tab to show initially: the order's current status (if in this SP),
+          // or the first status of this SP
+          const currentSp = o ? (STATUS_SP_IDX[o.status] ?? 0) : 0;
+          let initialKey = spGrp.statuses[0].key;
+          if(si === currentSp && o) initialKey = o.status;
+          else if(si < currentSp) initialKey = spGrp.statuses[spGrp.statuses.length-1].key; // last = completed
+
           let html = '';
           spGrp.statuses.forEach(s => {
             const sIdx = STATUS_SEQUENCE.indexOf(s.key);
             let cls = 'od-substatus-tab';
             if(sIdx < curSeqIdx) cls += ' ss-done';
-            else if(s.key === (o && o.status)) cls += ' ss-active ss-viewing';
+            else if(s.key === (o && o.status)) cls += ' ss-active';
             else cls += ' ss-future';
+            if(s.key === initialKey) cls += ' ss-viewing';
             html += `<button class="${cls}" onclick="switchSubStatus('${s.key}')" data-status="${s.key}">${s.label}</button>`;
           });
           cont.innerHTML = html;
           wrap.style.display = '';
+          // Activate the initial panel
+          setTimeout(()=>{ switchSubStatus(initialKey); }, 0);
         }
 
-        // Called when a sub-status tab is clicked — sets the viewing sub-status
+        // Called when a sub-status tab is clicked — switches tab highlight + shows panel
         window.switchSubStatus = function(statusKey){
-          const tabs = document.querySelectorAll('.od-substatus-tab');
-          tabs.forEach(t => t.classList.toggle('ss-viewing', t.dataset.status === statusKey));
+          // Update tab highlight
+          document.querySelectorAll('.od-substatus-tab').forEach(t =>
+            t.classList.toggle('ss-viewing', t.dataset.status === statusKey));
+          // Show the matching content panel, hide the rest
+          document.querySelectorAll('.od-substatus-panel').forEach(p => {
+            p.classList.toggle('ss-panel-active', p.dataset.status === statusKey);
+          });
         };
 
         window.viewStep = function(si){
@@ -4001,6 +4060,74 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
 
           if(sp.id === 'SP-02'){
+            // SP-02 completeness bar
+            const sp02Req = ['trainerName','trainerEmail','alignmentCallDate','deliveryConfirmedDate'];
+            const sp02Filled = sp02Req.filter(k => { const sd = getStageData(o.seq,'ALIGNMENT_CALL'); return !!(sd[k] || o[k]); });
+            const sp02Pct = Math.round(sp02Filled.length / sp02Req.length * 100);
+            const sp02Col = sp02Pct>=100?'#10b981':sp02Pct>=60?'#f59e0b':'#ef4444';
+            const compBarHtml = `<div class="sp-completeness-bar">
+              <span style="font-size:11px;color:var(--fg3);font-weight:600;white-space:nowrap">Planning Data</span>
+              <div style="flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden">
+                <div style="width:${sp02Pct}%;height:100%;background:${sp02Col};border-radius:3px;transition:width .4s"></div>
+              </div>
+              <span style="font-size:11px;font-weight:700;color:${sp02Col};white-space:nowrap">${sp02Pct}% <span style="color:var(--fg3);font-weight:400">(${sp02Filled.length}/${sp02Req.length})</span></span>
+            </div>`;
+
+            // Build one panel per SP02 section — initially all hidden, switchSubStatus activates the right one
+            const seq2 = STATUS_SEQUENCE;
+            const curIdx2 = seq2.indexOf(o.status);
+            const panelsHtml = SP02_SECTIONS.map(sec => {
+              const secIdx = seq2.indexOf(sec.key);
+              const isUpcoming = currentSp > si ? false : secIdx > curIdx2;
+              const bodyContent = !isUpcoming
+                ? renderSP02SectionBody(oIdx, sec.key, si, currentSp)
+                : `<div style="color:var(--fg3);font-size:12px;padding:12px 0">Not started yet.</div>`;
+
+              // Advance button for this specific section
+              let secAdvHtml = '';
+              if(si === currentSp && o.status === sec.key){
+                const hasMand = hasMandatoryBlockers(o.seq);
+                const canSkip = canBypassMandatory();
+                const mkBtn2 = (target, label, secondary=false) => {
+                  const blocked = hasMand && !canSkip;
+                  return `<button class="tracker-advance-btn${secondary?' tracker-advance-btn--secondary':''}${blocked?' disabled':''}"
+                    onclick="advanceOrderStatus(${oIdx},'${target}')"
+                    ${blocked?'disabled title="Complete open mandatory tasks first"':''}>
+                    ${label}
+                  </button>
+                  ${hasMand && canSkip && !secondary ? `<button class="tracker-skip-btn" onclick="advanceOrderStatus(${oIdx},'${target}',true)">Skip &amp; Advance</button>` : ''}`;
+                };
+                if(sec.key === 'TRAINER_SELECTION'){
+                  secAdvHtml = `<div class="od-advance-wrap od-advance-wrap--split" style="margin-top:14px">
+                    <div class="od-advance-split-label">Trainer found?</div>
+                    ${mkBtn2('ALIGNMENT_CALL','✅ Trainer confirmed → Alignment Call')}
+                    ${mkBtn2('TRAINER_RECRUITMENT','🔍 No trainer found → Start Recruitment',true)}
+                  </div>`;
+                } else {
+                  const nextStat = STATUS_SEQUENCE[STATUS_SEQUENCE.indexOf(o.status)+1];
+                  if(nextStat){
+                    secAdvHtml = `<div class="od-advance-wrap" style="margin-top:14px">
+                      ${mkBtn2(nextStat,`Advance to ${STATUS_META[nextStat]?.label||nextStat} →`)}
+                    </div>`;
+                  }
+                }
+              }
+
+              const pathBadge = sec.path==='B'
+                ? `<span style="font-size:10px;padding:1px 6px;border-radius:10px;background:rgba(245,158,11,.18);color:#fbbf24;margin-left:6px">Path B</span>`
+                : '';
+
+              return `<div class="od-substatus-panel" data-status="${sec.key}">
+                <div style="display:flex;align-items:center;gap:8px;padding:12px 0 8px;border-bottom:1px solid var(--border);margin-bottom:14px">
+                  <span style="font-size:14px">${sec.icon}</span>
+                  <span style="font-weight:600;color:var(--fg)">${sec.label}${pathBadge}</span>
+                  <span style="margin-left:auto">${sp02SectionOwnerChip(sec,o)}</span>
+                </div>
+                ${bodyContent}
+                ${secAdvHtml}
+              </div>`;
+            }).join('');
+
             document.getElementById('od-step-body').innerHTML = `
               <div class="od-step-heading">
                 <div class="od-step-heading-name">SP-02 · Planning</div>
@@ -4009,9 +4136,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               ${stageFieldsHtml}
               <div class="od-section-label">Fields</div>
               <div class="od-fields">${fieldsHtml}</div>
-              <div class="od-section-label" style="margin-top:16px">Process</div>
-              <div id="sp02-body"></div>`;
-            renderSP02Body(oIdx, si, currentSp);
+              ${compBarHtml}
+              <div class="od-substatus-panels" id="od-substatus-panels">${panelsHtml}</div>`;
             return;
           }
 
