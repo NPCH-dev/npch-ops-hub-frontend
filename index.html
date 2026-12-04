@@ -7326,6 +7326,17 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(typeof renderDeptSubtabs === 'function') renderDeptSubtabs();
             if(typeof renderBoard === 'function' && typeof CK_LOADED !== 'undefined' && CK_LOADED) renderBoard();
           }
+          // Update dev role badge in topbar
+          const badge = document.getElementById('dev-role-badge');
+          if(badge){
+            const ROLE_LABEL = {
+              management:'Management', head_of_delivery:'Head of Delivery',
+              coord_manager:'Coord. Manager', coordination:'Coordinator',
+              sales_manager:'Sales Manager', sales:'Sales',
+              finance:'Finance', recruitment:'Recruitment', admin:'Admin', system:'System'
+            };
+            badge.textContent = ROLE_LABEL[r] || r;
+          }
         }
 
         function onDevRoleChange(r){
@@ -12634,8 +12645,8 @@ async function loadCockpitBoard() {
   const body = document.getElementById('ck-board-body');
   if (body) body.innerHTML = '<div style="color:var(--fg3);padding:32px;text-align:center;font-size:13px">Loading tasks…</div>';
   try {
-    const r = await api('/tasks');
-    CK_TASKS = r?.items || r?.data || (Array.isArray(r) ? r : []);
+    const r = await api('/users/me/tasks?limit=200');
+    CK_TASKS = r?.tasks || r?.items || r?.data || (Array.isArray(r) ? r : []);
     if (!CK_TASKS.length) throw new Error('empty'); // fall through to mock
   } catch {
     CK_TASKS = CK_MOCK_TASKS; // mock until BE endpoint exists
@@ -12654,10 +12665,21 @@ function ckGetGrouped() {
     || (t.assignee||'').toLowerCase().includes(CK_SEARCH)
     || (t.order_id||'').toLowerCase().includes(CK_SEARCH));
 
-  // Mine view: filter to current user (by initials match in assignee)
+  // Mine view: in dev mode show tasks for the simulated role's dept; in prod filter by current user
   if (CK_VIEW === 'mine') {
-    const me = window._currentUser?.full_name?.split(' ').map(s=>s[0]).join('').toUpperCase() || '';
-    tasks = tasks.filter(t => !t.assignee || me.length < 2 || t.assignee.toUpperCase().includes(me));
+    const devKey = window._devRoleKey || '';
+    const devCfg = (typeof ROLE_BOARD_CONFIG !== 'undefined' && devKey) ? ROLE_BOARD_CONFIG[devKey] : null;
+    if (devCfg && devCfg.dept) {
+      // Dev mode: show dept tasks as "mine" (since we have no per-user mock data)
+      tasks = tasks.filter(t => (t.dept || 'General') === devCfg.dept);
+    } else if (devKey === 'coordination' || devKey === 'coord_manager') {
+      // Coordination has no fixed dept filter — show Coordination dept tasks
+      tasks = tasks.filter(t => t.dept === 'Coordination');
+    } else {
+      // Prod: filter by actual logged-in user initials
+      const me = window._currentUser?.full_name?.split(' ').map(s=>s[0]).join('').toUpperCase() || '';
+      tasks = tasks.filter(t => !t.assignee || me.length < 2 || t.assignee.toUpperCase().includes(me));
+    }
   }
 
   // Department filter (from subtabs or auto-set for non-management users)
