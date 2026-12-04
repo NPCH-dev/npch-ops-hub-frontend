@@ -2353,12 +2353,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <div id="od-stage-tracker-table" style="padding:0"></div>
           <!-- Stammdaten block -->
           <div id="od-stammdaten" class="od-stammdaten"></div>
-          <!-- SLA Process Timeline (replaces ribbon) -->
-          <div id="od-sla-timeline"></div>
-          <div class="od-ribbon" id="od-ribbon" style="display:none"></div>
-          <!-- Status bar -->
-          <div class="od-status-bar" id="od-status-bar"></div>
-          <!-- Two-level nav: group row + sub-tab row -->
+          <!-- ORDER-NAVIGATION: between Stammdaten and SP-Stepper (per CLAUDE.md design) -->
           <div class="od-nav-wrap" id="od-nav-wrap">
             <!-- Group tabs (level 1) -->
             <div class="od-groups" id="od-groups">
@@ -2392,6 +2387,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             </div>
             <!-- Sub-tabs (level 2) — hidden when group has only one tab -->
             <div class="od-tabs" id="od-tabs" style="display:none"></div>
+          </div>
+          <!-- SLA Process Timeline / SP-Stepper -->
+          <div id="od-sla-timeline"></div>
+          <div class="od-ribbon" id="od-ribbon" style="display:none"></div>
+          <!-- Status bar -->
+          <div class="od-status-bar" id="od-status-bar"></div>
+          <!-- Sub-Status Tabs: ALL possible stati of the viewing SP-Stage (Option B per CLAUDE.md) -->
+          <div class="od-substatus-wrap" id="od-substatus-wrap" style="display:none">
+            <div class="od-substatus-tabs" id="od-substatus-tabs"></div>
           </div>
           <div class="od-step-body" id="od-step-body"></div>
           <div class="od-insights-body" id="od-insights-body" style="display:none"></div>
@@ -2915,6 +2919,20 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .od-tab { background:none; border:none; border-bottom:2px solid transparent; padding:7px 12px 6px; font-size:11px; font-weight:600; color:var(--fg3); cursor:pointer; display:flex; align-items:center; gap:4px; transition:all .15s; white-space:nowrap; }
         .od-tab:hover { color:var(--fg); }
         .od-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+
+        /* Sub-Status Tabs row (below SP-Stepper) — shows all stati of the viewing SP-Stage */
+        .od-substatus-wrap { flex-shrink:0; background:color-mix(in srgb,var(--bg) 70%,var(--bg2)); border-bottom:1px solid var(--border); }
+        .od-substatus-tabs { display:flex; padding:0 8px; overflow-x:auto; scrollbar-width:none; gap:2px; }
+        .od-substatus-tabs::-webkit-scrollbar { display:none; }
+        .od-substatus-tab { background:none; border:none; border-bottom:2px solid transparent; padding:6px 12px 5px; font-size:11px; font-weight:500; color:var(--fg3); cursor:pointer; white-space:nowrap; transition:all .15s; display:flex; align-items:center; gap:5px; }
+        .od-substatus-tab:hover { color:var(--fg); }
+        .od-substatus-tab.ss-done { color:#34d399; }
+        .od-substatus-tab.ss-done::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:#34d399; flex-shrink:0; }
+        .od-substatus-tab.ss-active { color:#fbbf24; border-bottom-color:#f59e0b; font-weight:700; }
+        .od-substatus-tab.ss-active::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:#f59e0b; flex-shrink:0; }
+        .od-substatus-tab.ss-future { color:var(--fg3); opacity:.5; }
+        .od-substatus-tab.ss-future::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; border:1px solid var(--fg3); flex-shrink:0; }
+        .od-substatus-tab.ss-viewing { background:rgba(255,255,255,.04); border-bottom-color:var(--fg) !important; color:var(--fg) !important; }
 
         /* AI Insights Panel */
         .od-insights-body { padding:18px 20px; overflow-y:auto; flex:1; }
@@ -3713,11 +3731,43 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }).join('');
         }
 
+        // ── Sub-Status Tabs (below SP-Stepper) ────────────────────────────────
+        // Shows ALL possible stati of the given SP-Stage (Option B per CLAUDE.md)
+        function renderSubStatusTabs(si){
+          const wrap = document.getElementById('od-substatus-wrap');
+          const cont = document.getElementById('od-substatus-tabs');
+          if(!wrap || !cont) return;
+          const spGrp = SP_GROUPS[si];
+          if(!spGrp || !spGrp.statuses || !spGrp.statuses.length){
+            wrap.style.display = 'none'; return;
+          }
+          const o = currentOrderIdx >= 0 ? MOCK[currentOrderIdx] : null;
+          const curSeqIdx = o ? STATUS_SEQUENCE.indexOf(o.status) : -1;
+          let html = '';
+          spGrp.statuses.forEach(s => {
+            const sIdx = STATUS_SEQUENCE.indexOf(s.key);
+            let cls = 'od-substatus-tab';
+            if(sIdx < curSeqIdx) cls += ' ss-done';
+            else if(s.key === (o && o.status)) cls += ' ss-active ss-viewing';
+            else cls += ' ss-future';
+            html += `<button class="${cls}" onclick="switchSubStatus('${s.key}')" data-status="${s.key}">${s.label}</button>`;
+          });
+          cont.innerHTML = html;
+          wrap.style.display = '';
+        }
+
+        // Called when a sub-status tab is clicked — sets the viewing sub-status
+        window.switchSubStatus = function(statusKey){
+          const tabs = document.querySelectorAll('.od-substatus-tab');
+          tabs.forEach(t => t.classList.toggle('ss-viewing', t.dataset.status === statusKey));
+        };
+
         window.viewStep = function(si){
           if(currentOrderIdx<0) return;
           viewingStepIdx = si;
           renderSlaTimeline(currentOrderIdx);
           renderRibbon(currentOrderIdx);
+          renderSubStatusTabs(si);
           renderStepBody(currentOrderIdx, si);
         };
 
@@ -5463,6 +5513,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           renderSlaTimeline(idx);
           renderRibbon(idx);
           renderStammdaten(idx);
+          renderSubStatusTabs(viewingStepIdx);
           renderStepBody(idx, viewingStepIdx);
 
           // Render status bar
@@ -6033,6 +6084,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           document.querySelectorAll('.od-tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
           // costs-open layout flag (Revenue Planning tab)
           document.getElementById('od-layout').classList.toggle('costs-open', tab==='costs');
+          // Sub-status tabs only visible in overview (SP-process) mode
+          const ssWrap = document.getElementById('od-substatus-wrap');
+          if(ssWrap) ssWrap.style.display = tab==='overview' ? '' : 'none';
           // Show/hide all body panels
           const ALL_TABS = ['overview','insights','emails','costs','liquidity','enquiry','activities','comments','files','booking','planning','delivery','recruitment'];
           ALL_TABS.forEach(t=>{
