@@ -10654,6 +10654,8 @@ function logout() {
 // ── Config ────────────────────────────────────────────────────────────────────
 const CONFIG = {
   apiBase: (() => {
+    // dev2: the API does not allow this origin via CORS -> nginx on dev2 proxies /api/ to api.npch-nobleprog.com (same-origin)
+    if (location.hostname === 'dev2.npch-nobleprog.com') return location.origin + '/api/v1';
     try {
       const stored = localStorage.getItem('npch_api_url');
       // Auto-migrate old processengine.de URL to new domain
