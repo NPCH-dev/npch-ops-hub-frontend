@@ -13,3 +13,7 @@ NPCH Kontrollzentrum — Dashboard für das NobleProg AI Agent Team.
 ## Backend API
 
 Verbindet sich mit dem FastAPI Backend unter `https://api.processengine.de`.
+
+## Development
+
+- The cockpit heading shows a short English subtitle line with a daily summary.
