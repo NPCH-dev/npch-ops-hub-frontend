@@ -13,3 +13,8 @@ NPCH Kontrollzentrum — Dashboard für das NobleProg AI Agent Team.
 ## Backend API
 
 Verbindet sich mit dem FastAPI Backend unter `https://api.processengine.de`.
+
+## Development
+
+- Feature branches use `feature/<name>-<topic>` and target `develop`.
+- `index.html` contains a `npch-branch-test` meta marker to verify the branch/push workflow.
