@@ -1612,7 +1612,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
     Search tasks, orders, pages…
     <span style="margin-left:auto;font-size:11px;background:var(--border);padding:1px 5px;border-radius:4px;flex-shrink:0;">⌘K</span>
   </div>
-  <span id="hdr-greeting" style="font-size:13px;color:var(--fg2);white-space:nowrap;flex-shrink:0;"></span>
+  <div style="display:flex;flex-direction:column;gap:1px;flex-shrink:0">
+    <span id="hdr-greeting" style="font-size:13px;color:var(--fg2);white-space:nowrap;"></span>
+    <span id="hdr-time" style="font-size:11px;color:var(--fg3);white-space:nowrap;"></span>
+  </div>
   <!-- Dev Role Switcher — prototype testing only -->
   <div class="dev-role-switcher" title="Dev mode: switch role perspective for testing">
     <span class="dev-role-label">👤 Role</span>
@@ -11254,6 +11257,16 @@ async function loadUser() {
       const h = new Date().getHours();
       const gr = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
       hdrGreet.textContent = gr + ', ' + firstName + ' 👋';
+    }
+
+    // Topbar current time (updates every second)
+    const hdrTime = document.getElementById('hdr-time');
+    if (hdrTime && firstName) {
+      const updateHdrTime = () => {
+        hdrTime.textContent = 'Time: ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      };
+      updateHdrTime();
+      if (!window.__npchHdrTimeTimer) window.__npchHdrTimeTimer = setInterval(updateHdrTime, 1000);
     }
 
     // Dropdown
