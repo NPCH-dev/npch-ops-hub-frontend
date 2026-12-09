@@ -2,7 +2,7 @@
 # ============================================================
 # NPCH Backend Ticket Creator
 # Führe dieses Script EINMAL auf deinem Desktop aus.
-# Voraussetzung: Du bist im Browser unter dev.processengine.de
+# Voraussetzung: Du bist im Browser unter dev.npch-nobleprog.com
 # eingeloggt und hast den Token aus localStorage.
 #
 # Verwendung:
@@ -14,7 +14,7 @@
 #   bash create-backend-tickets.sh "eyJhbGci..."
 # ============================================================
 
-API="https://api.processengine.de/api/v1"
+API="https://api.npch-nobleprog.com/api/v1"
 TOKEN="${1:?Bitte JWT-Token als ersten Parameter übergeben}"
 AUTH="Authorization: Bearer $TOKEN"
 

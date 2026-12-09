@@ -17,7 +17,7 @@ GET https://raw.githubusercontent.com/NPCH-dev/npch-ops-hub-frontend/main/AGENTS
 - Vanilla JS, kein React, kein Vue, kein Framework
 - Eine Datei: `index.html` (alle Styles, Scripts, HTML)
 - Hash-basiertes Routing (`#dashboard`, `#orders`, etc.)
-- API-Zugriff ausschließlich über `api.processengine.de`
+- API-Zugriff ausschließlich über `api.npch-nobleprog.com`
 
 ---
 
@@ -34,7 +34,7 @@ GET https://raw.githubusercontent.com/NPCH-dev/npch-ops-hub-frontend/main/AGENTS
 ```
 
 ```
-✅ Alle Datenzugriffe über api.processengine.de Endpoints
+✅ Alle Datenzugriffe über api.npch-nobleprog.com Endpoints
 ✅ Bearer Token automatisch vom api() Helper mitgesendet
 ✅ CSS Custom Properties: alle Farben als Tokens in :root
 ✅ Vor jeder Änderung: aktuellen Stand von index.html lesen und vergleichen
@@ -61,7 +61,7 @@ Jedes Neu-Schreiben riskiert, bestehende Bugfixes, Auth-Logik und API-Verbindung
 
 ```javascript
 const CONFIG = {
-  apiBase: 'https://api.processengine.de/api/v1',
+  apiBase: 'https://api.npch-nobleprog.com/api/v1',
   authToken: '',      // wird nach Login gesetzt
   theme: 'dark'
 };
@@ -76,9 +76,10 @@ async function api(path, opts = {}) { ... }
 ## Deployment
 
 ```
-Branch main → Auto-Deploy via deploy-webhook.php
-Deploy kopiert *.html + *.png nach /www/wwwroot/dev.processengine.de
-URL: https://dev.processengine.de
+Merge nach develop → Deployment-Agent (n8n HEL1) deployt automatisch (Backup, Test, Rollback)
+dev:  https://dev.npch-nobleprog.com   (Branch develop)
+dev2: https://dev2.npch-nobleprog.com  (eigener Branch, nur per Deploy-Anfrage an den Agent)
+Nicht benutzen: deploy-webhook.php, deploy.sh, deploy-backend.sh (veraltet)
 ```
 
 ## Seitenstruktur

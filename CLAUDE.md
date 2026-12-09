@@ -5,29 +5,31 @@ Statisches SPA für das NobleProg DACH Operations Hub.
 ## Repo & Deploy
 
 - **Repo:** `NPCH-dev/npch-ops-hub-frontend`
-- **Main Branch:** `main` → Auto-Deploy auf `https://dev.processengine.de`
-- **Develop Branch:** `develop` → Feature-Entwicklung, PR → main
-- **Deploy:** `deploy-webhook.php` kopiert `*.html` + `*.png` nach `/www/wwwroot/dev.processengine.de`
+- **Entwicklung:** eigener Branch `feature/<name>-<thema>` → Pull-Request nach `develop`
+- **`develop`:** Auto-Deploy durch den Deployment-Agent (n8n, HEL1) auf `https://dev.npch-nobleprog.com`, spätestens 2 Minuten nach dem Merge
+- **`main`:** Release, bis Version 1 nicht für die Entwicklung benutzen
+- **Test auf dev2:** eigenen Branch per Deploy-Anfrage an den Deployment-Agent auf `https://dev2.npch-nobleprog.com` bringen (Details im Skill `npch-frontend-dev`)
+- **Veraltet:** `deploy-webhook.php`, `deploy.sh`, `deploy-backend.sh` nicht mehr benutzen (kein Backup, kein Rollback)
 
 ## Architektur
 
 - **Single File SPA:** `index.html` — alle Seiten, Styles, Scripts in einer Datei
 - **Routing:** Hash-basiert (`#dashboard`, `#users`, `#settings`, etc.)
-- **API:** Alle Daten via `https://api.processengine.de/api/v1/` (FastAPI Backend)
+- **API:** Alle Daten via `https://api.npch-nobleprog.com/api/v1/` (FastAPI Backend)
 - **Auth:** JWT Bearer Token, gespeichert in `localStorage` / `sessionStorage`
 
 ## Sicherheitsregeln
 
 - ⛔ **NIEMALS** direkte DB- oder Supabase-Anfragen aus dem Frontend
 - ⛔ Supabase Secret Key oder andere Secrets niemals in Frontend-Code
-- ✅ Alle Datenzugriffe ausschließlich über `api.processengine.de` Endpoints
+- ✅ Alle Datenzugriffe ausschließlich über `api.npch-nobleprog.com` Endpoints
 - ✅ Bearer Token wird automatisch vom `api()` Helper mitgesendet
 
 ## API-Konfiguration (`CONFIG`)
 
 ```javascript
 const CONFIG = {
-  apiBase: 'https://api.processengine.de/api/v1',
+  apiBase: 'https://api.npch-nobleprog.com/api/v1',
   authToken: '',      // wird nach Login gesetzt
   theme: 'dark'
 };
@@ -91,7 +93,7 @@ Tickets: `sprint-1-tickets.md` (16 SP total)
 
 ## Backend-Repo
 
-Zugehöriges Backend: `NPCH-dev/npch-ops-hub` (`/home/claude/npch-ops-hub`)  
+Zugehöriges Backend: `NPCH-dev/npch-ops-hub-backend` (`/home/claude/npch-ops-hub-backend`)  
 Spec: `docs/spec.md` im Backend-Repo
 
 ---
@@ -102,10 +104,10 @@ Spec: `docs/spec.md` im Backend-Repo
 
 **VOR jeder Implementierung: Bestehenden Code vom Git holen und darauf aufbauen — NIEMALS neu schreiben!**
 
-1. `git pull origin main` ausführen, um aktuellen Stand zu holen
+1. `git checkout develop && git pull` ausführen, dann eigenen Branch anlegen (`git checkout -b feature/<name>-<thema>`)
 2. Bestehenden Code lesen und verstehen (`Read` Tool)
 3. Nur gezielte Änderungen vornehmen (`Edit` Tool) — nicht die gesamte Datei neu schreiben
-4. Commit mit aussagekräftiger Message, dann `git push origin main`
+4. Commit mit aussagekräftiger Message, `git push -u origin <branch>`, dann Pull-Request nach `develop`
 
 **Warum:** Jedes Neu-Schreiben riskiert, bestehende Bugfixes, Auth-Logik und API-Verbindungen zu überschreiben. Immer inkrementell entwickeln.
 
@@ -129,7 +131,7 @@ Spec: `docs/spec.md` im Backend-Repo
 - ⛔ NIEMALS Service Account JSON teilen oder committen
 - ⛔ NIEMALS Supabase MCP für Daten-Schreiboperationen
 - ⛔ NIEMALS direkte DB-Anfragen aus dem Frontend
-- ✅ Alle Datenzugriffe über `api.processengine.de` Endpoints
+- ✅ Alle Datenzugriffe über `api.npch-nobleprog.com` Endpoints
 - ✅ Bearer Token automatisch vom `api()` Helper mitgesendet
 
 ### n8n Developer Agent (Backend-Änderungen)
@@ -160,9 +162,9 @@ SP-01 Anfrage → SP-02 Angebot → SP-03 Buchungsbestätigung → SP-04 Auftrag
 
 | Komponente | Detail |
 |------------|--------|
-| Frontend-URL | `https://dev.processengine.de` |
-| API-Base | `https://api.processengine.de/api/v1` |
-| Backend-Container | `npch-b7` (Image: `ghcr.io/npch-dev/npch-ops-hub:backend`) — **Nummer steigt mit jedem Deploy, immer per `docker ps` prüfen. ACHTUNG: Container hat alten Code → Neustart nötig!** |
+| Frontend-URL | `https://dev.npch-nobleprog.com` |
+| API-Base | `https://api.npch-nobleprog.com/api/v1` |
+| Backend-Container | `npch-b7` (Image: `ghcr.io/npch-dev/npch-ops-hub-backend:latest`) — **Nummer steigt mit jedem Deploy, immer per `docker ps` prüfen. ACHTUNG: Container hat alten Code → Neustart nötig!** |
 | DB-Container | `npch-postgres` (PostgreSQL — NICHT Supabase) |
 | n8n-Container | `n8n` auf Port `8008` |
 | Server-Zugang | aaPanel Browser-UI (kein SSH auf `hpde-serv1.nobleprog.de`!) |
@@ -178,7 +180,7 @@ feat(frontend): kurze Beschreibung
 
 Längere Erklärung was und warum geändert wurde.
 
-Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
+Co-Authored-By: Claude <noreply@anthropic.com>
 ```
 
 Präfixe: `feat` (neu), `fix` (Bugfix), `refactor`, `style` (CSS/Layout), `docs`
