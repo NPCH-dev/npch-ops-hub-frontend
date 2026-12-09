@@ -4,7 +4,7 @@
 
 n8n-Workflows laden diese Datei als ersten Schritt via HTTP GET:
 ```
-GET https://raw.githubusercontent.com/NPCH-dev/npch-ops-hub-frontend/main/AGENTS.md
+GET https://raw.githubusercontent.com/NPCH-dev/npch-ops-hub-frontend/develop/AGENTS.md
 → Inhalt als System-Prompt injizieren
 → Dann handeln
 ```
