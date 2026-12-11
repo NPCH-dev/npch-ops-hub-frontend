@@ -19079,7 +19079,7 @@ window.addEventListener('message', function(e) {
 });
 async function calcImportOpen(tries) {
   const d = window._calcPending; if (!d) return;
-  if (!window._currentUser) { if (tries < 40) return setTimeout(() => calcImportOpen(tries + 1), 500); showToast('Please sign in, then send the calculation again.'); window._calcPending = null; return; }
+  if (!window._currentUser) { if (tries < 600) return setTimeout(() => calcImportOpen(tries + 1), 500); showToast('Please sign in, then send the calculation again.'); window._calcPending = null; return; }
   let orders = []; try { orders = (await api('/orders?limit=200')) || []; } catch (err) { showToast('Error: ' + err.message); window._calcPending = null; return; }
   const uuid = (d.bookingUuid || '').toLowerCase(), ref = String(d.referenceId || '');
   const hit = orders.filter(o => { const x = o.extra || {}; const lk = ((x.link || '') + ' ' + (x.backendLink || '')).toLowerCase(); return (uuid && lk.indexOf(uuid) >= 0) || (ref && String(x.bookingRef || '') === ref); })[0];
