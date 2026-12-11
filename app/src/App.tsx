@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth'
 import Layout from './Layout'
 import Login from './pages/Login'
-import Orders from './pages/Orders'
 import LegacyFrame from './pages/LegacyFrame'
 import Development from './pages/Development'
 
