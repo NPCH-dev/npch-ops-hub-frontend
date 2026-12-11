@@ -3980,6 +3980,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           document.querySelectorAll('.od-substatus-panel').forEach(p => {
             p.classList.toggle('ss-panel-active', p.dataset.status === statusKey);
           });
+          // Status label follows the selected status tab: Completed / In Progress / Upcoming
+          try {
+            const _o = MOCK[currentOrderIdx]; const ci = STATUS_SEQUENCE.indexOf(_o && _o.status), vi = STATUS_SEQUENCE.indexOf(statusKey);
+            if(ci >= 0 && vi >= 0){
+              const lbl = vi < ci ? '✅ Completed' : vi === ci ? '🔄 In Progress' : '⏳ Upcoming';
+              document.querySelectorAll('.od-step-status').forEach(n => { n.textContent = lbl; });
+            }
+          } catch(e){}
           if(window.plbApplyGeneric) window.plbApplyGeneric();
         };
 
@@ -4167,7 +4175,17 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             } else {
               // No decision yet — show gateway form
               const price = o.bookingTotalPrice||o.amount||'—';
-              const margin = o.profitMargin ? o.profitMargin+'%' : '—';
+              // Margin from the cost breakdown (rule: >= 45% Sales confirms alone, below that the Managing Director decides)
+              const _cb = o.costBreakdown || {};
+              const _items = [['trainer','Trainer'],['material','Material'],['certificate','Certificate'],['hardware','Hardware'],['catering','Catering'],['remoteDesktop','Remote desktop'],['other','Other']];
+              const _lines = _items.map(([k,l]) => [l, (_cb[k]?.unitCost||0) * (_cb[k]?.qty||1)]).filter(x => x[1] > 0);
+              const _cost = _lines.reduce((a,x) => a + x[1], 0);
+              const _rev = o.amountNum || 0;
+              const _mPct = (_rev > 0 && _lines.length) ? Math.round((_rev - _cost) / _rev * 1000) / 10 : null;
+              const _cur = o.region === 'CH' ? 'CHF' : '€';
+              const _fm = v => v.toLocaleString('de-DE',{maximumFractionDigits:0}) + ' ' + _cur;
+              const margin = _mPct === null ? '—' : `<span style="color:${_mPct >= 45 ? '#10b981' : '#ef4444'}">${_mPct.toLocaleString('de-DE')}%</span>`;
+              const costHtml = _lines.length ? `<div style="margin:8px 0;font-size:12px"><div style="font-weight:700;margin-bottom:4px;color:var(--fg3);text-transform:uppercase;font-size:10px;letter-spacing:.06em">Cost breakdown</div>${_lines.map(x => `<div class="sc-sum-row"><span>${x[0]}</span><strong>${_fm(x[1])}</strong></div>`).join('')}<div class="sc-sum-row"><span>Total cost</span><strong>${_fm(_cost)}</strong></div></div><div style="font-size:11px;color:var(--fg3);margin-bottom:6px">${_mPct !== null && _mPct < 45 ? '⚠ Margin below 45% — discuss with the Managing Director before confirming.' : 'Rule: margin of at least 45% can be confirmed by Sales alone.'}</div>` : `<div style="font-size:11px;color:var(--fg3);margin:6px 0">No cost breakdown entered yet (Cost Breakdown tab). Rule: at least 45% margin can be confirmed by Sales alone, below that the Managing Director decides.</div>`;
               scGatewayHtml = `<div class="sc-gate sc-gate-pending">
                 <div class="sc-gate-header">
                   <span class="sc-gate-icon">🔑</span>
@@ -4179,6 +4197,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   <div class="sc-sum-row"><span>Payment Method</span><strong>${o.bookingPaymentMethod||'—'}</strong></div>
                   <div class="sc-sum-row"><span>Course Type</span><strong>${o.bookingCourseType||o.enqCourseType||'—'}</strong></div>
                 </div>
+                ${costHtml}
                 <div class="sc-gate-desc">Review the booking details and either approve or place on hold with a note.</div>
                 <textarea id="sc-comment-${oIdx}" class="sc-comment-input" placeholder="Comment (required for Hold)…" rows="2"></textarea>
                 <div class="sc-gate-actions">
