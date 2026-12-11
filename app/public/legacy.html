@@ -8691,7 +8691,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const btns = smIsApprover()
             ? `<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-primary btn-sm" onclick="orderApprovalDecide(${oIdx},'approved')">✅ Approve</button><button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red)" onclick="orderApprovalDecide(${oIdx},'rejected')">✗ Reject</button></span>`
             : `<span style="margin-left:auto;color:var(--fg3)">Only management can approve.</span>`;
-          return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(245,158,11,.12);border:1px solid #f59e0b;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>Order candidate · awaiting approval</strong><span style="color:var(--fg3)">requested by ${who}</span>${btns}</div>`;
+          const msgs = (o.approval.messages || []);
+          const thread = `<div style="flex-basis:100%;border-top:1px solid rgba(245,158,11,.4);padding-top:6px;margin-top:2px"><div style="color:var(--fg3);margin-bottom:3px">Open question · confirm offer and payment terms with sales (${msgs.length} message${msgs.length===1?'':'s'})</div><div style="max-height:140px;overflow:auto">${msgs.map(m => `<div style="margin:2px 0"><strong>${smEsc(m.by||'')}</strong> <span style="color:var(--fg3)">${String(m.at||'').slice(0,16).replace('T',' ')}</span> ${smEsc(m.text||'')}</div>`).join('')}</div><div style="display:flex;gap:6px;margin-top:4px"><input id="oa-msg-${oIdx}" placeholder="Answer or add a note…" style="flex:1;height:28px;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px" onkeydown="if(event.key==='Enter')orderApprovalMsg(${oIdx})"><button class="btn btn-ghost btn-sm" onclick="orderApprovalMsg(${oIdx})">Send</button></div></div>`;
+          return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(245,158,11,.12);border:1px solid #f59e0b;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>Order candidate · awaiting approval</strong><span style="color:var(--fg3)">requested by ${who}</span>${btns}${thread}</div>`;
         }
         window.orderApprovalDecide = async function(oIdx, decision){
           const o = MOCK[oIdx]; if(!o || !smIsApprover()) return;
@@ -8699,7 +8701,26 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           o.approval = Object.assign({}, o.approval, { status: decision, decidedBy: u.name || u.email || 'management', decidedAt: new Date().toISOString() });
           if(o.id){ const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
             try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }); } catch(e){ showToast('Could not save: ' + e.message); } }
-          showToast(decision === 'approved' ? 'Order approved' : 'Order rejected');
+          if(decision === 'approved' && o.id){
+            const x = Object.assign({}, o); const fmt = x.amountNum ? Number(x.amountNum).toLocaleString('de-DE') + ' EUR' : '';
+            const hd = { status:'prepared', preparedAt:new Date().toISOString(), subject:'Handover: ' + [x.bookingRef, x.customer, x.training].filter(Boolean).join(' - '),
+              body:'Hello Coordination,\n\nplease take over this booking.\n\nCustomer: ' + (x.customer||'') + '\nTraining: ' + (x.training||'') + '\nDelivery: ' + (x.delivery||'') + '\nParticipants: ' + (x.participants||'') + '\nOffer: ' + (x.offerNumber||'') + (fmt ? ' (' + fmt + ')' : '') + '\nPayment: ' + (x.paymentTerms||'') + '\nSales owner: ' + (x.sales||'') + '\n\nSales has confirmed offer and payment terms.\n' };
+            o.handoverDraft = hd;
+            try { const snap2 = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap2[k] = o[k]; }); await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap2 }) }); } catch(e){}
+            let moved = false;
+            try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch(e1){
+              try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'SALES_CONFIRMED' }) }); await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch(e2){} }
+            if(moved) o.status = 'HANDOVER_TO_COORDINATION';
+            showToast(moved ? 'Approved · moved to Handover · handover mail prepared' : 'Approved · handover mail prepared (status change failed)');
+          } else showToast(decision === 'approved' ? 'Order approved' : 'Order rejected');
+          renderStammdaten(oIdx);
+        };
+        window.orderApprovalMsg = async function(oIdx){
+          const o = MOCK[oIdx]; const inp = document.getElementById('oa-msg-' + oIdx); const text = (inp && inp.value || '').trim(); if(!o || !text) return;
+          const u = window._currentUser || {};
+          o.approval = Object.assign({}, o.approval, { messages: ((o.approval || {}).messages || []).concat([{ by: u.name || u.email || 'user', at: new Date().toISOString(), text }]) });
+          if(o.id){ const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
+            try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }); } catch(e){ showToast('Could not save: ' + e.message); } }
           renderStammdaten(oIdx);
         };
         // ── Offer PDF in Order master data: link + popup preview + one-time upload ──
@@ -14937,6 +14958,12 @@ async function loadCockpitBoard() {
   } catch {
     CK_TASKS = CK_MOCK_TASKS; // mock until BE endpoint exists
   }
+  try {
+    const ol = await api('/orders?limit=200');
+    (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived).forEach(r => {
+      CK_TASKS = CK_TASKS.concat([{ id:'ap-' + r.id, title:'Approval: ' + (r.customer_name || '') + ' — confirm offer & payment terms', status:'not_started', priority:'high', assignee: r.extra.sales || '', due_date:'', order_id: r.extra.bookingRef || r.id, dept:'Sales', phase:'Approval', _approval:true }]);
+    });
+  } catch {}
   // Set initial dept filter based on user role
   if (!ckCanSeeAllDepts()) {
     CK_DEPT_FILTER = ckUserDept();
@@ -15205,6 +15232,7 @@ function ckDetTab(tab) {
 
 /* ── Task Detail — open / close ──────────────────────────────────────────── */
 function openTaskDetail(taskId) {
+  if (String(taskId).indexOf('ap-') === 0) { navigate('approvals'); return; }
   const t = CK_TASKS.find(x => x.id === taskId);
   if (!t) return;
   CK_DETAIL_TASK_ID = taskId;
