@@ -2768,6 +2768,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .sp01-flag-label { font-size:12px; color:var(--fg2); }
 
         /* Stammdaten */
+        .od-sm-tabs { display:flex; gap:4px; margin-bottom:10px; border-bottom:1px solid var(--border); }
+        .od-sm-tab { background:none; border:none; border-bottom:2px solid transparent; padding:6px 12px; font-size:12px; font-weight:600; color:var(--fg3); cursor:pointer; margin-bottom:-1px; }
+        .od-sm-tab:hover { color:var(--fg); }
+        .od-sm-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
         .od-stammdaten { padding:12px 16px 10px; border-bottom:1px solid var(--border); background:var(--bg); flex-shrink:0; }
         .od-sm-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px 16px; }
         .od-sm-field { display:flex; flex-direction:column; gap:2px; }
@@ -8413,7 +8417,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           // Admin-defined zones (customer / order / training) replace the hand-built grid once published
           const zones = ['customer','order','training'].map(k => plbGet('_zone', k)).filter(Boolean);
           if(zones.length){
-            el.innerHTML = ['customer','order','training'].map(k => { const l = plbGet('_zone', k); return l ? plbRender(l, oIdx, o.seq, k) : ''; }).join('') + plbZoneGear('zone');
+            const zh = k => { const l = plbGet('_zone', k); return l ? plbRender(l, oIdx, o.seq, k) : ''; };
+            el.innerHTML = smTabsHtml(zh('customer'), zh('order') + zh('training')) + plbZoneGear('zone');
             return;
           }
           const fmtAmt = v => v ? v.toLocaleString('de-DE',{maximumFractionDigits:0}) : '—';
@@ -8432,11 +8437,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 onchange="smFieldChange(${oIdx},'requestedDelivery',this.value)" title="Requested delivery date">
             </div>
           </div>`;
-          el.innerHTML = `<div class="od-sm-grid">
+          const custHtml = `<div class="od-sm-grid">
             ${f('Customer', o.customer)}
             ${f('Entity', o.entity)}
             ${f('Region', o.region)}
             ${f('Key Contact', o.keyContact||o.contact)}
+            ${o.xeroLink    ? f('Xero Customer',  '🔗 Open', o.xeroLink)    : f('Xero Customer',  '—')}
+          </div>`;
+          const ordHtml = `<div class="od-sm-grid">
             ${f('Trainer', o.trainer||'—')}
             ${f('Sales Owner', o.sales)}
             ${f('Coordinator', o.coordinator)}
@@ -8447,13 +8455,27 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ${f('Payment Terms', o.paymentTerms)}
             ${f('Payment Status', o.paymentStatus||'—')}
             ${f('Prepayment', o.prepayment ? '✅ Yes' : 'No')}
-            ${o.xeroLink    ? f('Xero Customer',  '🔗 Open', o.xeroLink)    : f('Xero Customer',  '—')}
             ${o.offerLink   ? f('Offer / Quote',   '🔗 Open', o.offerLink)   : f('Offer / Quote',  '—')}
             ${o.bookingLink ? f('HubSpot Booking', '🔗 Open', o.bookingLink) : f('HubSpot Booking','—')}
             ${o.enquiryLink ? f('Enquiry',         '🔗 Open', o.enquiryLink) : f('Enquiry',        '—')}
             ${o.link        ? f('NP Backend',      '🔗 Open', o.link)        : f('NP Backend',     '—')}
-          </div>${plbZoneGear('zone')}`;
+          </div>`;
+          el.innerHTML = smTabsHtml(custHtml, ordHtml) + plbZoneGear('zone');
         }
+
+        // Master-data tabs: Customer data | Order data (above the process ribbon)
+        function smTabsHtml(custHtml, ordHtml){
+          const t = window._smTab || 'customer';
+          const tab = (k, label) => `<button type="button" class="od-sm-tab${t===k?' active':''}" data-smtab="${k}" onclick="smSetTab('${k}')">${label}</button>`;
+          return `<div class="od-sm-tabs">${tab('customer','Customer master data')}${tab('order','Order master data')}</div>
+            <div class="od-sm-pane" data-smpane="customer" style="display:${t==='customer'?'block':'none'}">${custHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No customer fields configured.</div>'}</div>
+            <div class="od-sm-pane" data-smpane="order" style="display:${t==='order'?'block':'none'}">${ordHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No order fields configured.</div>'}</div>`;
+        }
+        window.smSetTab = function(k){
+          window._smTab = k;
+          document.querySelectorAll('#od-stammdaten [data-smtab]').forEach(b => b.classList.toggle('active', b.dataset.smtab === k));
+          document.querySelectorAll('#od-stammdaten [data-smpane]').forEach(p => p.style.display = p.dataset.smpane === k ? 'block' : 'none');
+        };
 
         function renderInsightsInto(targetId, oIdx){
           const body = document.getElementById(targetId);
