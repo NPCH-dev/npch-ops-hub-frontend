@@ -3958,7 +3958,6 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             else if(s.key === (o && o.status)) cls += ' ss-active';
             else cls += ' ss-future';
             if(s.key === initialKey) cls += ' ss-viewing';
-            if(o && sIdx > curSeqIdx + 1) return;          // statuses beyond the next one stay hidden until reached
             const locked = o && sIdx > curSeqIdx;            // next status: visible but greyed out and not clickable
             html += locked
               ? `<button class="${cls}" data-status="${s.key}" disabled title="Available after the current status is completed" style="cursor:not-allowed;pointer-events:none">${s.label}</button>`
