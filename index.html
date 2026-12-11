@@ -4379,9 +4379,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         const FFB_TIMERS = {};
 
         // Header button (shown via CSS only for management/admin + Admin mode)
-        function ffbGearBtn(si){
-          return `<button class="ffb-gear-btn" type="button" title="Edit form fields of this step" onclick="openFieldEditor(${si})">⚙ Fields</button><button class="ffb-gear-btn" type="button" title="Edit layout, sections and status tabs of this step" onclick="openLayoutEditor(${si})">⚙ Layout</button>`;
-        }
+        function ffbGearBtn(si){ return ''; } // moved to the Edit fields / Workflow buttons above the process ribbon
         function ffbAllowed(){ return ['management','admin'].includes(DEV_ROLE); }
         function ffbOrderId(o){ return o.id || o.order_id || o.seq; }
 
