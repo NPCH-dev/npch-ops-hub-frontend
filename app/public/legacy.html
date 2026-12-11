@@ -10856,6 +10856,30 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const res = await api('/orders/' + encodeURIComponent(o.id) + '/field-files/' + encodeURIComponent(id), { raw:true });
           return res.blob();
         }
+        // Hover preview of a stored PDF in the Files tab (same tooltip as the offer link)
+        window.flHover = function(oIdx, id, e){
+          const o = MOCK[oIdx]; if(!o) return;
+          const tok = ++_smHoverTok; const ev = { clientX:e.clientX, clientY:e.clientY };
+          clearTimeout(_smHoverTimer);
+          _smHoverTimer = setTimeout(async () => {
+            if(tok !== _smHoverTok) return;
+            const old = document.getElementById('sm-offer-tip'); if(old) old.remove();
+            const t = document.createElement('div'); t.id = 'sm-offer-tip';
+            t.style.cssText = 'position:fixed;z-index:9500;width:min(560px,44vw);height:min(720px,80vh);background:var(--surface,#fff);color:var(--fg);border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:12px;pointer-events:none';
+            t.textContent = 'Loading preview…';
+            document.body.appendChild(t); smOfferMove(ev);
+            try {
+              const key = o.id + ':' + id;
+              if(!_smOfferCache[key]) _smOfferCache[key] = URL.createObjectURL(new Blob([await flBlob(o, id)], { type:'application/pdf' }));
+              if(tok !== _smHoverTok || !document.body.contains(t)) return;
+              t.textContent = '';
+              const f = document.createElement('iframe');
+              f.src = _smOfferCache[key] + '#toolbar=0&navpanes=0&view=FitH';
+              f.style.cssText = 'border:0;width:100%;height:100%'; f.title = 'File preview';
+              t.appendChild(f); smOfferMove(ev);
+            } catch(err){ if(document.body.contains(t)) t.textContent = 'Preview not available'; }
+          }, 250);
+        };
         window.flOpen = async function(oIdx, id){
           const o = MOCK[oIdx]; if(!o) return;
           const f = (o.files||[]).find(x => x.id === id); const name = f ? f.name : (o.offerFile || 'file');
@@ -10924,7 +10948,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               </div>
               ${files.map(f=>`
                 <div class="fl-file-row">
-                  <span class="fl-file-name"><span class="fl-file-ico">${fileIcon(f.type)}</span>${smEsc(f.name)}</span>
+                  <span class="fl-file-name" ${/\.pdf$/i.test(f.name) ? `onmouseenter="flHover(${oIdx},'${f.id}',event)" onmousemove="smOfferMove(event)" onmouseleave="smOfferHoverEnd()"` : ''}><span class="fl-file-ico">${fileIcon(f.type)}</span>${smEsc(f.name)}</span>
                   <span class="fl-file-meta">${smEsc(f.modified)}</span>
                   <span class="fl-file-meta">${smEsc(f.size)}</span>
                   <span class="fl-file-meta">${smEsc(f.owner)}</span>
