@@ -4633,6 +4633,18 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
 
         // ── Editor popup ─────────────────────────────────────────────────────
+        function ffbDefaultFields(si, sub){
+          const grp = SP_GROUPS[si]; if(!grp) return [];
+          const sts = sub === '_all' ? grp.statuses : grp.statuses.filter(s => s.key === sub);
+          const out = [];
+          sts.forEach(s => {
+            const fl = (STAGE_FIELDS[s.key] || []);
+            if(!fl.length) return;
+            if(sub === '_all') out.push({ type:'heading', key:'h_' + ffbSlug(s.key), label:s.label, required:false, help:'', options:[] });
+            fl.forEach(f => out.push({ type: ['text','date','number'].includes(f.type) ? f.type : 'text', key:f.key, label:f.label, required:!!f.mandatory, help:'', options:[] }));
+          });
+          return out;
+        }
         window.openFieldEditor = async function(si){
           if(!ffbAllowed()){ showToast('Only management can edit form fields'); return; }
           const sp = PROCESS_STEPS[si]; if(!sp) return;
@@ -4662,6 +4674,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               FFB.fields = arr.map(f => Object.assign({ required:false, help:'', options:[] }, f));
             } catch(e){
               FFB.loadErr = (e && e.status === 404) ? 'Backend endpoint not available yet (tickets BE-039, BE-049). You can design fields, saving works once it is deployed.' : ('Could not load fields: ' + (e.message || e));
+            }
+            if(!FFB.fields.length && !FFB.loadErr){
+              const seeded = ffbDefaultFields(FFB.si, FFB.sub);
+              if(seeded.length){ FFB.fields = seeded; FFB.seeded = true; FFB.loadErr = 'No saved layout yet: showing the current built-in fields of this step. Edit and save to store them.'; }
             }
             FFB.sel = FFB.fields.length ? 0 : -1; FFB.dirty = false;
             this.render();
