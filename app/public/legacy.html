@@ -4953,6 +4953,25 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             </div>`).join('');
           return `<div class="plb-host" data-oidx="${oIdx}" data-seq="${seq}" data-status="${status}">${secs}${acts}</div>`;
         }
+        // Starting layout built from the hand-built step view (fields, tasks, advance action)
+        function plbDefaultLayout(stage, status){
+          const si = PROCESS_STEPS.findIndex(s => s.id === stage);
+          const grp = SP_GROUPS[si]; if(!grp) return null;
+          const src = { customerName:'customer', trainingTitle:'training', deliveryDate:'delivery', bookingRef:'bookingRef', offerNumber:'offerNumber',
+                        salesOwner:'sales', paymentTerms:'paymentTerms', confirmedAmt:'amountNum', trainerName:'trainer' };
+          const sections = [];
+          const fl = STAGE_FIELDS[status] || [];
+          if(fl.length) sections.push({ id:'s_pd', title:'Process Data', icon:'📋', tone:'default', columns:2, blocks: fl.map(f => src[f.key]
+            ? { type:'orderfield', label:f.label, source:src[f.key], format: f.type==='date' ? 'date_input' : f.type==='number' ? 'currency' : 'text', editable:true }
+            : { type: f.type==='date' ? 'date' : f.type==='number' ? 'number' : 'text', key:f.key, label:f.label, required:!!f.mandatory }) });
+          const tasks = (PROCESS_STEPS[si].tasks || []);
+          if(tasks.length && grp.statuses[0] && grp.statuses[0].key === status)
+            sections.push({ id:'s_tasks', title:'Tasks', icon:'✅', tone:'default', columns:1, blocks: tasks.map(t => ({ type:'checkbox', key:'task_' + t.id, label:t.label + (t.optional ? ' (optional)' : '') })) });
+          if(!sections.length) return null;
+          const idx = grp.statuses.findIndex(s => s.key === status);
+          const nxt = grp.statuses[idx + 1];
+          return { schema:1, sections, actions:[{ label: nxt ? ('Next: ' + nxt.label + ' →') : 'Push to Next Stage →', hint:'' }] };
+        }
         const PLB_SAVE_T = {};
         function plbPersist(seq, key, val){
           const o = MOCK.find(x => x.seq === seq);
@@ -5158,6 +5177,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               this.msg('Could not load layout: ' + ((e && e.message) || 'backend not available yet'));
             }
             if(!PLB.layout.actions) PLB.layout.actions = [];
+            if(PLB.vstate === 'none' && !PLB.layout.sections.length && PLB.stage.charAt(0) !== '_'){
+              const seeded = plbDefaultLayout(PLB.stage, PLB.status);
+              if(seeded){ PLB.layout = seeded; PLB.dirty = true; }
+            }
             this.setTab(PLB.tab);
           },
           render(){
