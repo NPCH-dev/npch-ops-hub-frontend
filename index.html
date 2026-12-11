@@ -7882,6 +7882,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if (!ADMIN_MODE && CK_TAB === 'admin') switchCockpitTab('overview');
         }
 
+        window.toggleAdminMode = toggleAdminMode;
+        window.applyAdminMode = applyAdminMode;
+
         // ── Dev-mode role & permissions ───────────────────────────────────────
         let DEV_ROLE = 'management';
         let selectedIdxs = new Set();
