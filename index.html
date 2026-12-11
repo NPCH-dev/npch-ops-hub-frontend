@@ -9089,6 +9089,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const pb = window._noPickedBooking;
           if(pb && _editingOrderIdx<0){
             Object.assign(fields, { bookingRef: pb.booking_ref, bookingMessageId: pb.message_id, offerNumber: pb.offer_number||'', offerMessageId: pb.offer_message_id||'', offerFile: pb.offer_filename||'', bookingContact: { email: pb.contact_email, phone: pb.contact_phone, jobTitle: pb.job_title } });
+            { const ct = String(pb.course_type || '').toLowerCase(); if(ct) fields.bookingCourseType = ct.charAt(0).toUpperCase() + ct.slice(1);
+              const pm = String(pb.payment_method || '').toLowerCase(); const terms = String(pb.payment_terms || fields.paymentTerms || '').toLowerCase();
+              if(pm || terms) fields.bookingPaymentMethod = /vorkasse|vorauszahl|vorab|prepay/.test(terms) ? 'Prepayment' : (pm === 'bank_transfer' ? 'Bank transfer' : (pm || '')); }
           }
           if(_editingOrderIdx >= 0){
             Object.assign(MOCK[_editingOrderIdx], fields);
