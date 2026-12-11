@@ -6818,7 +6818,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const defaultGrp = ROLE_DEFAULT_GROUP[DEV_ROLE] || 'overview';
           switchGroup(defaultGrp);
           // Init activity store + update badge
-          if(!ACTIVITIES_STORE[o.seq]) ACTIVITIES_STORE[o.seq] = initMockActivities(o.seq);
+          ACTIVITIES_STORE[o.seq] = initMockActivities(o.seq);
           _updateActivitiesBadge(o.seq);
           // Role-based action buttons
           const editable = canEdit();
@@ -7499,25 +7499,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         }
 
         function initMockActivities(seq){
-          const now = Date.now();
-          const D = 86400000;
-          return [
-            { id:1,  type:'created',          author:'System',   role:'system',       body:'Order <strong>'+seq+'</strong> created in NPCH Ops Hub.', ts:now-14*D },
-            { id:2,  type:'email',            author:'Sarah M.', role:'coordination', body:'Sent order confirmation email to client. CC: Tom K. (finance).', ts:now-13*D },
-            { id:3,  type:'task',             author:'System',   role:'system',       body:'', ts:now-13*D,
-              taskTitle:'Verify order details with client', done:true, mandatory:true, assignee:'Sarah M.' },
-            { id:4,  type:'status_change',    author:'System',   role:'system',       body:'Status advanced: <strong>ORDER_CREATED</strong> → <strong>PRE_PAYMENT_INVOICED</strong>', ts:now-12*D },
-            { id:5,  type:'task',             author:'System',   role:'system',       body:'', ts:now-12*D,
-              taskTitle:'Issue pre-payment invoice (30%)', done:true, mandatory:true, assignee:'Tom K.' },
-            { id:6,  type:'email',            author:'Tom K.',   role:'finance',      body:'Pre-payment invoice sent (EUR '+Math.round(Math.random()*8000+2000).toLocaleString('de-DE')+') — 30% of total. Payment due in 14 days.', ts:now-11*D },
-            { id:7,  type:'note',             author:'Sarah M.', role:'coordination', body:'Client confirmed receipt of invoice. Expected transfer within the week.', ts:now-9*D },
-            { id:8,  type:'call',             author:'Sarah M.', role:'coordination', body:'30 min call with client contact. Discussed delivery logistics and participant count (confirmed: 12). Follow-up: send agenda by Friday.', ts:now-7*D },
-            { id:9,  type:'status_change',    author:'System',   role:'system',       body:'Status advanced: <strong>PRE_PAYMENT_INVOICED</strong> → <strong>PRE_PAYMENT_RECEIVED</strong>', ts:now-6*D },
-            { id:10, type:'workflow_activity',author:'n8n',      role:'system',       body:'Workflow <em>Payment Received Notify</em> triggered — Slack notification sent to #finance-dach.', ts:now-6*D },
-            { id:11, type:'task',             author:'System',   role:'system',       body:'', ts:now-5*D,
-              taskTitle:'Search suitable trainers', done:false, mandatory:true, assignee:'Unassigned' },
-            { id:12, type:'note',             author:'You',      role:DEV_ROLE||'coordination', body:'Reached out to 3 trainers. Waiting on availability confirmation.', ts:now-2*D },
-          ];
+          const o = MOCK.find(x => x.seq === seq);
+          return (o && Array.isArray(o.activities)) ? o.activities.slice() : [];
+        }
+        function actPersist(seq){
+          const oIdx = MOCK.findIndex(x => x.seq === seq); if(oIdx < 0) return;
+          const arr = (ACTIVITIES_STORE[seq] || []).map(e => Object.assign({}, e));
+          MOCK[oIdx].activities = arr;
+          if(MOCK[oIdx].id) smFieldChange(oIdx, 'activities', arr);
         }
 
         // Auto-create tasks when order status changes
@@ -7559,6 +7548,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           task.done = !task.done;
           task.completedBy = task.done ? 'You' : null;
           task.completedAt = task.done ? Date.now() : null;
+          actPersist(seq);
           if(currentOrderIdx >= 0) renderActivities(currentOrderIdx);
           _updateActivitiesBadge(seq);
         };
@@ -7589,19 +7579,84 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!area || !ta || !ta.value.trim()) return;
           const type = area.dataset.ctype || 'note';
           const userRole = DEV_ROLE || 'management';
+          const author = (window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || 'You';
           if(!ACTIVITIES_STORE[seq]) ACTIVITIES_STORE[seq] = [];
-          ACTIVITIES_STORE[seq].push({
-            id: Date.now(),
-            type,
-            author: 'You',
-            role: userRole,
-            body: ta.value.trim(),
-            ts: Date.now(),
-          });
+          const dt = (document.getElementById('od-act-when')||{}).value;
+          const ts = dt ? new Date(dt).getTime() : Date.now();
+          const text = smEsc(ta.value.trim());
+          const entry = { id: Date.now(), type: type === 'task' ? 'task' : type, author, role: userRole, body: text, ts: isNaN(ts) ? Date.now() : ts };
+          if(type === 'task'){ entry.body = ''; entry.taskTitle = ta.value.trim(); entry.done = false; entry.mandatory = false; entry.assignee = author; }
+          ACTIVITIES_STORE[seq].push(entry);
+          actPersist(seq);
           closeComposeAct();
           if(currentOrderIdx >= 0) renderActivities(currentOrderIdx);
           _updateActivitiesBadge(seq);
         };
+
+        // ── Mailbox mails for the Activities tab ──
+        window.SM_MAILS_HOOK = 'https://hel1-n8n.npch-nobleprog.com/webhook/npch-order-mails-2f7c9a4e1b6d4c8a93e5d0b7a1c3f8e2';
+        window._actMails = {};   // seq -> { list, loading, err, company, q, results }
+        function actMailTerms(o, company){
+          const bc = o.bookingContact || {};
+          const em = String(bc.email || o.enqEmail || o.contactEmail || '').trim().toLowerCase();
+          const terms = []; if(em) terms.push(em);
+          if(company && em.includes('@')){ const d = em.split('@')[1]; if(!/^(gmail|googlemail|gmx|web|outlook|hotmail|yahoo|icloud|t-online|bluewin|proton|freenet|aol)\./i.test(d)) terms.push('@' + d); }
+          return terms;
+        }
+        async function actMailCall(params){
+          const u = SM_MAILS_HOOK + '?' + new URLSearchParams(params).toString();
+          const r = await fetch(u, { headers: { Authorization: 'Bearer ' + CONFIG.authToken } });
+          if(r.status === 401) throw new Error('Not allowed (admin, management or coordination only)');
+          if(!r.ok) throw new Error('Mail service error ' + r.status);
+          return r.json();
+        }
+        window.actLoadMails = async function(oIdx, opts){
+          const o = MOCK[oIdx]; if(!o) return;
+          const st = window._actMails[o.seq] = Object.assign(window._actMails[o.seq] || { list: [], company: false }, opts || {});
+          const terms = actMailTerms(o, st.company);
+          if(!terms.length){ st.err = 'No contact email on this order yet.'; st.loading = false; renderActivities(oIdx); return; }
+          st.loading = true; st.err = ''; renderActivities(oIdx);
+          try{ const d = await actMailCall({ mode:'list', e: terms.join(',') }); st.list = d.messages || []; st.loaded = true; }
+          catch(e){ st.err = e.message; }
+          st.loading = false;
+          if(currentOrderIdx === oIdx) renderActivities(oIdx);
+        };
+        window.actMailToggleCompany = function(oIdx, on){ actLoadMails(oIdx, { company: !!on }); };
+        window.actMailSearch = async function(oIdx){
+          const o = MOCK[oIdx]; const st = window._actMails[o.seq] = window._actMails[o.seq] || { list: [] };
+          const q = (document.getElementById('act-mail-q')||{}).value || '';
+          if(!q.trim()) return;
+          st.searching = true; st.results = null; renderActivities(oIdx);
+          try{ const d = await actMailCall({ mode:'list', text:q.trim() }); st.results = d.messages || []; }
+          catch(e){ st.err = e.message; st.results = []; }
+          st.searching = false; renderActivities(oIdx);
+        };
+        window.actMailLink = function(oIdx, mid){
+          const o = MOCK[oIdx]; const st = window._actMails[o.seq] || {};
+          const m = (st.results || []).concat(st.list || []).find(x => x.id === mid); if(!m) return;
+          const links = (o.emailLinks || []).filter(x => x.id !== mid); links.push(m);
+          smFieldChange(oIdx, 'emailLinks', links);
+          smFieldChange(oIdx, 'emailHidden', (o.emailHidden || []).filter(x => x !== mid));
+          renderActivities(oIdx); showToast('Email linked to this order');
+        };
+        window.actMailUnlink = function(oIdx, mid){
+          const o = MOCK[oIdx];
+          smFieldChange(oIdx, 'emailLinks', (o.emailLinks || []).filter(x => x.id !== mid));
+          const hid = (o.emailHidden || []).slice(); if(!hid.includes(mid)) hid.push(mid);
+          smFieldChange(oIdx, 'emailHidden', hid);
+          renderActivities(oIdx); showToast('Email removed from this order');
+        };
+        window.actMailOpen = async function(oIdx, mid){
+          const o = MOCK[oIdx]; const st = window._actMails[o.seq] = window._actMails[o.seq] || {};
+          st.open = st.open === mid ? null : mid;
+          st.bodies = st.bodies || {};
+          renderActivities(oIdx);
+          if(st.open && !st.bodies[mid]){
+            try{ st.bodies[mid] = await actMailCall({ mode:'body', mid }); }catch(e){ st.bodies[mid] = { body: 'Could not load: ' + e.message }; }
+            if(currentOrderIdx === oIdx) renderActivities(oIdx);
+          }
+        };
+        window.actMailShowHidden = function(oIdx){ const o = MOCK[oIdx]; const st = window._actMails[o.seq] = window._actMails[o.seq] || {}; st.showHidden = !st.showHidden; renderActivities(oIdx); };
 
         window.setActFilter = function(f){
           _actFilter = f;
@@ -7614,23 +7669,46 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!el || oIdx < 0) return;
           const o = MOCK[oIdx];
           if(!ACTIVITIES_STORE[o.seq]) ACTIVITIES_STORE[o.seq] = initMockActivities(o.seq);
+          const st = window._actMails[o.seq] = window._actMails[o.seq] || { list: [], company: false };
+          if(!st.loaded && !st.loading && !st.err && actMailTerms(o, false).length) setTimeout(() => actLoadMails(oIdx), 0);
 
           const filterMap = { all:null, notes:'note', emails:'email', calls:'call', tasks:'task', meetings:'meeting' };
           const ftype = filterMap[_actFilter] || null;
-          const list = (ACTIVITIES_STORE[o.seq] || []).filter(e => !ftype || e.type===ftype);
+          let list = (ACTIVITIES_STORE[o.seq] || []).filter(e => !ftype || e.type===ftype);
 
-          // Group by month
+          // mails: linked ones always, mailbox matches unless hidden
+          const hidden = new Set(o.emailHidden || []);
+          const linked = new Map((o.emailLinks || []).map(m => [m.id, m]));
+          const mailMap = new Map();
+          (st.list || []).forEach(m => { if(!hidden.has(m.id)) mailMap.set(m.id, m); });
+          linked.forEach((m, id) => mailMap.set(id, m));
+          const mails = [...mailMap.values()].map(m => ({ id:'mail:'+m.id, type:'email', _mail:m, ts:m.date, author:m.from }));
+          if(!ftype || ftype === 'email') list = list.concat(mails);
+          list.sort((a,b) => a.ts - b.ts);
+
           const groups = {};
-          list.forEach(e => {
-            const mk = fmtMonthGroup(e.ts);
-            if(!groups[mk]) groups[mk] = [];
-            groups[mk].push(e);
-          });
+          list.forEach(e => { const mk = fmtMonthGroup(e.ts); (groups[mk] = groups[mk] || []).push(e); });
 
           const feedHtml = Object.entries(groups).reverse().map(([month, entries]) => `
             <div class="od-act-month">${month}</div>
-            ${entries.map(e => renderActEntry(e, o.seq)).join('')}
+            ${entries.reverse().map(e => e._mail ? renderMailEntry(e._mail, oIdx, linked.has(e._mail.id), st) : renderActEntry(e, o.seq)).join('')}
           `).join('') || '<div style="text-align:center;color:var(--fg3);font-size:12px;padding:32px">No activities yet.</div>';
+
+          const em = actMailTerms(o, false)[0] || '';
+          const hiddenCount = hidden.size;
+          const mailBar = `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 2px;font-size:11px;color:var(--fg2)">
+              <span>✉️ ${em ? 'Mails with <b>'+smEsc(em)+'</b>' : 'No contact email yet'}</span>
+              <label style="display:flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" ${st.company?'checked':''} onchange="actMailToggleCompany(${oIdx}, this.checked)"> whole company domain</label>
+              ${st.loading ? '<span>loading…</span>' : ''}
+              ${st.err ? '<span style="color:#ef4444">'+smEsc(st.err)+'</span>' : ''}
+              ${hiddenCount ? `<a href="javascript:void(0)" onclick="actMailShowHidden(${oIdx})" style="color:var(--accent)">${st.showHidden?'hide':'show'} ${hiddenCount} removed</a>` : ''}
+              <span style="flex:1"></span>
+              <input id="act-mail-q" placeholder="Search mailbox to link a mail…" style="min-width:200px;padding:3px 6px;font-size:11px" onkeydown="if(event.key==='Enter')actMailSearch(${oIdx})">
+              <button class="od-act-compose-btn" onclick="actMailSearch(${oIdx})">Search</button>
+            </div>
+            ${st.searching ? '<div style="font-size:11px;color:var(--fg3);padding:4px 2px">searching…</div>' : ''}
+            ${st.results ? '<div style="max-height:180px;overflow:auto;border:1px solid var(--border);border-radius:6px;margin-bottom:6px">' + (st.results.length ? st.results.map(m => `<div style="display:flex;gap:8px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--border);font-size:11px"><div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${smEsc(m.subject)}</b></div><div style="color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${smEsc(m.from)} · ${new Date(m.date).toLocaleDateString('en-GB')}</div></div><button class="od-act-compose-btn" onclick="actMailLink(${oIdx},'${m.id}')">Link</button></div>`).join('') : '<div style="padding:8px;font-size:11px;color:var(--fg3)">Nothing found.</div>') + '</div>' : ''}
+            ${st.showHidden && hiddenCount ? '<div style="font-size:11px;padding:4px 2px;color:var(--fg3)">Removed mails: ' + [...hidden].map(id => `<a href="javascript:void(0)" onclick="actMailLink(${oIdx},'${id}')" style="color:var(--accent)">${id.slice(0,6)}… restore</a>`).join(' · ') + '</div>' : ''}`;
 
           el.innerHTML = `
             <div class="od-act-wrap">
@@ -7639,10 +7717,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   <button class="od-act-subbtn${_actFilter===f?' active':''}" data-f="${f}" onclick="setActFilter('${f}')">${f.charAt(0).toUpperCase()+f.slice(1)}</button>
                 `).join('')}
               </div>
+              ${mailBar}
               <div class="od-act-feed" id="od-act-feed">${feedHtml}</div>
               <div class="od-act-compose">
                 <div class="od-act-compose-btns">
-                  ${['note','email','call','task','meeting'].map(t=>{
+                  ${['note','call','task','meeting'].map(t=>{
                     const m = ACT_TYPE_META[t];
                     return `<button class="od-act-compose-btn" data-type="${t}" onclick="openComposeAct('${t}')">${m.icon} ${m.label}</button>`;
                   }).join('')}
@@ -7651,6 +7730,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   <textarea class="od-act-textarea" id="od-act-textarea" rows="3" placeholder="Write a note…"
                     onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')submitActivity('${o.seq}')"></textarea>
                   <div class="od-act-compose-row">
+                    <input type="datetime-local" id="od-act-when" title="When did it happen / is it planned?" style="font-size:11px;margin-right:auto">
                     <button class="od-act-cancel" onclick="closeComposeAct()">Cancel</button>
                     <button class="od-act-submit" onclick="submitActivity('${o.seq}')">Save</button>
                   </div>
@@ -7660,6 +7740,24 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
           const feed = document.getElementById('od-act-feed');
           if(feed) feed.scrollTop = feed.scrollHeight;
+        }
+
+        function renderMailEntry(m, oIdx, isLinked, st){
+          const open = st.open === m.id; const b = (st.bodies || {})[m.id];
+          const body = open ? `<div style="white-space:pre-wrap;font-size:12px;margin-top:6px;padding:8px;background:var(--bg2);border-radius:6px;max-height:300px;overflow:auto">${b ? smEsc(b.body || '') + ((b.attachments||[]).length ? '\n\n📎 ' + smEsc(b.attachments.join(', ')) : '') : 'loading…'}</div>` : '';
+          return `<div class="od-act-entry">
+            <div class="od-act-entry-head">
+              <div class="od-act-type-icon" style="background:${ACT_TYPE_META.email.bg};color:${ACT_TYPE_META.email.color}">✉️</div>
+              <span class="od-act-type-label">Email${isLinked?' · linked':''}</span>
+              <span style="font-size:11px;color:var(--fg3);margin-left:4px">· ${smEsc(m.from)}</span>
+              <span class="od-act-time">${new Date(m.date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}</span>
+            </div>
+            <div class="od-act-body"><a href="javascript:void(0)" onclick="actMailOpen(${oIdx},'${m.id}')" style="font-weight:600;color:inherit">${smEsc(m.subject)}</a>
+              <div style="color:var(--fg3);font-size:11px">${smEsc((m.snippet||'').slice(0,160))}</div>
+              ${body}
+              ${canEdit() ? `<a href="javascript:void(0)" onclick="actMailUnlink(${oIdx},'${m.id}')" style="font-size:10px;color:#ef4444">remove from this order</a>` : ''}
+            </div>
+          </div>`;
         }
 
         function renderActEntry(e, seq){
@@ -10326,32 +10424,38 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const o = MOCK[oIdx];
           const comments = (o.comments || []).slice().sort((a,b)=>a.createdAt<b.createdAt?-1:1);
           const roleColor = r => ({management:'#6366f1',admin:'#6366f1',coordination:'#f59e0b',finance:'#10b981',sales:'#3b82f6',recruitment:'#8b5cf6',system:'#64748b',trainer:'#ec4899'}[r]||'#64748b');
-          const fmtDate = s => { try{ const d=new Date(s); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return s; } };
+          const fmtDate = s => { try{ const d=new Date(s); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
+          const me = window._currentUser || {};
+          const isAdmin = (me.role||'').toLowerCase() === 'admin';
+          const stageLabel = c => [c.spStage && c.spStage !== '—' ? c.spStage : '', String(c.statusId||'').replace(/_/g,' ')].filter(Boolean).join(' · ');
 
-          const threadHtml = comments.length ? comments.map(c=>`
+          const threadHtml = comments.length ? comments.map(c=>{
+            const own = c.authorEmail && c.authorEmail === me.email;
+            return `
             <div class="cmt-item ${c.type==='system'?'cmt-system':''}">
               <div class="cmt-meta">
-                <span class="cmt-avatar" style="background:${roleColor(c.role)}">${c.author.charAt(0).toUpperCase()}</span>
+                <span class="cmt-avatar" style="background:${roleColor(c.role)}">${smEsc((c.author||'?').charAt(0).toUpperCase())}</span>
                 <div class="cmt-meta-text">
-                  <span class="cmt-author">${c.author}</span>
-                  <span class="cmt-role-badge" style="background:${roleColor(c.role)}22;color:${roleColor(c.role)}">${c.role}</span>
-                  <span class="cmt-stage-badge">${c.spStage} · ${c.statusId.replace(/_/g,' ')}</span>
-                  <span class="cmt-time">${fmtDate(c.createdAt)}</span>
+                  <span class="cmt-author">${smEsc(c.author||'')}</span>
+                  <span class="cmt-role-badge" style="background:${roleColor(c.role)}22;color:${roleColor(c.role)}">${smEsc(c.role||'')}</span>
+                  ${stageLabel(c) ? `<span class="cmt-stage-badge">${smEsc(stageLabel(c))}</span>` : ''}
+                  <span class="cmt-time">${fmtDate(c.createdAt)}${c.editedAt ? ' · edited' : ''}</span>
+                  ${(own || isAdmin) && c.type !== 'system' ? `<a href="javascript:void(0)" onclick="deleteComment(${oIdx},'${c.id}')" style="margin-left:8px;font-size:10px;color:#ef4444">delete</a>` : ''}
                 </div>
               </div>
-              <div class="cmt-body">${c.text}</div>
-            </div>`).join('') : '<div class="cmt-empty">No comments yet.</div>';
+              <div class="cmt-body" style="white-space:pre-wrap">${smEsc(c.text||'')}</div>
+            </div>`; }).join('') : '<div class="cmt-empty">No comments yet.</div>';
 
           document.getElementById('od-comments-body').innerHTML = `
             <div class="cmt-thread">${threadHtml}</div>
             <div class="cmt-compose">
-              <textarea id="cmt-input-${oIdx}" class="cmt-textarea" rows="3" placeholder="Write a comment…"></textarea>
+              <textarea id="cmt-input-${oIdx}" class="cmt-textarea" rows="3" placeholder="Write a comment…  (Ctrl+Enter to post)"
+                onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')submitComment(${oIdx})"></textarea>
               <div class="cmt-compose-footer">
                 <span class="cmt-compose-hint">Visible to all team members</span>
                 <button class="cmt-send-btn" onclick="submitComment(${oIdx})">Post Comment</button>
               </div>
             </div>`;
-          // scroll thread to bottom
           const thread = document.querySelector('.cmt-thread');
           if(thread) thread.scrollTop = thread.scrollHeight;
         }
@@ -10361,14 +10465,30 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const text = (inp&&inp.value||'').trim();
           if(!text) return;
           const o = MOCK[oIdx];
-          if(!o.comments) o.comments = [];
-          o.comments.push({
-            id: 'cmt-new-'+Date.now(), author:'You', role:'coordination',
-            spStage:'—', statusId: o.status||'—',
+          if(!canEdit && false) return;
+          const me = window._currentUser || {};
+          const spStage = (typeof STATUS_META !== 'undefined' && STATUS_META[o.status]) ? STATUS_META[o.status].phase : '';
+          const list = (o.comments || []).slice();
+          list.push({
+            id: 'c' + Date.now() + Math.random().toString(36).slice(2,6),
+            author: me.full_name || me.email || 'Unknown', authorEmail: me.email || '',
+            role: (me.role || 'coordination').toLowerCase(),
+            spStage: spStage || '—', statusId: o.status || '—',
             text, createdAt: new Date().toISOString(), type:'comment'
           });
+          o.comments = list;
+          if(o.id) smFieldChange(oIdx, 'comments', list); else showToast('Order not saved yet - comment kept locally only');
           renderComments(oIdx);
           showToast('Comment posted');
+        };
+
+        window.deleteComment = function(oIdx, id){
+          if(!confirm('Delete this comment?')) return;
+          const o = MOCK[oIdx];
+          const list = (o.comments || []).filter(c => c.id !== id);
+          o.comments = list;
+          if(o.id) smFieldChange(oIdx, 'comments', list);
+          renderComments(oIdx);
         };
 
         // ── Field Comments (Google Sheets style) ─────────────────────────────
