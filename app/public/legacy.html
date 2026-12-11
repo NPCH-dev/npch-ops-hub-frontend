@@ -13002,10 +13002,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
     <div class="page" id="page-sysconfig">
       <div class="page-header"><h1>System Configuration</h1><p>Mail templates, sent messages and notifications (admin only)</p></div>
-      <div style="display:flex;gap:6px;margin-bottom:12px">
+      <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-secondary" id="sc-t-mod" onclick="scTab('mod')">Modules</button>
+        <button class="btn btn-sm btn-secondary" id="sc-t-roles" onclick="scTab('roles')">Roles &amp; access</button>
+        <button class="btn btn-sm btn-secondary" id="sc-t-not" onclick="scTab('not')">Notifications</button>
         <button class="btn btn-sm btn-secondary" id="sc-t-tpl" onclick="scTab('tpl')">Mail templates</button>
         <button class="btn btn-sm btn-secondary" id="sc-t-log" onclick="scTab('log')">Messages</button>
-        <button class="btn btn-sm btn-secondary" id="sc-t-not" onclick="scTab('not')">Notifications</button>
+        <button class="btn btn-sm btn-secondary" id="sc-t-int" onclick="scTab('int')">Integrations</button>
+        <button class="btn btn-sm btn-secondary" id="sc-t-env" onclick="scTab('env')">Environment</button>
+        <button class="btn btn-sm btn-secondary" id="sc-t-aud" onclick="scTab('aud')">Audit log</button>
       </div>
       <div id="sc-body"></div>
     </div>
@@ -13881,6 +13886,7 @@ async function loadUser() {
     // Store for settings page
     window._currentUser = user;
     window._permissions = user.permissions || null;
+    setTimeout(() => { try { scApplyModules(); } catch (e) {} }, 1500);
     applyRealRole((user.role || '').split(',').map(r => r.trim()).filter(Boolean));
 
     // Re-render dept subtabs now that we know the user's role
@@ -18938,8 +18944,8 @@ function clearExecFilter() {
 const SC_DEFAULT_TPL = { subject:'Handover to Coordination: {customer} — {training}', body:'Hello Coordination,\n\n{summary}\n\nCustomer: {customer}\nTraining: {training}\nDelivery: {delivery}\nParticipants: {participants}\nOffer: {offerNumber} ({amount})\nPayment: {paymentTerms}\nSales owner: {sales}\n\nBest regards\n{sender}' };
 async function scLoadTpl(key) { try { const r = await api('/process/layout?stage=_mailtpl&status_key=' + key + '&state=published'); if (r && r.layout && r.layout.body) return r.layout; } catch {} return SC_DEFAULT_TPL; }
 window.scLoadTpl = scLoadTpl;
-function loadSysConfig() { scTab('tpl'); }
-window.scTab = async function(t) {
+function loadSysConfig() { scTab('mod'); }
+window.scTabOld = async function(t) {
   ['tpl','log','not'].forEach(k => { const b = document.getElementById('sc-t-' + k); if (b) b.className = 'btn btn-sm ' + (k === t ? 'btn-primary' : 'btn-secondary'); });
   const el = document.getElementById('sc-body'); if (!el) return;
   if (t === 'tpl') {
@@ -18971,9 +18977,87 @@ window.scSaveTpl = async function() {
     const k = '?stage=_mailtpl&status_key=handover';
     await api('/process/layout' + k, { method: 'PUT', body: JSON.stringify({ layout }) });
     await api('/process/layout/publish' + k, { method: 'POST' });
-    showToast('Template saved');
+    showToast('Template saved'); try { const u = window._currentUser || {}; const aud = await scGet('audit', []); aud.unshift({ at:new Date().toISOString(), by:u.name||u.email||'', what:'Mail template handover saved' }); const ka='?stage=_sysconfig&status_key=audit'; await api('/process/layout'+ka,{method:'PUT',body:JSON.stringify({layout:{data:aud.slice(0,200)}})}); await api('/process/layout/publish'+ka,{method:'POST'}); } catch {}
   } catch (e) { showToast('Error: ' + e.message); }
 };
+
+// ── System Configuration: config store (via process-layout API), modules, roles, integrations, env, audit ──
+const SC_TABS = ['mod','roles','not','tpl','log','int','env','aud'];
+async function scGet(key, dflt) { try { const r = await api('/process/layout?stage=_sysconfig&status_key=' + key + '&state=published'); if (r && r.layout && r.layout.data !== undefined) return r.layout.data; } catch {} return dflt; }
+async function scSet(key, data, what) {
+  const k = '?stage=_sysconfig&status_key=' + key;
+  await api('/process/layout' + k, { method: 'PUT', body: JSON.stringify({ layout: { data } }) });
+  await api('/process/layout/publish' + k, { method: 'POST' });
+  try {
+    const u = window._currentUser || {}; const aud = await scGet('audit', []);
+    aud.unshift({ at: new Date().toISOString(), by: u.name || u.email || '', what: what || key });
+    const ka = '?stage=_sysconfig&status_key=audit';
+    await api('/process/layout' + ka, { method: 'PUT', body: JSON.stringify({ layout: { data: aud.slice(0, 200) } }) });
+    await api('/process/layout/publish' + ka, { method: 'POST' });
+  } catch {}
+}
+function scNavModules() {
+  return [...document.querySelectorAll('.nav-item[data-page]')].map(a => ({ key: a.getAttribute('data-page'), label: (a.textContent || '').replace(/\s+/g, ' ').trim().replace(/\d+$/, '').trim() })).filter(m => m.key && m.key !== 'sysconfig' && m.label);
+}
+window.scApplyModules = async function() {
+  const cfg = await scGet('modules', {});
+  document.querySelectorAll('.nav-item[data-page]').forEach(a => { const c = cfg[a.getAttribute('data-page')]; if (c && c.enabled === false && !document.body.classList.contains('admin-mode')) a.style.display = 'none'; else if (c && c.enabled === false) { a.style.opacity = '.45'; a.title = 'Module disabled (visible to admins only)'; } });
+};
+const SC_ROLES = ['management','admin','sales','coordination','recruitment','finance','system'];
+const SC_I = 'width:100%;height:28px;padding:0 6px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px';
+window.scTab = async function(t) {
+  if (['tpl','log','not'].indexOf(t) >= 0 && t !== 'not') return window.scTabOld(t).then(() => scMark(t));
+  scMark(t); const el = document.getElementById('sc-body'); if (!el) return;
+  if (t === 'mod') {
+    const cfg = await scGet('modules', {}); const mods = scNavModules();
+    el.innerHTML = `<p style="font-size:12px;color:var(--fg3);max-width:780px">Switch modules on or off and record which repository and branch each module lives on. Disabled modules are hidden from the navigation for everyone except admins in admin mode.</p>
+      <table class="table" style="width:100%;font-size:12px"><thead><tr><th>On</th><th>Module</th><th>Version</th><th>Repository</th><th>Branch</th><th>Last deployed</th></tr></thead><tbody>${mods.map(m => { const c = cfg[m.key] || {}; return `<tr data-k="${escHtml(m.key)}"><td><input type="checkbox" class="sc-en" ${c.enabled === false ? '' : 'checked'}></td><td>${escHtml(m.label)}</td><td><input class="sc-v" style="${SC_I}" value="${escHtml(c.version || '')}" placeholder="1.0.0"></td><td><input class="sc-r" style="${SC_I}" value="${escHtml(c.repo || 'NPCH-dev/npch-ops-hub-frontend')}"></td><td><input class="sc-b" style="${SC_I}" value="${escHtml(c.branch || 'feature/react-rebuild')}"></td><td><input class="sc-d" style="${SC_I}" value="${escHtml(c.deployed || '')}" placeholder="YYYY-MM-DD"></td></tr>`; }).join('')}</tbody></table>
+      <div style="margin-top:10px"><button class="btn btn-primary btn-sm" onclick="scSaveMods()">💾 Save modules</button></div>`;
+  } else if (t === 'roles') {
+    const cfg = await scGet('modules', {}); const mods = scNavModules();
+    el.innerHTML = `<p style="font-size:12px;color:var(--fg3);max-width:780px">Tick the roles that may see each module. Empty means: keep the built-in rule. Admins and management always see everything.</p>
+      <table class="table" style="width:100%;font-size:12px"><thead><tr><th>Module</th>${SC_ROLES.map(r => `<th>${r}</th>`).join('')}</tr></thead><tbody>${mods.map(m => { const rs = (cfg[m.key] || {}).roles || []; return `<tr data-k="${escHtml(m.key)}"><td>${escHtml(m.label)}</td>${SC_ROLES.map(r => `<td><input type="checkbox" data-r="${r}" ${rs.indexOf(r) >= 0 ? 'checked' : ''}></td>`).join('')}</tr>`; }).join('')}</tbody></table>
+      <div style="margin-top:10px"><button class="btn btn-primary btn-sm" onclick="scSaveRoles()">💾 Save roles</button></div>`;
+  } else if (t === 'not') {
+    const cfg = await scGet('notifications', null) || { events: [
+      { key:'booking_new', label:'New booking waiting for approval', system:true, chat:true, recipients:'sales owner' },
+      { key:'order_approved', label:'Order approved and handed over', system:true, chat:false, recipients:'coordination' },
+      { key:'question_open', label:'Open question on an order', system:true, chat:true, recipients:'sales owner' }] };
+    window._scNot = cfg;
+    el.innerHTML = `<p style="font-size:12px;color:var(--fg3);max-width:780px">Which events notify whom and through which channel. The settings are stored here. The booking workflow does not read them yet and currently always sends the Google Chat message and creates the cockpit task.</p>
+      <table class="table" style="width:100%;font-size:12px"><thead><tr><th>Event</th><th>In system</th><th>Google Chat</th><th>Recipients</th></tr></thead><tbody>${cfg.events.map((e, i) => `<tr data-i="${i}"><td>${escHtml(e.label)}</td><td><input type="checkbox" class="sc-s" ${e.system ? 'checked' : ''}></td><td><input type="checkbox" class="sc-c" ${e.chat ? 'checked' : ''}></td><td><input class="sc-rc" style="${SC_I}" value="${escHtml(e.recipients || '')}"></td></tr>`).join('')}</tbody></table>
+      <div style="margin-top:10px"><button class="btn btn-primary btn-sm" onclick="scSaveNot()">💾 Save notifications</button></div>`;
+  } else if (t === 'int') {
+    let apiOk = '…'; try { await api('/health'); apiOk = '✅ reachable'; } catch (e) { apiOk = '⚠️ ' + e.message; }
+    const rows = [['API (FastAPI)', apiOk, 'api.npch-nobleprog.com'], ['n8n (HEL1)', 'Booking, mail, folder and deploy workflows active', 'hel1-n8n.npch-nobleprog.com'], ['Gmail', 'Read access via n8n (booking mails, offers)', 'Google account'], ['Google Drive', 'Order folders and offers via n8n', 'Shared drive'], ['Google Chat', 'Dev space messages via n8n', 'Space of the dev team'], ['Language model (LiteLLM)', 'Used for handover mail drafts', 'Helsinki server']];
+    el.innerHTML = `<table class="table" style="width:100%;font-size:12px"><thead><tr><th>Integration</th><th>Status</th><th>Where</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${escHtml(r[1])}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table><p style="font-size:11px;color:var(--fg3)">Only the API is checked live. The other rows describe the setup and are not live checks.</p>`;
+  } else if (t === 'env') {
+    const cfg = await scGet('env', { devMode: true });
+    el.innerHTML = `<p style="font-size:12px;color:var(--fg3);max-width:780px">Environment switches. Dev mode means the mail search reads the whole inbox. In production only the coordination distribution list is read.</p>
+      <label style="font-size:13px"><input type="checkbox" id="sc-dev" ${cfg.devMode ? 'checked' : ''}> Dev mode (read whole inbox)</label>
+      <p style="font-size:11px;color:var(--fg3)">Stored here as the target setting. The order-mails workflow still uses its own DEV_MODE constant, so changing this does not switch it yet.</p>
+      <button class="btn btn-primary btn-sm" onclick="scSaveEnv()">💾 Save</button>`;
+  } else if (t === 'aud') {
+    const aud = await scGet('audit', []);
+    el.innerHTML = aud.length ? `<table class="table" style="width:100%;font-size:12px"><thead><tr><th>Time</th><th>User</th><th>Change</th></tr></thead><tbody>${aud.map(a => `<tr><td>${String(a.at).slice(0,16).replace('T',' ')}</td><td>${escHtml(a.by)}</td><td>${escHtml(a.what)}</td></tr>`).join('')}</tbody></table>` : '<div style="color:var(--fg3)">No changes recorded yet.</div>';
+  }
+};
+function scMark(t) { SC_TABS.forEach(k => { const b = document.getElementById('sc-t-' + k); if (b) b.className = 'btn btn-sm ' + (k === t ? 'btn-primary' : 'btn-secondary'); }); }
+window.scSaveMods = async function() {
+  const cfg = await scGet('modules', {});
+  document.querySelectorAll('#sc-body tbody tr[data-k]').forEach(tr => { const k = tr.dataset.k; cfg[k] = Object.assign({}, cfg[k], { enabled: tr.querySelector('.sc-en').checked, version: tr.querySelector('.sc-v').value, repo: tr.querySelector('.sc-r').value, branch: tr.querySelector('.sc-b').value, deployed: tr.querySelector('.sc-d').value }); });
+  try { await scSet('modules', cfg, 'Modules saved'); showToast('Modules saved'); scApplyModules(); } catch (e) { showToast('Error: ' + e.message); }
+};
+window.scSaveRoles = async function() {
+  const cfg = await scGet('modules', {});
+  document.querySelectorAll('#sc-body tbody tr[data-k]').forEach(tr => { const k = tr.dataset.k; cfg[k] = Object.assign({}, cfg[k], { roles: [...tr.querySelectorAll('input[data-r]:checked')].map(i => i.dataset.r) }); });
+  try { await scSet('modules', cfg, 'Roles saved'); showToast('Roles saved'); } catch (e) { showToast('Error: ' + e.message); }
+};
+window.scSaveNot = async function() {
+  const cfg = window._scNot; document.querySelectorAll('#sc-body tbody tr[data-i]').forEach(tr => { const e = cfg.events[+tr.dataset.i]; e.system = tr.querySelector('.sc-s').checked; e.chat = tr.querySelector('.sc-c').checked; e.recipients = tr.querySelector('.sc-rc').value; });
+  try { await scSet('notifications', cfg, 'Notifications saved'); showToast('Saved'); } catch (e) { showToast('Error: ' + e.message); }
+};
+window.scSaveEnv = async function() { try { await scSet('env', { devMode: document.getElementById('sc-dev').checked }, 'Environment saved'); showToast('Saved'); } catch (e) { showToast('Error: ' + e.message); } };
 async function loadAdminBoard(manual = false) {
   // Cancel existing timer when called manually or on navigate
   if (_adminRefreshTimer) { clearTimeout(_adminRefreshTimer); _adminRefreshTimer = null; }
