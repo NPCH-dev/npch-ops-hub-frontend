@@ -57,3 +57,16 @@ export async function login(username: string, password: string): Promise<string>
   const data = await res.json()
   return data.access_token as string
 }
+
+export async function googleLogin(idToken: string): Promise<string> {
+  const res = await fetch(apiBase() + '/auth/google', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id_token: idToken }),
+  })
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({}))
+    throw new ApiError(j.detail || `HTTP ${res.status}`, res.status)
+  }
+  return (await res.json()).access_token as string
+}

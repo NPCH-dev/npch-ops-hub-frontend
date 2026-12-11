@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, clearToken, getToken, login as apiLogin, setToken, setUnauthorizedHandler } from './lib/api'
+import { api, clearToken, getToken, login as apiLogin, googleLogin, setToken, setUnauthorizedHandler } from './lib/api'
 import type { User } from './lib/types'
 
 type Ctx = {
   user: User | null
   loading: boolean
   signIn: (username: string, password: string, remember: boolean) => Promise<void>
+  signInGoogle: (idToken: string, remember: boolean) => Promise<void>
   signOut: () => void
   hasRole: (...roles: string[]) => boolean
 }
@@ -27,10 +28,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await api<User>('/auth/me'))
   }, [])
 
+  const signInGoogle = useCallback(async (idToken: string, remember: boolean) => {
+    setToken(await googleLogin(idToken), remember)
+    setUser(await api<User>('/auth/me'))
+  }, [])
+
   const value = useMemo<Ctx>(() => ({
-    user, loading, signIn, signOut,
+    user, loading, signIn, signInGoogle, signOut,
     hasRole: (...roles) => !!user && (user.role === 'admin' || roles.includes(user.role) || (user.roles ?? []).some(r => roles.includes(r))),
-  }), [user, loading, signIn, signOut])
+  }), [user, loading, signIn, signInGoogle, signOut])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

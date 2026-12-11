@@ -22,3 +22,4 @@ table { width:100%; border-collapse:collapse; } th, td { text-align:left; paddin
 .num { text-align:right; } .pill { background:rgba(99,102,241,.18); color:#c7c9ff; border-radius:10px; padding:2px 8px; font-size:11px; }
 .board { display:grid; grid-template-columns:repeat(5, minmax(200px,1fr)); gap:12px; align-items:start; }
 .column h3 { text-transform:capitalize; font-size:13px; } .ticket { margin-bottom:8px; }
+.divider{text-align:center;opacity:.6;font-size:12px;margin:12px 0 8px}
