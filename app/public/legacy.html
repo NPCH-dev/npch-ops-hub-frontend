@@ -12129,6 +12129,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
       <!-- Pending Agent Questions (shown when needs_clarification tickets exist) -->
       <div id="agc-questions-section" class="agc-questions" style="display:none"></div>
 
+      <div id="agc-timeline" style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+          <div style="font-size:14px;font-weight:600">Today's runs</div>
+          <div id="tl-sub" style="font-size:12px;color:var(--fg3)">Loading…</div>
+          <div style="margin-left:auto;display:flex;gap:12px;font-size:11px;color:var(--fg3)"><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#22c55e;margin-right:4px"></i>success</span><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#ef4444;margin-right:4px"></i>error</span><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#3b82f6;margin-right:4px"></i>running</span></div>
+        </div>
+        <div id="tl-body"></div>
+        <div id="tl-detail" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:10px"></div>
+      </div>
       <div class="agc-layout">
         <!-- Left: Agent Cards -->
         <div>
@@ -16326,6 +16335,74 @@ async function loadAgentsPage() {
 
   _renderAgentGridFromCache();
   renderPendingQuestions(_agentsPendingQuestions);
+  if (Date.now() - (window._tlAt || 0) > 60000) { window._tlAt = Date.now(); loadTimeline(); }
+}
+
+
+// ── Timeline (today, per agent lane) ─────────────────────────────────────────
+let _tlRuns = [];
+async function loadTimeline() {
+  const dayStart = new Date(); dayStart.setHours(0,0,0,0);
+  const results = await Promise.allSettled(AGENTS_DEF.map(a => api('/admin/n8n/executions?workflow_id=' + a.id + '&limit=' + (['cLUFQj2najyvEKsJ','f2e3D56zHbtiMRPP','yoVqqJGgs5diBX1m'].includes(a.id) ? 250 : 60))));
+  const runs = [];
+  results.forEach((r, i) => {
+    if (r.status !== 'fulfilled') return;
+    const arr = Array.isArray(r.value) ? r.value : (r.value && (r.value.executions || r.value.items)) || [];
+    arr.forEach(e => {
+      const s = new Date(e.startedAt || e.started_at); if (isNaN(s) || s < dayStart) return;
+      const en = e.stoppedAt || e.stopped_at ? new Date(e.stoppedAt || e.stopped_at) : null;
+      runs.push({ id: String(e.id), agent: AGENTS_DEF[i], start: s, end: en, status: e.status === 'success' ? 'ok' : (e.status === 'running' || e.status === 'waiting' || e.status === 'new') ? 'run' : 'err' });
+    });
+  });
+  _tlRuns = runs;
+  renderTimeline();
+}
+function renderTimeline() {
+  const body = document.getElementById('tl-body'); if (!body) return;
+  const dayStart = new Date(); dayStart.setHours(0,0,0,0);
+  const DAY = 86400000, now = Date.now();
+  const pct = t => Math.min(100, Math.max(0, (t - dayStart.getTime()) / DAY * 100));
+  const col = { ok:'#22c55e', err:'#ef4444', run:'#3b82f6' };
+  const ok = _tlRuns.filter(r => r.status === 'ok').length, err = _tlRuns.filter(r => r.status === 'err').length;
+  document.getElementById('tl-sub').textContent = _tlRuns.length + ' runs · ' + ok + ' ok · ' + err + ' errors · ' + dayStart.toLocaleDateString('de-DE');
+  // hourly histogram
+  const hrs = Array.from({length:24}, () => ({ ok:0, err:0 }));
+  _tlRuns.forEach(r => { const hr = r.start.getHours(); if (r.status === 'err') hrs[hr].err++; else hrs[hr].ok++; });
+  const mx = Math.max(1, ...hrs.map(x => x.ok + x.err));
+  const LBL = 130;
+  const hist = '<div style="display:flex;align-items:flex-end;height:44px;margin-left:' + LBL + 'px;margin-bottom:4px">' + hrs.map((x, i) =>
+    '<div title="' + String(i).padStart(2,'0') + ':00 — ' + (x.ok + x.err) + ' runs' + (x.err ? ', ' + x.err + ' errors' : '') + '" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;padding:0 1px">' +
+    '<div style="width:100%;background:#ef4444;height:' + (x.err / mx * 100) + '%;border-radius:2px 2px 0 0"></div>' +
+    '<div style="width:100%;background:rgba(34,197,94,.75);height:' + (x.ok / mx * 100) + '%;' + (x.err ? '' : 'border-radius:2px 2px 0 0') + '"></div></div>').join('') + '</div>';
+  const ticks = '<div style="position:relative;height:14px;margin-left:' + LBL + 'px;font-size:10px;color:var(--fg3)">' + [0,3,6,9,12,15,18,21,24].map(hh => '<span style="position:absolute;left:' + (hh/24*100) + '%;transform:translateX(' + (hh===0?'0':hh===24?'-100%':'-50%') + ')">' + String(hh%24 === 0 && hh ? 24 : hh).padStart(2,'0') + ':00</span>').join('') + '</div>';
+  // lanes
+  const groups = [['development','Development agents'],['system','System agents']];
+  let lanes = '';
+  groups.forEach(([g, label]) => {
+    const ags = AGENTS_DEF.filter(a => (a.group || 'development') === g && _tlRuns.some(r => r.agent.id === a.id));
+    if (!ags.length) return;
+    lanes += '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg3);margin:8px 0 2px">' + label + '</div>';
+    ags.forEach(a => {
+      const rs = _tlRuns.filter(r => r.agent.id === a.id);
+      const bars = rs.map(r => {
+        const l = pct(r.start.getTime()), w = Math.max(0.3, ((r.end ? r.end.getTime() : now) - r.start.getTime()) / DAY * 100);
+        const dur = r.end ? ((r.end - r.start) / 1000).toFixed(1) + 's' : 'running';
+        return '<div onclick="showTlDetail(\'' + r.id + '\',\'' + (a.name + ' · ' + r.start.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})).replace(/'/g,'') + '\')" title="' + a.name + ' · ' + r.start.toLocaleTimeString('de-DE') + ' · ' + dur + ' · ' + r.status + '" style="position:absolute;top:3px;bottom:3px;left:' + l + '%;width:' + w + '%;min-width:3px;background:' + col[r.status] + ';border-radius:2px;cursor:pointer;opacity:.9"></div>';
+      }).join('');
+      lanes += '<div style="display:flex;align-items:center;height:24px"><div style="width:' + LBL + 'px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px">' + a.icon + ' ' + a.name + ' <span style="color:var(--fg3)">(' + rs.length + ')</span></div>' +
+        '<div style="position:relative;flex:1;height:100%;background:rgba(255,255,255,.03);border-radius:3px">' + bars + '</div></div>';
+    });
+  });
+  const nowLine = '<div style="position:absolute;top:0;bottom:0;left:calc(' + LBL + 'px + (100% - ' + LBL + 'px) * ' + (pct(now)/100) + ');width:1px;background:rgba(255,255,255,.35);pointer-events:none"></div>';
+  body.innerHTML = hist + ticks + '<div style="position:relative">' + (lanes || '<div style="color:var(--fg3);padding:12px 0;font-size:12px">No runs today yet</div>') + nowLine + '</div>';
+}
+function showTlDetail(id, label) {
+  const box = document.getElementById('tl-detail'); if (!box) return;
+  box.style.display = 'block';
+  box.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:6px"><span>' + label + ' · #' + id + '</span><span style="cursor:pointer;color:var(--fg3)" onclick="document.getElementById(\'tl-detail\').style.display=\'none\'">✕</span></div>' +
+    '<div id="trace-body-' + id + '"><div style="font-size:10px;color:var(--fg3);text-transform:uppercase">Prompt</div><pre id="trace-prompt-' + id + '" style="white-space:pre-wrap;max-height:200px;overflow:auto;font-size:11px;background:var(--bg);padding:8px;border-radius:6px;margin:2px 0 8px"></pre>' +
+    '<div style="font-size:10px;color:var(--fg3);text-transform:uppercase">Response</div><pre id="trace-resp-' + id + '" style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:11px;background:var(--bg);padding:8px;border-radius:6px;margin:2px 0"></pre></div>';
+  loadTraceDetail(id);
 }
 
 function _updateAgentStats(traces) {
