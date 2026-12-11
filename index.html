@@ -8497,7 +8497,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <label style="margin-left:8px;font-size:11px;color:var(--fg3);cursor:pointer;text-decoration:underline">Replace
                 <input type="file" accept="application/pdf" style="display:none" onchange="smOfferUpload(${oIdx}, this)"></label>`;
           } else {
-            val = `<span style="color:var(--fg3)">No PDF yet${nr}</span>
+            val = `<span style="color:var(--fg3)">${o.offerFile ? '📄 ' + smEsc(o.offerFile) + ' · not stored yet' : 'No PDF yet'}${nr}</span>
               <label style="margin-left:8px;font-size:12px;cursor:pointer;color:var(--accent);text-decoration:underline">Upload PDF
                 <input type="file" accept="application/pdf" style="display:none" onchange="smOfferUpload(${oIdx}, this)"></label>`;
           }
@@ -9034,6 +9034,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           document.getElementById('no-panel-title').textContent = 'New Order';
           resetNewOrderForm();
           noLoadChoices(true);
+          { const w = document.getElementById('no-offer-wrap'); if(w) w.style.display = ''; }
           document.getElementById('no-panel').classList.add('open');
           document.getElementById('no-backdrop').classList.add('open');
         };
@@ -9045,6 +9046,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           document.getElementById('no-panel-title').textContent = `Edit Order #${o.seq}`;
           noLoadChoices(false);
           fillOrderForm(o);
+          { const w = document.getElementById('no-offer-wrap'); if(w) w.style.display = 'none'; }
           document.getElementById('no-panel').classList.add('open');
           document.getElementById('no-backdrop').classList.add('open');
         };
@@ -9126,6 +9128,50 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const info = document.getElementById('no-booking-info');
           if(info) info.textContent = (b.offer_number ? 'Offer ' + b.offer_number + ' · ' : '') + (b.payment_terms || '') + (b.offer_filename ? ' · PDF: ' + b.offer_filename.slice(0,60) : '');
           window._noPickedBooking = b;
+          window._noOffer = null;
+          noOfferOptions(true);
+        };
+
+        // ── New Order: offer selection (detected in mailbox / same customer / upload) ──
+        window._noOffer = null;
+        window.noOfferOptions = function(autoSelect){
+          const sel = document.getElementById('no-f-offer'); if(!sel) return;
+          const pb = window._noPickedBooking;
+          const cust = String((document.getElementById('no-f-customer')||{}).value || '').trim().toLowerCase();
+          const dom = b => String((b && b.contact_email) || '').toLowerCase().split('@')[1] || '';
+          const FREE = /^(gmail|googlemail|gmx|web|outlook|hotmail|yahoo|icloud|t-online|bluewin|proton|freenet|aol)\./i;
+          const seen = {}; const opts = [];
+          const add = (b, tag) => { if(!b || !b.offer_filename || seen[b.offer_filename]) return; seen[b.offer_filename] = 1;
+            opts.push({ key: 'bk:' + b.booking_ref, label: tag + ' · ' + b.offer_filename.slice(0, 90) + (b.offer_number ? ' (#' + b.offer_number + ')' : ''), b: b }); };
+          add(pb, 'This booking');
+          _noBookings.forEach(b => { if(b === pb) return;
+            const sameName = cust && String(b.company || '').toLowerCase().indexOf(cust) >= 0;
+            const sameDom = pb && dom(pb) && !FREE.test(dom(pb)) && dom(b) === dom(pb);
+            if(sameName || sameDom) add(b, 'Same customer'); });
+          const cur = sel.value;
+          let html = '<option value="">— no offer selected —</option>';
+          if(window._noOffer && window._noOffer.type === 'upload') html += '<option value="upload" selected>Uploaded · ' + smEsc(window._noOffer.file.name) + '</option>';
+          opts.forEach(o => { html += '<option value="' + smEsc(o.key) + '">' + smEsc(o.label) + '</option>'; });
+          sel.innerHTML = html;
+          window._noOfferOpts = opts;
+          if(window._noOffer && window._noOffer.type === 'upload'){ sel.value = 'upload'; }
+          else if(autoSelect && opts.length && pb && pb.offer_filename){ sel.value = opts[0].key; noOfferChanged(opts[0].key); }
+          else if(cur && opts.some(o => o.key === cur)){ sel.value = cur; }
+        };
+        window.noOfferChanged = function(key){
+          const info = document.getElementById('no-offer-info');
+          if(!key){ window._noOffer = null; if(info) info.textContent = ''; return; }
+          if(key === 'upload') return;
+          const o = (window._noOfferOpts || []).find(x => x.key === key);
+          if(o){ window._noOffer = { type:'booking', b:o.b }; if(info) info.textContent = 'Found in mailbox — attach the PDF via Upload if it is not stored yet'; }
+        };
+        window.noOfferUpload = function(input){
+          const f = input.files && input.files[0]; if(!f) return;
+          if(f.type && f.type !== 'application/pdf'){ showToast('Please choose a PDF file'); input.value = ''; return; }
+          if(f.size > 25*1024*1024){ showToast('File is larger than 25 MB'); input.value = ''; return; }
+          window._noOffer = { type:'upload', file:f };
+          const info = document.getElementById('no-offer-info'); if(info) info.textContent = 'Will be stored with the order';
+          noOfferOptions();
         };
 
         function resetNewOrderForm(){
@@ -9133,6 +9179,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(f) f.reset();
           window._noPickedBooking = null;
           const bi = document.getElementById('no-booking-info'); if(bi) bi.textContent='';
+          window._noOffer = null; { const oi = document.getElementById('no-offer-info'); if(oi) oi.textContent=''; const of = document.getElementById('no-f-offer'); if(of) of.innerHTML = '<option value="">— no offer selected —</option>'; const ofi = document.getElementById('no-f-offer-file'); if(ofi) ofi.value=''; }
           const seqEl = document.getElementById('no-f-id');
           if(seqEl) seqEl.value = `NP-DACH-2024-${String(MOCK.length+1).padStart(4,'0')}`;
         }
@@ -9203,6 +9250,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               const pm = String(pb.payment_method || '').toLowerCase(); const terms = String(pb.payment_terms || fields.paymentTerms || '').toLowerCase();
               if(pm || terms) fields.bookingPaymentMethod = /vorkasse|vorauszahl|vorab|prepay/.test(terms) ? 'Prepayment' : (pm === 'bank_transfer' ? 'Bank transfer' : (pm || '')); }
           }
+          const offPick = window._noOffer;
+          if(_editingOrderIdx < 0 && offPick){
+            if(offPick.type === 'booking' && offPick.b){ Object.assign(fields, { offerNumber: offPick.b.offer_number || fields.offerNumber || '', offerMessageId: offPick.b.offer_message_id || '', offerFile: offPick.b.offer_filename || '' }); }
+            if(offPick.type === 'upload' && offPick.file){ fields.offerFile = offPick.file.name; }
+          }
           if(_editingOrderIdx >= 0){
             Object.assign(MOCK[_editingOrderIdx], fields);
             if(currentOrderIdx===_editingOrderIdx) showDetail(currentOrderIdx);
@@ -9215,6 +9267,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             MOCK.unshift(fields);
             api('/orders', { method:'POST', body: JSON.stringify({ customer_name: customer, training_title: training, extra: fields }) })
               .then(r => api('/orders/' + r.id, { method:'PATCH', body: JSON.stringify({ status:'BOOKING_RECEIVED' }) }).then(() => { fields.id = r.id; }))
+              .then(() => {
+                if(!(offPick && offPick.type === 'upload' && offPick.file && fields.id)) return;
+                const fd = new FormData(); fd.append('file', offPick.file); fd.append('field_key', 'offer_pdf');
+                return api('/orders/' + fields.id + '/field-files', { method:'POST', body: fd }).then(rr => {
+                  fields.offerFileId = rr.id; fields.offerFile = rr.filename || offPick.file.name;
+                  const snap = {}; Object.keys(fields).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof fields[k] !== 'function') snap[k] = fields[k]; });
+                  return api('/orders/' + fields.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) });
+                }).then(() => { const i = MOCK.indexOf(fields); if(i >= 0 && i === currentOrderIdx) renderStammdaten(i); showToast('Offer stored with the order', 'success'); });
+              })
               .catch(e => showToast('Order not saved: ' + e.message));
             // Enrich the new entry
             MOCK.forEach((o,i)=>{ if(!o.costBreakdown) o.costBreakdown={
@@ -18380,6 +18441,17 @@ function fmtDate(d) {
             <option value="">— select a booking to pre-fill —</option>
           </select>
           <div id="no-booking-info" style="font-size:11px;color:var(--fg2);margin-top:4px"></div>
+        </div>
+        <div class="no-field full" id="no-offer-wrap">
+          <label>Offer (PDF)</label>
+          <select id="no-f-offer" onfocus="noOfferOptions()" onchange="noOfferChanged(this.value)">
+            <option value="">— no offer selected —</option>
+          </select>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap">
+            <button type="button" onclick="document.getElementById('no-f-offer-file').click()" style="font-size:12px;padding:4px 10px;border:1px solid var(--border);background:var(--bg2,transparent);color:var(--fg);border-radius:6px;cursor:pointer">Upload PDF</button>
+            <input type="file" id="no-f-offer-file" accept="application/pdf" style="display:none" onchange="noOfferUpload(this)">
+            <span id="no-offer-info" style="font-size:11px;color:var(--fg2)"></span>
+          </div>
         </div>
         <div class="no-field">
           <label>Order ID</label>
