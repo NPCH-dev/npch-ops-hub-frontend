@@ -12670,7 +12670,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
     </div><!-- end page-cockpit -->
 
     <div class="page" id="page-settings">
-      <div class="page-header"><h1>Settings</h1><p>Profile, appearance &amp; integrations</p></div>
+      <div class="page-header" style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1"><h1>Settings</h1><p>Profile, appearance &amp; integrations</p></div><button class="btn btn-sm btn-secondary" onclick="navigate(window._prevPage && window._prevPage !== 'settings' ? window._prevPage : 'cockpit')">✕ Close</button></div>
 
       <div class="settings-grid">
         <!-- Left column -->
@@ -13420,6 +13420,7 @@ async function updateNavBadges() {
 function navigate(page) {
   const key = page || 'cockpit';
   if (!PAGES[key]) return navigate('cockpit');
+  if (key !== 'settings') window._prevPage = key;
 
   // Deactivate all
   document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
@@ -14958,8 +14959,19 @@ async function loadCockpitBoard() {
   } catch {
     CK_TASKS = CK_MOCK_TASKS; // mock until BE endpoint exists
   }
+  CK_TASKS = CK_TASKS.filter(t => !CK_MOCK_TASKS.some(m => m.id === t.id));
   try {
     const ol = await api('/orders?limit=200');
+    const deptOf = { coordination:'Coordination', sales:'Sales', recruitment:'Recruitment', finance:'Finance', management:'Management', admin:'Management' };
+    (ol || []).filter(r => r.extra && !r.extra.archived && r.status && r.status !== 'ORDER_COMPLETED').forEach(r => {
+      const x = r.extra || {}; const done = (x.activities || []).filter(a => a.type === 'task');
+      const tpl = (typeof TASK_TEMPLATES !== 'undefined' ? TASK_TEMPLATES : (window.TASK_TEMPLATES || {}))[r.status] || [];
+      tpl.forEach((t, i) => {
+        const d = done.find(a => a.taskTitle === t.title);
+        if (d && d.done) return;
+        CK_TASKS = CK_TASKS.concat([{ id:'ot-' + r.id + '-' + i, title: t.title + ' — ' + (r.customer_name || ''), status:'not_started', priority: t.mandatory ? 'high' : 'normal', assignee: x.sales || '', due_date: x.delivery || '', order_id: x.bookingRef || x.seq || r.id, dept: deptOf[t.role] || 'General', phase: String(r.status).replace(/_/g, ' ').toLowerCase(), _orderTask:true }]);
+      });
+    });
     (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived).forEach(r => {
       CK_TASKS = CK_TASKS.concat([{ id:'ap-' + r.id, title:'Approval: ' + (r.customer_name || '') + ' — confirm offer & payment terms', status:'not_started', priority:'high', assignee: r.extra.sales || '', due_date:'', order_id: r.extra.bookingRef || r.id, dept:'Sales', phase:'Approval', _approval:true }]);
     });
