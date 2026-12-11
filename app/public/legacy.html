@@ -18319,6 +18319,7 @@ async function loadApprovals() {
             ${fld('Sales owner', 'sales', x.sales)}
           </div>
           <div style="margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="apSaveFields('${r.id}')">💾 Save changes</button></div>
+          ${window.calcSummaryHtml ? window.calcSummaryHtml(x.calc) : ''}
           <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
             <div style="font-size:11px;color:var(--fg3);margin-bottom:4px">Open question · confirm offer and payment terms with sales</div>
             <div style="max-height:160px;overflow:auto;font-size:12px;margin-bottom:6px">${msgs.map(m => `<div style="margin:3px 0"><strong>${escHtml(m.by || '')}</strong> <span style="color:var(--fg3)">${String(m.at || '').slice(0,16).replace('T',' ')}</span><br>${escHtml(m.text || '')}</div>`).join('') || '<span style="color:var(--fg3)">No messages yet.</span>'}</div>
@@ -19057,6 +19058,56 @@ window.scSaveNot = async function() {
   try { await scSet('notifications', cfg, 'Notifications saved'); showToast('Saved'); } catch (e) { showToast('Error: ' + e.message); }
 };
 window.scSaveEnv = async function() { try { await scSet('env', { devMode: document.getElementById('sc-dev').checked }, 'Environment saved'); showToast('Saved'); } catch (e) { showToast('Error: ' + e.message); } };
+
+// ── Calculation import from the NobleProg backend (bookmarklet -> postMessage) ──
+const CALC_ORIGIN = 'https://sube.nobleprog.com';
+const fmtEur = n => (Number(n) || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+window.calcSummaryHtml = function(c) {
+  if (!c || !c.items) return '<div style="margin-top:8px;font-size:11px;color:var(--fg3)">No sales calculation yet. Use the “Send calculation” bookmark on the quotation page in the NobleProg backend.</div>';
+  return `<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px">
+    <div style="font-weight:600;margin-bottom:4px">Sales calculation · margin ${fmtEur(c.margin)} (${(c.marginPct || 0).toFixed(1)} %)</div>
+    <div style="color:var(--fg2)">Quote net ${fmtEur(c.quoteNet)} · costs ${fmtEur(c.costTotal)}</div>
+    <div style="color:var(--fg3);margin-top:3px">${c.items.filter(i => i.total).map(i => escHtml(i.name) + ' ' + fmtEur(i.total)).join(' · ')}</div>
+    <div style="color:var(--fg3);font-size:10px;margin-top:3px">Imported ${String(c.at || '').slice(0, 16).replace('T', ' ')} by ${escHtml(c.by || '')}</div></div>`;
+};
+window.addEventListener('message', function(e) {
+  if (e.origin !== CALC_ORIGIN || !e.data || e.data.type !== 'npch-calc') return;
+  try { e.source.postMessage({ type: 'npch-calc-ack' }, e.origin); } catch (err) {}
+  if (window._calcPending) return;
+  window._calcPending = e.data;
+  calcImportOpen(0);
+});
+async function calcImportOpen(tries) {
+  const d = window._calcPending; if (!d) return;
+  if (!window._currentUser) { if (tries < 40) return setTimeout(() => calcImportOpen(tries + 1), 500); showToast('Please sign in, then send the calculation again.'); window._calcPending = null; return; }
+  let orders = []; try { orders = (await api('/orders?limit=200')) || []; } catch (err) { showToast('Error: ' + err.message); window._calcPending = null; return; }
+  const uuid = (d.bookingUuid || '').toLowerCase(), ref = String(d.referenceId || '');
+  const hit = orders.filter(o => { const x = o.extra || {}; const lk = ((x.link || '') + ' ' + (x.backendLink || '')).toLowerCase(); return (uuid && lk.indexOf(uuid) >= 0) || (ref && String(x.bookingRef || '') === ref); })[0];
+  const items = d.items || [];
+  const costTotal = items.reduce((a, i) => a + (Number(i.total) || 0), 0);
+  const quote = Number(d.quoteNet) || (hit && hit.extra && Number(hit.extra.amountNum)) || 0;
+  const opts = orders.map(o => `<option value="${o.id}"${hit && hit.id === o.id ? ' selected' : ''}>${escHtml((o.customer_name || '') + ' · ' + (o.training_title || '') + ' · ' + (o.status || ''))}</option>`).join('');
+  const m = document.createElement('div');
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:10000;display:flex;align-items:center;justify-content:center';
+  m.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:22px 26px;max-width:560px;width:94%;max-height:90vh;overflow:auto">
+    <div style="font-size:16px;font-weight:600;margin-bottom:8px">Import sales calculation</div>
+    <div style="font-size:12px;color:var(--fg3);margin-bottom:10px">${hit ? 'Matched to the order below.' : 'No order matched this booking automatically. Please choose the order.'}</div>
+    <select id="calc-order" style="width:100%;height:32px;margin-bottom:10px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px">${opts}</select>
+    <table class="table" style="width:100%;font-size:12px"><thead><tr><th>Item</th><th style="text-align:right">Unit</th><th style="text-align:right">Total</th></tr></thead><tbody>${items.map(i => `<tr><td>${escHtml(i.name)}</td><td style="text-align:right">${escHtml(String(i.unit))}</td><td style="text-align:right">${fmtEur(i.total)}</td></tr>`).join('')}</tbody></table>
+    <div style="margin:10px 0;font-size:13px">Costs total <strong>${fmtEur(costTotal)}</strong></div>
+    <label style="font-size:11px;color:var(--fg3)">Quote net (EUR)</label>
+    <input id="calc-quote" type="number" value="${quote || ''}" style="width:100%;height:30px;box-sizing:border-box;margin-bottom:12px;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px">
+    <div style="display:flex;gap:10px"><button class="btn btn-primary btn-sm" id="calc-save" style="flex:1">💾 Save to order</button><button class="btn btn-ghost btn-sm" id="calc-cancel" style="flex:1">Cancel</button></div></div>`;
+  document.body.appendChild(m);
+  const close = () => { document.body.removeChild(m); window._calcPending = null; };
+  m.querySelector('#calc-cancel').onclick = close;
+  m.querySelector('#calc-save').onclick = async () => {
+    const id = m.querySelector('#calc-order').value; const o = orders.find(z => z.id === id); if (!o) return;
+    const qn = parseFloat(m.querySelector('#calc-quote').value) || 0; const u = window._currentUser || {};
+    const calc = { items, costTotal, quoteNet: qn, margin: qn - costTotal, marginPct: qn ? (qn - costTotal) / qn * 100 : 0, source: 'sube', bookingUuid: d.bookingUuid || '', at: new Date().toISOString(), by: u.name || u.email || '' };
+    try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra: Object.assign({}, o.extra || {}, { calc }) }) }); showToast('Calculation saved'); close(); if (document.getElementById('page-approvals') && document.getElementById('page-approvals').classList.contains('active')) loadApprovals(); } catch (err) { showToast('Error: ' + err.message); }
+  };
+}
 async function loadAdminBoard(manual = false) {
   // Cancel existing timer when called manually or on navigate
   if (_adminRefreshTimer) { clearTimeout(_adminRefreshTimer); _adminRefreshTimer = null; }

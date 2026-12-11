@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Send calculation to Ops Hub</title>
+<style>body{font:15px/1.5 system-ui;max-width:640px;margin:40px auto;padding:0 16px;color:#222}a.bm{display:inline-block;padding:10px 16px;background:#1f6fd0;color:#fff;border-radius:8px;text-decoration:none;font-weight:600}code{background:#eee;padding:1px 4px;border-radius:3px}</style></head><body>
+<h2>Send calculation to Ops Hub</h2>
+<p>1. Drag this button into your bookmarks bar:</p>
+<p><a class="bm" id="bm" href="#">Send calculation</a></p>
+<p>2. In the NobleProg backend open the quotation (the page with the cost table: Trainer, Travel, Hotel, ...) or the booking, and click the bookmark. The Ops Hub opens and shows the calculation. Check it and save it to the order.</p>
+<p>Nothing is stored in the bookmark and no login data is sent. It only reads what is visible on the page.</p>
+<script>
+function npchSend(HUB){
+  var num=function(t){var m=String(t||'').replace(/\s/g,'').match(/-?[\d.,]+/);if(!m)return 0;var v=m[0];if(/,\d{1,2}$/.test(v))v=v.replace(/\./g,'').replace(',','.');else v=v.replace(/,/g,'');return parseFloat(v)||0};
+  var items=[];
+  document.querySelectorAll('tr').forEach(function(tr){var inp=tr.querySelector('input');var cells=tr.querySelectorAll('th,td');if(!inp||cells.length<2)return;var name=(cells[0].innerText||'').trim();if(!name||/^name$/i.test(name))return;var unit=num(inp.value);var last=cells[cells.length-1];var tot=num(last.innerText);var prev=cells.length>2?num(cells[cells.length-2].innerText):0;if(!tot&&prev&&cells[cells.length-2]!==inp.closest('td'))tot=prev;items.push({name:name,unit:unit,total:tot})});
+  var txt=document.body.innerText||'';var q=txt.match(/EUR\s*([\d.,]+)\s*\n?\s*\[?EUR[^\]]*inc/i)||txt.match(/EUR\s*([\d.,]+)/);
+  var u=(location.href.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)||[''])[0];
+  var r=txt.match(/Reference ID\s*\n?\s*(\d+)/);
+  var data={type:'npch-calc',items:items,quoteNet:q?num(q[1]):0,bookingUuid:u,referenceId:r?r[1]:'',page:location.pathname};
+  if(!items.length){alert('No cost table found on this page. Open the quotation edit page first.');return}
+  var w=window.open(HUB+'/legacy.html?embed=1#calcimport','npch_hub');var n=0,ok=false;
+  window.addEventListener('message',function(e){if(e.data&&e.data.type==='npch-calc-ack')ok=true});
+  var t=setInterval(function(){n++;if(ok||n>40){clearInterval(t);return}try{w.postMessage(data,HUB)}catch(e){}},700);
+}
+document.getElementById('bm').href='javascript:('+npchSend.toString().replace(/\s*\n\s*/g,' ')+')('+JSON.stringify(location.origin)+')';
+</script></body></html>
