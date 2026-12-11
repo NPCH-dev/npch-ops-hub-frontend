@@ -1,51 +1,72 @@
-import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth'
 import AiPanel from './AiPanel'
+import headerHtml from './legacy/header.html?raw'
+import topnavHtml from './legacy/topnav.html?raw'
+import sidebarHtml from './legacy/sidebar.html?raw'
+import './legacy/legacy.css'
+import './legacy-bridge.css'
 
-const NAV: { group: string; items: { to: string; label: string; roles?: string[] }[] }[] = [
-  { group: 'Overview', items: [{ to: '/today', label: 'Today' }, { to: '/dashboard', label: 'Dashboard' }] },
-  { group: 'Sales', items: [{ to: '/inquiries', label: 'Inquiries' }, { to: '/bookings', label: 'Bookings' }, { to: '/orders', label: 'Orderbook' }] },
-  { group: 'Operations', items: [{ to: '/trainers', label: 'Trainers' }, { to: '/approvals', label: 'Approvals', roles: ['management', 'coordination', 'finance'] }, { to: '/questions', label: 'Questions' }, { to: '/delivery', label: 'Delivery' }, { to: '/tasks', label: 'Tasks' }] },
-  { group: 'Finance', items: [{ to: '/invoices', label: 'Invoices', roles: ['finance', 'management'] }, { to: '/payments', label: 'Payments', roles: ['finance', 'management'] }] },
-  { group: 'Team', items: [
-    { to: '/sprint', label: 'Sprint', roles: ['admin', 'management', 'system'] }, { to: '/backlog', label: 'Backlog', roles: ['admin', 'management', 'system'] },
-    { to: '/development', label: 'Development', roles: ['admin', 'management', 'system'] }, { to: '/users', label: 'Users and roles', roles: ['admin', 'management'] }, { to: '/servers', label: 'Servers', roles: ['admin', 'system'] }, { to: '/settings', label: 'Settings' },
-  ] },
-]
+const TAB_TARGET: Record<string, string> = { reporting: '/today', sales: '/orders', coordination: '/delivery', finance: '/invoices', marketing: '/today', hr: '/trainers', dev: '/development', personal: '/tasks' }
 
 export default function Layout() {
-  const { user, signOut, hasRole } = useAuth()
-  const [open, setOpen] = useState(false)
-  const [ai, setAi] = useState(() => localStorage.getItem('npch_ai') !== '0')
-  const [theme, setTheme] = useState(() => localStorage.getItem('npch_theme') || 'dark')
-  const [adminMode, setAdminMode] = useState(() => localStorage.getItem('npch_admin_mode') === '1')
-  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('npch_theme', theme) }, [theme])
-  useEffect(() => { document.body.classList.toggle('admin-mode', adminMode); localStorage.setItem('npch_admin_mode', adminMode ? '1' : '0') }, [adminMode])
-  useEffect(() => { localStorage.setItem('npch_ai', ai ? '1' : '0') }, [ai])
+  const { user, signOut } = useAuth()
+  const nav = useNavigate()
   const loc = useLocation()
-  useEffect(() => setOpen(false), [loc.pathname])
+  const sbRef = useRef<HTMLElement>(null)
+  const [ai, setAi] = useState(() => localStorage.getItem('npch_ai') !== '0')
+  const [dd, setDd] = useState(false)
+  const initials = (user?.full_name || user?.email || '?').split(/[ @.]/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
+
+  useEffect(() => { document.documentElement.setAttribute('data-theme', localStorage.getItem('npch-theme') || 'dark') }, [])
+  useEffect(() => { localStorage.setItem('npch_ai', ai ? '1' : '0') }, [ai])
+  useEffect(() => {
+    const page = loc.pathname.split('/')[1] || 'today'
+    document.querySelectorAll('#sidebar .nav-item').forEach(a => a.classList.toggle('active', a.getAttribute('data-page') === page))
+  }, [loc.pathname])
+  useEffect(() => {
+    const isAdmin = user?.role === 'admin'
+    document.getElementById('admin-mode-btn')?.classList.toggle('admin-visible', isAdmin)
+    document.body.classList.toggle('admin-mode', isAdmin && localStorage.getItem('npch_admin_mode') === '1')
+    document.getElementById('admin-mode-btn')?.classList.toggle('admin-on', isAdmin && localStorage.getItem('npch_admin_mode') === '1')
+    const av = document.getElementById('user-avatar'); if (av) av.textContent = initials
+    const g = document.getElementById('hdr-greeting'); if (g) g.textContent = 'Hello, ' + (user?.full_name || '').split(' ')[0]
+  }, [user, initials])
+
+  function onClick(e: React.MouseEvent) {
+    const t = e.target as HTMLElement
+    const a = t.closest('a[href^="#/"]') as HTMLAnchorElement | null
+    if (a) { e.preventDefault(); nav(a.getAttribute('href')!.slice(1)); return }
+    const tab = t.closest('.tn-tab[data-tab]') as HTMLElement | null
+    if (tab) { nav(TAB_TARGET[tab.dataset.tab!] || '/today'); return }
+    const lbl = t.closest('.sb-nav-label') as HTMLElement | null
+    if (lbl) { lbl.classList.toggle('collapsed'); const it = lbl.nextElementSibling as HTMLElement | null; if (it) { it.classList.toggle('collapsed'); if (!it.classList.contains('collapsed')) it.style.maxHeight = it.scrollHeight + 'px' } return }
+    if (t.closest('#menu-toggle') || t.closest('.sb-collapse-btn')) { const sb = sbRef.current; if (sb) { if (window.innerWidth <= 768) { const o = sb.classList.toggle('sidebar-open-mobile'); document.getElementById('overlay')?.classList.toggle('show', o) } else sb.classList.toggle('sidebar-hidden') } return }
+    if (t.closest('#theme-toggle-btn')) { const n = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', n); localStorage.setItem('npch-theme', n); return }
+    if (t.closest('#admin-mode-btn')) { const on = localStorage.getItem('npch_admin_mode') !== '1'; localStorage.setItem('npch_admin_mode', on ? '1' : '0'); document.body.classList.toggle('admin-mode', on); document.getElementById('admin-mode-btn')?.classList.toggle('admin-on', on); return }
+    if (t.closest('#ai-toggle-hdr-btn')) { setAi(v => !v); return }
+    if (t.closest('.hdr-icon-btn[title="Refresh"]')) { location.reload(); return }
+    if (t.closest('#user-avatar')) { setDd(v => !v); return }
+    if (t.closest('.av-dd-item.danger')) { setDd(false); signOut(); return }
+    if (t.closest('.av-dd-item')) { setDd(false); nav('/settings'); return }
+    if (t.closest('.hdr-brand')) { e.preventDefault(); location.reload() }
+  }
+
   return (
-    <div className="shell">
-      <header className="topbar"><button className="ghost" aria-label="Menu" onClick={() => setOpen(o => !o)}>☰</button><img className="logoimg" src="nobleprog-logo-square.png" alt="" /><b>NobleProg Ops Hub</b><input className="tsearch" placeholder="Search tasks, orders, pages…" readOnly /><span className="tuser">{user?.role === "admin" && <button className={adminMode ? "danger" : "ghost"} onClick={() => setAdminMode(a => !a)}>Admin mode {adminMode ? "on" : "off"}</button>}<button className="ghost" title="Notifications" onClick={() => (location.hash = "#/approvals")}>🔔</button><button className="ghost" title="Theme" onClick={() => setTheme(t => (t === "dark" ? "light" : "dark"))}>{theme === "dark" ? "☀" : "☾"}</button><button className="ghost" title="AI Assistant" onClick={() => setAi(a => !a)}>✦ AI</button><span>{user?.full_name || user?.email}</span><span className="avatar">{(user?.full_name || user?.email || "?").split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase()}</span></span></header>
-      <aside className={'sidebar' + (open ? ' open' : '')}>
-        <div className="brand">NPCH Ops Hub</div>
-        <nav>
-          {NAV.map(g => {
-            const items = g.items.filter(n => !n.roles || hasRole(...n.roles))
-            if (!items.length) return null
-            return <div key={g.group}><div className="navgroup">{g.group}</div>{items.map(n => <NavLink key={n.to} to={n.to} className={({ isActive }) => (isActive ? 'navlink active' : 'navlink')}>{n.label}</NavLink>)}</div>
-          })}
-        </nav>
-        <div className="userbox">
-          <div>{user?.full_name || user?.email}</div>
-          <div className="muted small">{user?.role}</div>
-          <button onClick={signOut}>Sign out</button>
-        </div>
-      </aside>
-      {open && <div className="scrim" onClick={() => setOpen(false)} />}
-      <main className={"content" + (ai ? " withai" : "")}><Outlet /></main>
-      {ai && <AiPanel onClose={() => setAi(false)} />}
+    <div onClick={onClick}>
+      <header id="topbar" dangerouslySetInnerHTML={{ __html: headerHtml }} />
+      <nav id="topnav" dangerouslySetInnerHTML={{ __html: topnavHtml }} />
+      <div className="app-body">
+        <div id="overlay" />
+        <nav id="sidebar" ref={sbRef} dangerouslySetInnerHTML={{ __html: sidebarHtml }} />
+        <div id="main"><div id="content"><Outlet /></div></div>
+        {ai && <AiPanel onClose={() => setAi(false)} />}
+      </div>
+      {dd && <div className="avatar-dropdown open" style={{ display: 'block' }}>
+        <div className="av-dd-header"><div className="av-dd-avatar">{initials}</div><div><div className="av-dd-name">{user?.full_name}</div><div className="av-dd-email">{user?.email}</div></div></div>
+        <div className="av-dd-item">Profile &amp; Settings</div><div className="av-dd-sep" /><div className="av-dd-item danger">Sign out</div>
+      </div>}
     </div>
   )
 }

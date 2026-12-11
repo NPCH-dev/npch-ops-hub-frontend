@@ -1,0 +1,68 @@
+
+  <button class="hbtn" id="menu-toggle" title="Toggle sidebar">
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+  <a class="hdr-brand" href="." title="NobleProg Ops Hub — Reload" style="cursor:pointer;text-decoration:none">
+    <img src="nobleprog-logo-square.png" alt="NobleProg" style="width:28px;height:28px;border-radius:6px;object-fit:contain;flex-shrink:0">
+    <span class="logo-name">NobleProg Ops Hub</span>
+  </a>
+  <div class="hdr-search" title="Search (⌘K)" style="cursor:pointer">
+    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="4"/><path d="m9 9 3 3"/></svg>
+    Search tasks, orders, pages…
+    <span style="margin-left:auto;font-size:11px;background:var(--border);padding:1px 5px;border-radius:4px;flex-shrink:0;">⌘K</span>
+  </div>
+  <span id="hdr-greeting" style="font-size:13px;color:var(--fg2);white-space:nowrap;flex-shrink:0;"></span>
+  <!-- Dev Role Switcher — prototype testing only -->
+  <div class="dev-role-switcher" id="dev-role-switcher" style="display:none" title="Test mode: view the app as another role (only visible to admin and management)">
+    <span class="dev-role-label">👤 View as</span>
+    <select id="dev-role-select">
+      <option value="management">Management</option>
+      <option value="head_of_delivery">Head of Delivery</option>
+      <option value="coord_manager">Coordination Manager</option>
+      <option value="coordination">Coordinator (own tasks)</option>
+      <option value="sales_manager">Sales Manager</option>
+      <option value="sales">Sales</option>
+      <option value="finance">Finance</option>
+      <option value="recruitment">Recruitment</option>
+      <option value="admin">Admin</option>
+      <option value="system">System</option>
+    </select>
+  </div>
+  <div class="hdr-right">
+    <button class="hdr-icon-btn" title="Refresh">
+      <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+    </button>
+    <button class="hdr-icon-btn" title="Benachrichtigungen">
+      <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <span class="badge-dot"></span>
+    </button>
+    <button class="hdr-icon-btn" id="theme-toggle-btn" title="Toggle light/dark mode" style="font-size:16px;line-height:1">🌙</button>
+    <button class="hdr-icon-btn" id="admin-mode-btn" title="Admin Mode — reveal edit &amp; permission controls">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span id="admin-mode-label">Admin</span>
+    </button>
+    <button class="hdr-icon-btn" id="ai-toggle-hdr-btn" title="KI-Assistent" style="position:relative">
+      <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <div class="avatar-wrap">
+      <div class="hdr-avatar" id="user-avatar" title="Profile">CH</div>
+      <div class="avatar-dropdown" id="avatar-dropdown">
+        <div class="av-dd-header">
+          <div class="av-dd-avatar" id="av-dd-initials">CH</div>
+          <div>
+            <div class="av-dd-name" id="av-dd-name">Loading…</div>
+            <div class="av-dd-email" id="av-dd-email"></div>
+          </div>
+        </div>
+        <div class="av-dd-item">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          Profile &amp; Settings
+        </div>
+        <div class="av-dd-sep"></div>
+        <div class="av-dd-item danger">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Sign out
+        </div>
+      </div>
+    </div>
+  </div>
