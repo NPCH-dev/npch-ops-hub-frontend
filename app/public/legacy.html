@@ -12146,7 +12146,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           </div>
           <div style="margin-bottom:8px">
             <select id="llm-agent-filter" onchange="renderLLMFeed(window._llmAll||[])" style="width:100%;background:var(--bg2);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px">
-              <option value="">All agents</option>
+              <option value="">All agents</option><option value="grp:development">All development agents</option><option value="grp:system">All system agents</option>
             </select>
           </div>
           <div id="llm-trace-feed">
@@ -16058,55 +16058,55 @@ const AGENTS_DEF = [
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: '9LdJb5To4wgiSKzw', icon: '👑', name: 'Product Owner Agent',
+    id: 'emZTa7ihP9qHur7K', icon: '👑', name: 'Product Owner Agent',
     desc: 'Plant täglich den Sprint-Tag: liest aktiven Sprint, holt GitHub Commits, schreibt Tagesplan und benachrichtigt Google Chat.',
     trigger: 'Täglich 17:30', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: 'vAUBALVuyQdVTbIe', icon: '🧪', name: 'Tester Agent',
+    id: 'Pb0pOjSWMZeqD1NL', icon: '🧪', name: 'Tester Agent',
     desc: 'Generiert pytest Tests für alle heutigen Commits und committed sie ins Repo.',
     trigger: 'Täglich 20:00', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: 'j9oHVCIUYu6VvcnY', icon: '🔒', name: 'Security Agent',
+    id: 'WOSU4hfwvzkE43nB', icon: '🔒', name: 'Security Agent',
     desc: 'Analysiert heutige Commits auf OWASP Top 10 Schwachstellen und erstellt Security-Report.',
     trigger: 'Täglich 21:00', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: 'XlShmkF1WltaYqNG', icon: '⚡', name: 'Performance Agent',
+    id: 'detgzAb5fjO2pXpu', icon: '⚡', name: 'Performance Agent',
     desc: 'Sucht N+1-Queries, fehlende Indizes und Caching-Lücken in heutigen Commits.',
     trigger: 'Täglich 21:30', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: 'Ds6YbkjwoUoEwhgf', icon: '👁️', name: 'Reviewer Agent',
+    id: 'LvNgvGUNtTTiwPbb', icon: '👁️', name: 'Reviewer Agent',
     desc: 'Code Review nach Clean Code, SOLID-Prinzipien und Design Patterns. Committed Review nach docs/reviews/.',
     trigger: 'Täglich 22:00', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: '0mjofrfvUOZ6B25n', icon: '🚀', name: 'Release Agent',
+    id: 'eAURErZFU6YWvNoU', icon: '🚀', name: 'Release Agent',
     desc: 'Erstellt CHANGELOG-Eintrag im Keep-a-Changelog-Format aus allen heutigen Commits.',
     trigger: 'Täglich 23:00', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: 'PXuTY2s2qzaehR96', icon: '📚', name: 'Documentation Agent',
+    id: 'KAXOayXA9QzQNZam', icon: '📚', name: 'Documentation Agent',
     desc: 'Generiert API-Dokumentation für heutige Code-Änderungen und committed nach docs/api/.',
     trigger: 'Täglich 23:30', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: '78ZMYm1VsspiECsI', icon: '📅', name: 'Sprint Planning Agent',
+    id: 'N1OJc5tZHYBscLhx', icon: '📅', name: 'Sprint Planning Agent',
     desc: 'Analysiert Backlog mit KI, erstellt Planungsvorschlag und postet zur Freigabe in Google Chat.',
     trigger: 'Montags 08:30', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: '3dN0FTrIB8iTPssy', icon: '🤔', name: 'Clarification Agent',
+    id: 'TLDzQIqntADc5k14', icon: '🤔', name: 'Clarification Agent',
     desc: 'Trifft autonome Entscheidungen bei offenen Fragen — lädt Spec + Decisions aus GitHub, analysiert den Kontext mit LLM und beantwortet Klärungstickets automatisch nach 2h Timeout.',
     trigger: 'On-Demand (via Question Monitor nach 2h Timeout)', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
@@ -16125,6 +16125,69 @@ const AGENTS_DEF = [
     trigger: 'Alle 15 Minuten', model: null,
     active: true, lastRun: null, nextRun: null,
     group: 'development',
+  },
+  {
+    id: 'BVdmM9w1Vn52I4L5', icon: '🏗️', name: 'Infra Agent',
+    desc: 'Infrastruktur-Aufgaben: lädt AGENTS.md + Skill, führt n8n-Aktionen aus, committed Changelog, meldet im Google Chat.',
+    trigger: 'On-Demand', model: null,
+    active: true, lastRun: null, nextRun: null,
+    group: 'development',
+  },
+  {
+    id: 'o8Y51eCAuMQTsnZB', icon: '🏃', name: 'Sprint Executor',
+    desc: 'Führt einen freigegebenen Sprint aus (Webhook-getriggert).',
+    trigger: 'On-Demand', model: null,
+    active: true, lastRun: null, nextRun: null,
+    group: 'development',
+  },
+  {
+    id: 'yoVqqJGgs5diBX1m', icon: '📥', name: 'Bookings Gmail Agent',
+    desc: 'System Agent: liest Buchungs-Mails aus Gmail und legt Buchungen an.',
+    trigger: 'Zeitgesteuert / Webhook', model: null,
+    active: true, lastRun: null, nextRun: null,
+    group: 'system',
+  },
+  {
+    id: 'rKv0Mf7u4JIbX0Z6', icon: '✉️', name: 'Order Mails',
+    desc: 'System Agent: verarbeitet Auftrags-Mails (Activities, CC-Verteiler).',
+    trigger: 'Webhook', model: null,
+    active: true, lastRun: null, nextRun: null,
+    group: 'system',
+  },
+  {
+    id: 'hbDNA72UPB812b3U', icon: '📁', name: 'Order Drive Folder',
+    desc: 'System Agent: legt Drive-Ordner für Aufträge an.',
+    trigger: 'Webhook', model: null,
+    active: true, lastRun: null, nextRun: null,
+    group: 'system',
+  },
+  {
+    id: 'smL5PzXU6b9IFii3', icon: '📄', name: 'Order Drive File',
+    desc: 'System Agent: legt Dateien im Auftrags-Ordner ab.',
+    trigger: 'Webhook', model: null,
+    active: true, lastRun: null, nextRun: null,
+    group: 'system',
+  },
+  {
+    id: 'CDMGlENyEpqwP05h', icon: '🏷️', name: 'Order Drive Rename',
+    desc: 'System Agent: benennt Auftrags-Ordner um.',
+    trigger: 'Webhook', model: null,
+    active: true, lastRun: null, nextRun: null,
+    group: 'system',
+  },
+  {
+    id: 'q2YuZgwoFVaQPM5B', icon: '🧾', name: 'Offer PDF Fetch',
+    desc: 'System Agent: holt Angebots-PDFs für Buchungen.',
+    trigger: 'Webhook', model: null,
+    active: true, lastRun: null, nextRun: null,
+    group: 'system',
+  },
+  {
+    id: 'PQKEeiGgCktwfOzZ', icon: '⚡', name: 'Deploy Now',
+    desc: 'System Agent: sofortiges Deployment per gesichertem Webhook.',
+    trigger: 'Webhook', model: null,
+    active: true, lastRun: null, nextRun: null,
+    group: 'system',
   },
 ];
 
@@ -16463,8 +16526,16 @@ function renderLLMFeed(traces) {
   window._llmAll = Array.isArray(traces) ? traces : [];
   const fsel = document.getElementById('llm-agent-filter');
   if (fsel) {
-    if (fsel.options.length <= 1) AGENTS_DEF.forEach(a => { const o = document.createElement('option'); o.value = a.id; o.textContent = a.icon + ' ' + a.name; fsel.appendChild(o); });
-    if (fsel.value) traces = window._llmAll.filter(t => t.wfId === fsel.value);
+    if (fsel.options.length <= 3) {
+      [['development','Development agents'],['system','System agents']].forEach(([g,l]) => {
+        const og = document.createElement('optgroup'); og.label = l;
+        AGENTS_DEF.filter(a => (a.group || 'development') === g).forEach(a => { const o = document.createElement('option'); o.value = a.id; o.textContent = a.icon + ' ' + a.name; og.appendChild(o); });
+        fsel.appendChild(og);
+      });
+    }
+    const fv = fsel.value;
+    if (fv.startsWith('grp:')) traces = window._llmAll.filter(t => ((t.agentDef && t.agentDef.group) || 'development') === fv.slice(4));
+    else if (fv) traces = window._llmAll.filter(t => t.wfId === fv);
   }
   if (!Array.isArray(traces) || !traces.length) {
     feed.innerHTML = '<div style="text-align:center;padding:32px;color:var(--fg3)">No recent agent runs</div>';
