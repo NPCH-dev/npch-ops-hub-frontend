@@ -2356,7 +2356,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <div class="od-nav-wrap" id="od-nav-wrap">
             <!-- Group tabs (level 1) -->
             <div class="od-groups" id="od-groups">
-              <button class="od-group active" data-group="overview" onclick="switchGroup('overview')">Overview</button>
+              <button class="od-group active" data-group="overview" onclick="switchGroup('overview')">Operations</button>
               <button class="od-group" data-group="sales" onclick="switchGroup('sales')">Sales</button>
               <button class="od-group" data-group="coordination" onclick="switchGroup('coordination')">Coordination</button>
               <button class="od-group" data-group="recruitment" onclick="switchGroup('recruitment')">Recruitment</button>
@@ -3774,7 +3774,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function stepOwnerChip(spIdx, o){
           const sp = SP_SLA[spIdx];
           if(!sp) return '';
-          const name = roleLabel(sp.owner);
+          const name = (sp.owner === 'sales' && o && o.sales) ? o.sales : (sp.owner === 'coordination' && o && o.coordinator && o.coordinator !== '—') ? o.coordinator : roleLabel(sp.owner);
           const due  = calcDeadline(o, spIdx);
           const dueStr = due ? fmtDue(due) : '';
           const cls  = due ? dueCls(due) : 'ok';
@@ -3866,7 +3866,25 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const ctxBadge = vSi < currentSp ? 'done' : vSi===currentSp ? 'active' : 'future';
           const ctxLbl   = vSi < currentSp ? 'Completed' : vSi===currentSp ? 'In Progress' : 'Upcoming';
 
-          const ctxBar = `<div class="sp-ctx-bar">
+          // Status-based context: show the order's current status and the neighbouring statuses (not whole stages)
+          const _o = MOCK[oIdx] || {};
+          const _ci = STATUS_SEQUENCE.indexOf(_o.status);
+          const _sLbl = k => (STATUS_META[k] && STATUS_META[k].label) || k;
+          const _sTxt = k => { const sp = STATUS_SP_IDX[k]; const spl = PROCESS_STEPS[sp] ? PROCESS_STEPS[sp].id : ''; return (sp !== vSi && spl ? spl + ' · ' : '') + _sLbl(k); };
+          const prevSt = _ci > 0 ? STATUS_SEQUENCE[_ci-1] : null;
+          const nextSt = _ci >= 0 && _ci < STATUS_SEQUENCE.length-1 ? STATUS_SEQUENCE[_ci+1] : null;
+          const showStatusCtx = _ci >= 0 && vSi === (STATUS_SP_IDX[_o.status] ?? -1);
+          const ctxBar = showStatusCtx ? `<div class="sp-ctx-bar">
+            ${prevSt ? `<button class="sp-ctx-prev" onclick="viewStep(${STATUS_SP_IDX[prevSt] ?? vSi})">← ${_sTxt(prevSt)}</button>` : `<div class="sp-ctx-empty"></div>`}
+            <div class="sp-ctx-arrow">›</div>
+            <div class="sp-ctx-current">
+              <span class="sp-ctx-id">${currSP?.id||''}</span>
+              <span class="sp-ctx-name">${_sLbl(_o.status)}</span>
+              <span class="sp-ctx-badge sp-ctx-badge--active">In Progress</span>
+            </div>
+            <div class="sp-ctx-arrow">‹</div>
+            ${nextSt ? `<button class="sp-ctx-next" onclick="viewStep(${STATUS_SP_IDX[nextSt] ?? vSi})">${_sTxt(nextSt)} →</button>` : `<div class="sp-ctx-empty"></div>`}
+          </div>` : `<div class="sp-ctx-bar">
             ${prevSP
               ? `<button class="sp-ctx-prev" onclick="viewStep(${vSi-1})">← ${prevSP.id} · ${prevSP.label}</button>`
               : `<div class="sp-ctx-empty"></div>`}
