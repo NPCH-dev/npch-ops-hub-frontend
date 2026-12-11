@@ -3930,7 +3930,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             else if(s.key === (o && o.status)) cls += ' ss-active';
             else cls += ' ss-future';
             if(s.key === initialKey) cls += ' ss-viewing';
-            html += `<button class="${cls}" onclick="switchSubStatus('${s.key}')" data-status="${s.key}">${s.label}</button>`;
+            if(o && sIdx > curSeqIdx + 1) return;          // statuses beyond the next one stay hidden until reached
+            const locked = o && sIdx > curSeqIdx;            // next status: visible but greyed out and not clickable
+            html += locked
+              ? `<button class="${cls}" data-status="${s.key}" disabled title="Available after the current status is completed" style="cursor:not-allowed;pointer-events:none">${s.label}</button>`
+              : `<button class="${cls}" onclick="switchSubStatus('${s.key}')" data-status="${s.key}">${s.label}</button>`;
           });
           cont.innerHTML = html;
           wrap.style.display = '';
@@ -8170,6 +8174,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
 
         window.advanceOrderStatus = function(oIdx, targetStatus, skipMandatory){
+          if(MOCK[oIdx] && MOCK[oIdx].status === targetStatus){ showToast('Order is already in this status.'); return; }
           if(!skipMandatory && hasMandatoryBlockers(MOCK[oIdx].seq) && !canBypassMandatory()){
             showStatusModal(oIdx, targetStatus, true);
             return;
@@ -8178,6 +8183,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
 
         // ── Status transition modal ───────────────────────────────────────────
+        function smMasterVal(o, key){
+          const m = { customerName:o.customer, trainingTitle:o.training, deliveryDate:o.delivery, bookingRef:o.bookingRef,
+                      offerNumber:o.offerNumber, salesOwner:o.sales, paymentTerms:o.paymentTerms, confirmedAmt:o.amountNum || '',
+                      trainerName:o.trainer };
+          const v = m[key];
+          return (v === undefined || v === null || v === 0) ? '' : v;
+        }
         window.showStatusModal = function(oIdx, targetStatus, withSkip){
           const o = MOCK[oIdx];
           const fromLabel = STATUS_META[o.status]?.label || o.status;
@@ -8194,7 +8206,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 ${hasMandFields ? '<span style="color:var(--red);margin-left:4px">* required</span>' : ''}
               </div>
               ${fields.map(f => {
-                const val = data[f.key] || '';
+                const val = data[f.key] || smMasterVal(o, f.key) || '';
                 return `<div class="sm-field-row" data-key="${f.key}" data-mandatory="${f.mandatory}" style="margin-bottom:10px">
                   <label style="display:block;font-size:12px;font-weight:500;color:var(--fg2);margin-bottom:4px">
                     ${f.label}${f.mandatory ? ' <span style="color:var(--red)">*</span>' : ''}
@@ -8306,7 +8318,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const missing = [];
             mandatoryFields.forEach(f => {
               const inp = document.getElementById('smf_' + f.key);
-              const val = inp ? inp.value.trim() : (getStageData(o.seq, targetStatus)[f.key] || '');
+              const val = inp ? inp.value.trim() : String(getStageData(o.seq, targetStatus)[f.key] || smMasterVal(o, f.key) || '');
               if(!val){
                 missing.push(f.label);
                 if(inp){ inp.style.borderColor = 'var(--red)'; inp.focus(); }
@@ -8340,8 +8352,19 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             skipped: !!skipped,
           });
 
+          // Write entered stage data back to the order master data
+          const _bk = { offerNumber:'offerNumber', salesOwner:'sales', paymentTerms:'paymentTerms', trainerName:'trainer' };
+          (STAGE_FIELDS[targetStatus] || []).forEach(f => {
+            const inp = document.getElementById('smf_' + f.key);
+            const v = inp ? inp.value.trim() : '';
+            if(!v) return;
+            if(_bk[f.key]) o[_bk[f.key]] = v;
+            else if(f.key === 'confirmedAmt'){ o.amountNum = parseFloat(v) || o.amountNum; }
+          });
           // Update order status
           o.status = targetStatus;
+          if(o.id){ const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
+            api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }).catch(()=>{}); }
           if(o.id) api('/orders/' + o.id + '/transition', { method:'POST', body: JSON.stringify({ to_status: targetStatus, actor_role: DEV_ROLE || 'management' }) }).catch(e => showToast('Status not saved: ' + e.message));
 
           // Auto-create tasks for new status
@@ -8355,6 +8378,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(_currentView === 'board'){
             renderBoard();
           } else {
+            if(currentOrderIdx >= 0 && currentOrderIdx === oIdx){
+              try { const si = STATUS_SP_IDX[targetStatus] ?? 0; viewStep(si); renderStammdaten(oIdx); window._activeSubStatus = targetStatus; setTimeout(()=>switchSubStatus(targetStatus), 0); } catch(e){ console.warn(e); }
+            }
             if(currentOrderIdx >= 0) {
               renderSlaTimeline(currentOrderIdx);
               renderRibbon(currentOrderIdx);
