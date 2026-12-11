@@ -8177,7 +8177,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           renderStepBody(oIdx, viewingStepIdx);
         };
 
+        function smIsApprover(){ const r = (window._currentUser?.role || '').toLowerCase(); return r === 'management' || r === 'admin'; }
+        function smApprovalState(o){ return (o && o.approval && o.approval.status) || ''; }
         window.advanceOrderStatus = function(oIdx, targetStatus, skipMandatory){
+          const _ap = smApprovalState(MOCK[oIdx]);
+          if(_ap === 'requested'){ showToast('This order candidate is waiting for management approval.'); return; }
+          if(_ap === 'rejected'){ showToast('This order candidate was rejected.'); return; }
           if(MOCK[oIdx] && MOCK[oIdx].status === targetStatus){ showToast('Order is already in this status.'); return; }
           if(!skipMandatory && hasMandatoryBlockers(MOCK[oIdx].seq) && !canBypassMandatory()){
             showStatusModal(oIdx, targetStatus, true);
@@ -8410,6 +8415,24 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         }
 
         // ── Stammdaten ────────────────────────────────────────────────────────
+        function smApprovalBanner(oIdx, o){
+          const st = smApprovalState(o); if(!st || st === 'approved') return '';
+          const who = (o.approval.by || 'sales') + (o.approval.at ? ' · ' + String(o.approval.at).slice(0,10) : '');
+          if(st === 'rejected') return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,.12);border:1px solid var(--red);font-size:12px">✗ Order candidate rejected${o.approval.decidedBy ? ' by ' + o.approval.decidedBy : ''}.</div>`;
+          const btns = smIsApprover()
+            ? `<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-primary btn-sm" onclick="orderApprovalDecide(${oIdx},'approved')">✅ Approve</button><button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red)" onclick="orderApprovalDecide(${oIdx},'rejected')">✗ Reject</button></span>`
+            : `<span style="margin-left:auto;color:var(--fg3)">Only management can approve.</span>`;
+          return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(245,158,11,.12);border:1px solid #f59e0b;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>Order candidate · awaiting approval</strong><span style="color:var(--fg3)">requested by ${who}</span>${btns}</div>`;
+        }
+        window.orderApprovalDecide = async function(oIdx, decision){
+          const o = MOCK[oIdx]; if(!o || !smIsApprover()) return;
+          const u = window._currentUser || {};
+          o.approval = Object.assign({}, o.approval, { status: decision, decidedBy: u.name || u.email || 'management', decidedAt: new Date().toISOString() });
+          if(o.id){ const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
+            try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }); } catch(e){ showToast('Could not save: ' + e.message); } }
+          showToast(decision === 'approved' ? 'Order approved' : 'Order rejected');
+          renderStammdaten(oIdx);
+        };
         function renderStammdaten(oIdx){
           const el = document.getElementById('od-stammdaten');
           if(!el) return;
@@ -8418,7 +8441,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const zones = ['customer','order','training'].map(k => plbGet('_zone', k)).filter(Boolean);
           if(zones.length){
             const zh = k => { const l = plbGet('_zone', k); return l ? plbRender(l, oIdx, o.seq, k) : ''; };
-            el.innerHTML = smTabsHtml(zh('customer'), zh('order') + zh('training')) + plbZoneGear('zone');
+            el.innerHTML = smApprovalBanner(oIdx, o) + smTabsHtml(zh('customer'), zh('order') + zh('training')) + plbZoneGear('zone');
             return;
           }
           const fmtAmt = v => v ? v.toLocaleString('de-DE',{maximumFractionDigits:0}) : '—';
@@ -8460,7 +8483,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ${o.enquiryLink ? f('Enquiry',         '🔗 Open', o.enquiryLink) : f('Enquiry',        '—')}
             ${o.link        ? f('NP Backend',      '🔗 Open', o.link)        : f('NP Backend',     '—')}
           </div>`;
-          el.innerHTML = smTabsHtml(custHtml, ordHtml) + plbZoneGear('zone');
+          el.innerHTML = smApprovalBanner(oIdx, o) + smTabsHtml(custHtml, ordHtml) + plbZoneGear('zone');
         }
 
         // Master-data tabs: Customer data | Order data (above the process ribbon)
@@ -9049,6 +9072,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(currentOrderIdx===_editingOrderIdx) showDetail(currentOrderIdx);
           } else {
             fields.status = 'BOOKING_RECEIVED';
+            { const u = window._currentUser || {}; const r = (u.role || '').toLowerCase();
+              fields.approval = { status: (r === 'management' || r === 'admin') ? 'approved' : 'requested', by: u.name || u.email || 'user', at: new Date().toISOString() };
+              if(fields.approval.status === 'approved'){ fields.approval.decidedBy = fields.approval.by; fields.approval.decidedAt = fields.approval.at; } }
             fields.seq = 'B' + Date.now().toString(36).toUpperCase().slice(-6);
             MOCK.unshift(fields);
             api('/orders', { method:'POST', body: JSON.stringify({ customer_name: customer, training_title: training, extra: fields }) })
@@ -17244,11 +17270,27 @@ async function loadApprovals() {
       const data = await api('/daily-items?resolved=false&limit=20');
       items = Array.isArray(data) ? data : (data.items || []);
     }
-    if (!items.length) {
+    let cands = [];
+    try { const ol = await api('/orders?limit=200'); cands = (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived); } catch {}
+    const candHtml = cands.map(r => `
+        <div style="padding:14px;border:1px solid #f59e0b;border-radius:var(--radius);margin-bottom:10px;background:var(--bg3)">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap">
+            <span class="badge badge-yellow">order candidate</span>
+            <strong style="font-size:14px">${r.customer_name || '—'}</strong>
+            <span style="font-size:12px;color:var(--fg3);margin-left:auto">${r.extra.bookingRef || ''}</span>
+          </div>
+          <div style="color:var(--fg2);font-size:12px;margin-bottom:4px">${r.training_title || ''} · requested by ${r.extra.approval.by || 'sales'} · ${String(r.extra.approval.at || '').slice(0,10)}</div>
+          ${r.extra.amountNum ? `<div style="font-size:13px;font-weight:600;color:var(--accent);margin-bottom:8px">${fmtEur(r.extra.amountNum)}</div>` : ''}
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary btn-sm" onclick="decideOrderCandidate('${r.id}','approved')">✅ Approve</button>
+            <button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red)" onclick="decideOrderCandidate('${r.id}','rejected')">✗ Reject</button>
+          </div>
+        </div>`).join('');
+    if (!items.length && !cands.length) {
       el.innerHTML = '<div class="empty"><div class="empty-icon">✅</div><p>No pending approvals — all clear!</p></div>';
       return;
     }
-    el.innerHTML = items.map(item => {
+    el.innerHTML = candHtml + items.map(item => {
       const priorityBadge = item.priority === 'high' ? 'badge-red' : item.priority === 'normal' ? 'badge-yellow' : 'badge-gray';
       return `
         <div style="padding:14px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;background:var(--bg3)">
@@ -17274,6 +17316,19 @@ async function loadApprovals() {
   } catch (e) {
     el.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><p>Error: ${e.message}</p></div>`;
   }
+}
+
+async function decideOrderCandidate(id, decision) {
+  const r = (window._currentUser?.role || '').toLowerCase();
+  if (r !== 'management' && r !== 'admin') { showToast('Only management can approve.'); return; }
+  try {
+    const cur = ((await api('/orders?limit=200')) || []).find(x => x.id === id); if (!cur) throw new Error('Order not found');
+    const u = window._currentUser || {};
+    const extra = Object.assign({}, cur.extra || {}, { approval: Object.assign({}, (cur.extra || {}).approval, { status: decision, decidedBy: u.name || u.email || 'management', decidedAt: new Date().toISOString() }) });
+    await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra }) });
+    showToast(decision === 'approved' ? 'Order approved' : 'Order rejected');
+    loadApprovals();
+  } catch (e) { showToast('Error: ' + e.message); }
 }
 
 async function approveItem(id) {
