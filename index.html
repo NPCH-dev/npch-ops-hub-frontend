@@ -4259,9 +4259,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 <div style="display:flex;align-items:center;gap:8px">${stepOwnerChip(si,o)}<span class="od-step-status">${statusLabel}</span>${ffbGearBtn(si)}</div>
               </div>
               ${stageFieldsHtml}
-              <div class="od-section-label">Fields</div>
+              <div class="plb-stagehdr" data-stage="SP-02" data-oidx="${oIdx}"></div>
+              <div class="plb-hdr-old"><div class="od-section-label">Fields</div>
               <div class="od-fields">${fieldsHtml}</div>
-              ${compBarHtml}
+              ${compBarHtml}</div>
               <div class="od-substatus-panels" id="od-substatus-panels">${panelsHtml}</div>`;
             return;
           }
@@ -4272,6 +4273,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 <div class="od-step-heading-name">SP-03 · Order Confirmation</div>
                 <div style="display:flex;align-items:center;gap:8px">${stepOwnerChip(si,o)}<span class="od-step-status">${statusLabel}</span>${ffbGearBtn(si)}</div>
               </div>
+              <div class="plb-stagehdr" data-stage="SP-03" data-oidx="${oIdx}"></div>
               <div id="sp03-body"></div>`;
             renderSP03Body(oIdx, si, currentSp);
             return;
@@ -4298,14 +4300,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <div class="od-step-heading-name">${sp.id} · ${sp.label}</div>
               <div style="display:flex;align-items:center;gap:8px">${stepOwnerChip(si,o)}<span class="od-step-status">${statusLabel}</span>${ffbGearBtn(si)}</div>
             </div>
+            <div class="plb-stagehdr" data-stage="${sp.id}" data-oidx="${oIdx}"></div>
             <div id="od-generic-layout" style="display:none"></div>
             <div id="od-generic-hand">
             ${sp01CompBar}
             ${scGatewayHtml}
             ${gate2Html}
             ${stageFieldsHtml}
-            <div class="od-section-label">Fields</div>
-            <div class="od-fields">${fieldsHtml}</div>
+            <div class="plb-hdr-old"><div class="od-section-label">Fields</div>
+            <div class="od-fields">${fieldsHtml}</div></div>
             <div class="od-tasks-wrap">
               <div class="od-section-label">Tasks</div>
               ${tasksHtml}
@@ -4814,6 +4817,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const fmt = b.format || 'text';
             let out;
             if(fmt === 'date_input') return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value"><input type="date" class="od-sm-date-inp" value="${plbEsc(raw||'')}" onchange="smFieldChange(${oIdx},'${q(src[0])}',this.value)"></div></div>`;
+            if(b.editable && fmt === 'text') return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value"><input class="sp02-inline-input" style="width:100%" value="${plbEsc(raw||'')}" onchange="smFieldChange(${oIdx},'${q(src[0])}',this.value)"></div></div>`;
+            if(b.editable && fmt === 'currency') return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value"><input type="number" class="sp02-inline-input" style="width:100%" value="${plbEsc(raw||'')}" onchange="smFieldChange(${oIdx},'${q(src[0])}',+this.value)"></div></div>`;
             if(fmt === 'currency') out = raw ? ((o.region==='CH'?'CHF':'€') + ' ' + Number(raw).toLocaleString('de-DE',{maximumFractionDigits:0})) : '—';
             else if(fmt === 'bool') out = raw ? '✅ Yes' : 'No';
             else if(fmt === 'link') out = raw ? `<a href="${plbEsc(raw)}" target="_blank" rel="noopener" class="od-sm-link">🔗 Open</a>` : '—';
@@ -4959,10 +4964,41 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(PLB.stage === '_zone') renderStammdaten(currentOrderIdx);
           else if(viewingStepIdx >= 0 && window.viewStep) window.viewStep(viewingStepIdx);
         }
+        window.plbApplyStageHeaders = function(oIdx){
+          const body = document.getElementById('od-step-body'); if(!body) return;
+          const o = MOCK[oIdx]; if(!o) return;
+          body.querySelectorAll('.plb-stagehdr').forEach(h => {
+            const stage = h.dataset.stage, lay = plbGet(stage, '_header');
+            const gear = `<div style="text-align:right;margin:4px 0"><button class="ffb-gear-btn" type="button" title="Edit the master data shown at the top of this stage" onclick="openStageHeaderEditor('${stage}')">⚙ Layout (header)</button></div>`;
+            if(lay){
+              h.innerHTML = '<div class="od-section-label">Process master data</div>' + plbRender(lay, oIdx, o.seq, '_header') + gear;
+              let n = h.nextElementSibling; while(n && !n.classList.contains('plb-hdr-old')) n = n.nextElementSibling;
+              if(n) n.style.display = 'none';
+            } else {
+              h.innerHTML = gear;
+            }
+          });
+        };
+        window.openStageHeaderEditor = async function(stage){
+          if(!ffbAllowed()){ showToast('Only management can edit layouts'); return; }
+          plbEnsureDom();
+          PLB.stage = stage; window._plbStage = stage; PLB.scoped = true;
+          PLB.tab = 'layout'; PLB.sel = null; PLB.dirty = false; PLB.stDirty = false;
+          PLB.stmap = [{ key:'_header', label:'Stage header (process master data)' }];
+          PLB.status = '_header';
+          document.getElementById('plb-title').textContent = 'Layout — ' + stage + ' header';
+          document.getElementById('plb-overlay').classList.add('open');
+          plb.fillStatusSelect();
+          await plb.load();
+        };
         function plbZoneGear(kind){
           return `<div style="text-align:right;margin-top:6px"><button class="ffb-gear-btn" type="button" title="Edit the layout of the master-data zones" onclick="openZoneEditor('${kind}')">⚙ Layout</button></div>`;
         }
         // Scoped editors: zones (customer / order / training) and department tabs
+        {
+          const _rsb = renderStepBody;
+          renderStepBody = function(oIdx, si){ const r = _rsb.apply(this, arguments); try { window.plbApplyStageHeaders(oIdx); } catch(e){ console.warn(e); } return r; };
+        }
         window.openZoneEditor = async function(kind){
           if(!ffbAllowed()){ showToast('Only management can edit layouts'); return; }
           plbEnsureDom();
@@ -5082,6 +5118,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               const t = o.type;
               if(t !== 'signoff' && t !== 'info') h += F('Label', inp('label', o.label));
               if(t === 'mailpreview') h += F('Subject', inp('subject', o.subject)) + F('Mail text ({customer}, {training}, {value}, {summaryLine}, {reviewComment} …)', `<textarea rows="8" oninput="plb.set('template',this.value)">${plbEsc(o.template||'')}</textarea>`);
+              if(t === 'orderfield') h += `<label class="ffb-p-chk"><input type="checkbox" ${o.editable?'checked':''} onchange="plb.set('editable',this.checked)"> Editable (text / amount)</label>`;
               if(t === 'orderfield') h += F('Order attribute (a|b = first non-empty)', inp('source', o.source)) + F('Format', `<select onchange="plb.set('format',this.value)">${['text','currency','date_input','bool','link'].map(f=>`<option ${o.format===f?'selected':''}>${f}</option>`).join('')}</select>`);
               if(['checkbox','text','textarea','chips','date','number'].includes(t)) h += F('Key (stored with the order)', inp('key', o.key));
               if(['text','textarea','date','number','chips','checkbox'].includes(t)) h += F('Required (shown with *)', `<select onchange="plb.set('required',this.value==='1')"><option value="0">no</option><option value="1" ${o.required?'selected':''}>yes</option></select>`);
@@ -8106,8 +8143,18 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
 
         // Stammdaten direct field change (e.g. requestedDelivery date picker)
+        const SM_SAVE_T = {};
         window.smFieldChange = function(oIdx, key, val){
-          MOCK[oIdx][key] = val;
+          const o = MOCK[oIdx];
+          o[key] = val;
+          if(!o.id) return;
+          clearTimeout(SM_SAVE_T[o.id]);
+          SM_SAVE_T[o.id] = setTimeout(() => {
+            const snap = {};
+            Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
+            api('/orders/' + encodeURIComponent(o.id), { method:'PATCH', body: JSON.stringify({ extra: snap, training_title: o.training || null, trainer_name: o.trainer || null }) })
+              .catch(e => showToast('Could not save: ' + e.message));
+          }, 500);
         };
 
         // SP-01 contract/PO required flag toggles
