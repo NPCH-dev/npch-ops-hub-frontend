@@ -7914,7 +7914,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           todos:       ['management','admin','coordination','finance','sales','recruitment','system'],
           notes:       ['management','admin','coordination','finance','sales','recruitment','system'],
           prompts:     ['management','admin','coordination','finance','sales','recruitment','system'],
-          users:       ['management','admin'],
+          users:       ['admin'],
           settings:    ['management','admin','coordination','finance','sales','recruitment','system'],
         };
         // pages where the current role may write (create/edit)
@@ -7928,7 +7928,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           invoices:    ['management','admin','finance'],
           payments:    ['management','admin','finance'],
           finance:     ['management','admin','finance'],
-          users:       ['management','admin'],
+          users:       ['admin'],
           settings:    ['management','admin'],
         };
 
@@ -8045,6 +8045,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             a.style.opacity   = allowed ? '' : '0.35';
             a.style.pointerEvents = allowed ? '' : 'none';
             a.title = allowed ? '' : 'Access restricted for your role';
+            if(page === 'users') a.style.display = allowed ? '' : 'none';  // user management is admin-only
           });
         }
 
