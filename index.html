@@ -9214,9 +9214,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           set('no-f-delivery', b.start_date || '');
           noSetSel('no-f-location', (b.location_type||'').toLowerCase()==='online' ? 'Online' : 'Inhouse');
           set('no-f-amount', b.total_price);
-          if(b.payment_terms) noSetSel('no-f-terms', b.payment_terms);
-          const pp = document.getElementById('no-f-prepayment');
-          if(pp) pp.checked = /vorkasse|vorauszahlung|prepay/i.test(b.payment_terms||'');
+          { const pt = String(b.payment_terms || '');
+            const dm = pt.match(/(\d{1,3})\s*(?:tage|tagen|days)/i);
+            if(dm) noSetSel('no-f-terms', dm[1] + ' days net');
+            const dp = pt.match(/(\d{1,2})\s*%\s*(?:anzahlung|down)/i) || pt.match(/(?:anzahlung|down\s*payment)[^\d]{0,20}(\d{1,2})\s*%/i);
+            noSetSel('no-f-paymodel', /vorkasse|vorauszahlung|prepay/i.test(pt) ? 'prepay' : dp ? 'down' : 'after');
+            const dpEl = document.getElementById('no-f-downpct'); if(dpEl) dpEl.value = dp ? dp[1] : '';
+            noPayModelChanged(); }
           set('no-f-link', b.backend_link);
           const info = document.getElementById('no-booking-info');
           if(info) info.textContent = (b.offer_number ? 'Offer ' + b.offer_number + ' · ' : '') + (b.payment_terms || '') + (b.offer_filename ? ' · PDF: ' + b.offer_filename.slice(0,60) : '');
@@ -9227,6 +9231,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
         // ── New Order: offer selection (detected in mailbox / same customer / upload) ──
         window._noOffer = null;
+        window.noPayModelChanged = function(){
+          const m = (document.getElementById('no-f-paymodel')||{}).value;
+          const w = document.getElementById('no-f-downwrap'); if(w) w.style.display = m === 'down' ? '' : 'none';
+        };
         window.noOfferOptions = function(autoSelect){
           const sel = document.getElementById('no-f-offer'); if(!sel) return;
           const pb = window._noPickedBooking;
@@ -9293,6 +9301,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function resetNewOrderForm(){
           const f = document.getElementById('no-order-form');
           if(f) f.reset();
+          noPayModelChanged();
           window._noPickedBooking = null;
           const bi = document.getElementById('no-booking-info'); if(bi) bi.textContent='';
           window._noOffer = null; { const oi = document.getElementById('no-offer-info'); if(oi) oi.textContent=''; const of = document.getElementById('no-f-offer'); if(of) of.innerHTML = '<option value="">— no offer selected —</option>'; const ol = document.getElementById('no-offer-list'); if(ol) ol.innerHTML = ''; const ofi = document.getElementById('no-f-offer-file'); if(ofi) ofi.value=''; }
@@ -9317,8 +9326,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           set('no-f-delivery',    o.delivery||'');
           set('no-f-amount',      o.amountNum||'');
           noSetSel('no-f-terms', o.paymentTerms||'');
-          const ppEl = document.getElementById('no-f-prepayment');
-          if(ppEl) ppEl.checked = !!o.prepayment;
+          noSetSel('no-f-paymodel', o.paymentModel || (o.prepayment ? 'prepay' : 'after'));
+          { const dpEl = document.getElementById('no-f-downpct'); if(dpEl) dpEl.value = o.downPaymentPct || ''; }
+          noPayModelChanged();
           set('no-f-link',        o.link||'');
         }
 
@@ -9355,7 +9365,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             amountNum:    amount,
             amount:       amount.toLocaleString('de-DE',{style:'currency',currency:region==='CH'?'CHF':'EUR',maximumFractionDigits:0}),
             paymentTerms: val('no-f-terms'),
-            prepayment:   document.getElementById('no-f-prepayment')?.checked||false,
+            paymentModel: val('no-f-paymodel') || 'after',
+            downPaymentPct: val('no-f-paymodel') === 'down' ? (parseInt(val('no-f-downpct')) || null) : null,
+            prepayment:   ['prepay','down'].includes(val('no-f-paymodel')),
             link:         val('no-f-link'),
             po:           false,
           };
@@ -18762,17 +18774,26 @@ function fmtDate(d) {
           <input id="no-f-amount" type="number" min="0" step="0.01" placeholder="0.00">
         </div>
         <div class="no-field">
-          <label>Payment Terms</label>
+          <label>Payment Terms (days)</label>
           <select id="no-f-terms">
-            <option value="30 days net">30 days net</option>
             <option value="14 days net">14 days net</option>
+            <option value="30 days net">30 days net</option>
+            <option value="45 days net">45 days net</option>
+            <option value="60 days net">60 days net</option>
             <option value="immediate">Immediate</option>
-            <option value="prepayment 50%">Prepayment 50%</option>
           </select>
         </div>
-        <div class="no-field" style="display:flex;align-items:center;gap:8px;margin-top:18px">
-          <input id="no-f-prepayment" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent)">
-          <label style="margin:0;font-size:12px;color:var(--fg2);cursor:pointer" for="no-f-prepayment">Pre-payment required</label>
+        <div class="no-field">
+          <label>Payment Model</label>
+          <select id="no-f-paymodel" onchange="noPayModelChanged()">
+            <option value="after">100 % after training</option>
+            <option value="prepay">100 % prepayment</option>
+            <option value="down">Down payment (partial)</option>
+          </select>
+        </div>
+        <div class="no-field" id="no-f-downwrap" style="display:none">
+          <label>Down payment (%)</label>
+          <input id="no-f-downpct" type="number" min="1" max="99" step="1" placeholder="50">
         </div>
       </div>
 
