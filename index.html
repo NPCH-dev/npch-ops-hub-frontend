@@ -3941,6 +3941,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           document.querySelectorAll('.od-substatus-panel').forEach(p => {
             p.classList.toggle('ss-panel-active', p.dataset.status === statusKey);
           });
+          if(window.plbApplyGeneric) window.plbApplyGeneric();
         };
 
         window.viewStep = function(si){
@@ -4295,6 +4296,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <div class="od-step-heading-name">${sp.id} · ${sp.label}</div>
               <div style="display:flex;align-items:center;gap:8px">${stepOwnerChip(si,o)}<span class="od-step-status">${statusLabel}</span>${ffbGearBtn(si)}</div>
             </div>
+            <div id="od-generic-layout" style="display:none"></div>
+            <div id="od-generic-hand">
             ${sp01CompBar}
             ${scGatewayHtml}
             ${gate2Html}
@@ -4306,8 +4309,20 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               ${tasksHtml}
               ${sp01TogglesHtml}
             </div>
-            ${advanceBtnHtml}`;
+            ${advanceBtnHtml}
+            </div>`;
+          window.plbApplyGeneric();
         }
+        // Admin-defined layout (published) replaces the hand-built body of the active sub-status
+        window.plbApplyGeneric = function(){
+          const host = document.getElementById('od-generic-layout'), hand = document.getElementById('od-generic-hand');
+          if(!host || !hand || typeof currentOrderIdx === 'undefined' || currentOrderIdx < 0 || viewingStepIdx < 0) return;
+          const sp = PROCESS_STEPS[viewingStepIdx], o = MOCK[currentOrderIdx];
+          const st = window._activeSubStatus;
+          const lay = sp && st ? plbGet(sp.id, st) : null;
+          if(lay){ window._plbStage = sp.id; host.innerHTML = plbRender(lay, currentOrderIdx, o.seq, st); host.style.display = ''; hand.style.display = 'none'; }
+          else { host.style.display = 'none'; hand.style.display = ''; }
+        };
 
         // ═══════════════════════════════════════════════════════════════════════
         // Form Builder — dynamic process fields per SP stage / sub-status
@@ -4714,12 +4729,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { type:'checkbox', grp:'Input',  label:'☑ Checkbox' },
           { type:'text',     grp:'Input',  label:'T Text' },
           { type:'textarea', grp:'Input',  label:'¶ Text area' },
+          { type:'date',     grp:'Input',  label:'📅 Date' },
+          { type:'number',   grp:'Input',  label:'# Number' },
           { type:'chips',    grp:'Input',  label:'◉ Chip choice' },
           { type:'info',     grp:'Layout', label:'ℹ Info box' },
           { type:'signoff',  grp:'Other',  label:'✅ Sign-off' },
           { type:'action',   grp:'Other',  label:'▶ Action button' },
         ];
-        const PLB_ICON = { checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶' };
+        const PLB_ICON = { date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶' };
         const PLB = { stage:'', status:'', tab:'layout', layout:null, sel:null, dirty:false, version:0, vstate:'none', statuses:[], stmap:[], drag:null, stDirty:false };
         const plbEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -4758,6 +4775,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const id = 'plb_' + seq + '_' + (b.key || Math.random().toString(36).slice(2));
           if(b.type === 'checkbox') return `<div class="plb-form-row"><input type="checkbox" id="${id}" ${v?'checked':''} onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.checked,true)"><label for="${id}" style="cursor:pointer">${plbEsc(b.label)}</label></div>`;
           if(b.type === 'text') return `<div style="margin:8px 0"><label style="font-size:11px;color:var(--fg3);display:block;margin-bottom:4px">${plbEsc(b.label)}</label><input class="sp02-inline-input" placeholder="${plbEsc(b.placeholder||'')}" value="${plbEsc(v||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)"></div>`;
+          if(b.type === 'date' || b.type === 'number') return `<div style="margin:8px 0;max-width:280px"><label style="font-size:11px;color:var(--fg3);display:block;margin-bottom:4px">${plbEsc(b.label)}${b.required?' <span style="color:#ef4444">*</span>':''}</label><input class="sp02-inline-input" type="${b.type}" value="${plbEsc(v||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)"></div>`;
           if(b.type === 'textarea') return `<textarea class="sp02-comment" style="min-height:48px;margin:6px 0" placeholder="${plbEsc(b.placeholder||b.label||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)">${plbEsc(v||'')}</textarea>`;
           if(b.type === 'chips'){
             const cur = v == null ? (b.default || '') : v;
@@ -4793,7 +4811,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!refresh) return;
           document.querySelectorAll('.plb-host').forEach(h => {
             if(h.dataset.seq !== seq || h.dataset.status !== status) return;
-            const lay = PLB_CACHE[(window._plbStage || 'SP-02') + '/' + status];
+            const lay = PLB_CACHE[(window._plbStage || 'SP-02') + '/' + status] || PLB_CACHE['SP-02/' + status];
             if(lay && lay !== 'loading') h.outerHTML = plbRender(lay, +h.dataset.oidx, seq, status);
           });
         };
@@ -4951,7 +4969,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             } else {
               const t = o.type;
               if(t !== 'signoff' && t !== 'info') h += F('Label', inp('label', o.label));
-              if(['checkbox','text','textarea','chips'].includes(t)) h += F('Key (stored with the order)', inp('key', o.key));
+              if(['checkbox','text','textarea','chips','date','number'].includes(t)) h += F('Key (stored with the order)', inp('key', o.key));
+              if(['text','textarea','date','number'].includes(t)) h += F('Required (shown with *)', `<select onchange="plb.set('required',this.value==='1')"><option value="0">no</option><option value="1" ${o.required?'selected':''}>yes</option></select>`);
               if(t === 'text' || t === 'textarea') h += F('Placeholder', inp('placeholder', o.placeholder));
               if(t === 'info') h += F('Text', `<textarea rows="3" oninput="plb.set('text',this.value)">${plbEsc(o.text)}</textarea>`) + F('Tone', `<select onchange="plb.set('tone',this.value)"><option value="">neutral</option><option value="warning" ${o.tone==='warning'?'selected':''}>warning</option></select>`);
               if(t === 'chips') h += F('Options (one per line: value|label|icon)', `<textarea rows="4" oninput="plb.setOptions(this.value)">${plbEsc((o.options||[]).map(x=>[x.value,x.label,x.icon||''].join('|')).join('\n'))}</textarea>`) + F('Default value', inp('default', o.default));
@@ -4986,6 +5005,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(type === 'checkbox') return { type, key:k, label:'New checkbox' };
             if(type === 'text') return { type, key:k, label:'New text field', placeholder:'' };
             if(type === 'textarea') return { type, key:k, label:'Notes', placeholder:'' };
+            if(type === 'date') return { type, key:k, label:'New date' };
+            if(type === 'number') return { type, key:k, label:'New number' };
             if(type === 'chips') return { type, key:k, label:'Choice', default:'a', options:[{value:'a',label:'Option A',icon:''},{value:'b',label:'Option B',icon:''}] };
             if(type === 'info') return { type, text:'Info text', tone:'' };
             if(type === 'signoff') return { type, description:'', parties:[{key:k+'_a',label:'Party A',checkbox_label:'Confirmed ✓',role:''},{key:k+'_b',label:'Party B',checkbox_label:'Confirmed ✓',role:''}], done_text:'' };
@@ -5036,7 +5057,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           validate(){
             const keys = new Set();
             for(const s of PLB.layout.sections){ for(const b of s.blocks){
-              const ks = b.type === 'signoff' ? (b.parties||[]).map(p => p.key) : (['checkbox','text','textarea','chips'].includes(b.type) ? [b.key] : []);
+              const ks = b.type === 'signoff' ? (b.parties||[]).map(p => p.key) : (['checkbox','text','textarea','chips','date','number'].includes(b.type) ? [b.key] : []);
               for(const k of ks){
                 if(!k || !/^[A-Za-z0-9_]+$/.test(k)) return 'Invalid key: "' + (k||'') + '" (letters, digits and _ only)';
                 if(keys.has(k) && !b.show_if) return 'Duplicate key: ' + k;
