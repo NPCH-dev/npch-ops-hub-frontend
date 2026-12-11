@@ -22,11 +22,12 @@ export default function Orders() {
       <div className="toolbar">
         <h2>Orderbook</h2>
         <input placeholder="Search customer, training, reference…" value={q} onChange={e => setQ(e.target.value)} />
+        <Link to="/orders/new" className="btnlink">New order</Link>
         <label className="row"><input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /> Show archived</label>
       </div>
       {isLoading && <div className="muted">Loading…</div>}
       {error && <div className="error">{(error as Error).message}</div>}
-      <table>
+      <div className="tablewrap"><table>
         <thead><tr><th>Ref</th><th>Customer</th><th>Training</th><th>Status</th><th>Sales</th><th>Delivery</th><th className="num">Value</th></tr></thead>
         <tbody>
           {rows.map(o => (
@@ -41,7 +42,7 @@ export default function Orders() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {!isLoading && rows.length === 0 && <div className="muted">No orders.</div>}
     </div>
   )
