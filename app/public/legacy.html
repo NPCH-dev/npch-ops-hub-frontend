@@ -18187,7 +18187,7 @@ async function loadApprovals() {
     try { const ol = await api('/orders?limit=200'); cands = (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived); } catch {}
     const candHtml = cands.map(r => {
       const x = r.extra, ap = x.approval || {}, msgs = ap.messages || [];
-      const fld = (label, key, val, type) => `<label style="display:block;font-size:11px;color:var(--fg3);margin:6px 0 2px">${label}</label><input id="ap-${key}-${r.id}" type="${type || 'text'}" value="${escHtml(val == null ? '' : val)}" style="width:100%;padding:5px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px">`;
+      const fld = (label, key, val, type) => `<div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">${label}</label><input id="ap-${key}-${r.id}" type="${type || 'text'}" value="${escHtml(val == null ? '' : val)}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px"></div>`;
       const model = x.paymentModel || 'after';
       return `
         <div style="padding:14px;border:1px solid #f59e0b;border-radius:var(--radius);margin-bottom:10px;background:var(--bg3)">
@@ -18198,12 +18198,12 @@ async function loadApprovals() {
           </div>
           <div style="color:var(--fg2);font-size:12px;margin-bottom:4px">${escHtml(r.training_title || '')} · requested by ${escHtml(ap.by || 'sales')} · ${String(ap.at || '').slice(0,10)}${x.simulated ? ' · <em>simulated re-trigger</em>' : ''}</div>
           <div style="font-size:12px;margin:4px 0">${x.offerFileId ? `<span style="color:var(--accent);cursor:pointer;text-decoration:underline" onmouseenter="apOfferHover('${r.id}','${x.offerFileId}',event)" onmousemove="smPdfMove(event)" onmouseleave="smPdfHoverEnd()">📄 ${escHtml(x.offerFile || 'Offer PDF')}</span>` : '<span style="color:var(--fg3)">No offer PDF found yet</span>'}</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px">
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin-top:8px">
             ${fld('Offer number', 'offer', x.offerNumber)}
             ${fld('Amount (EUR)', 'amount', x.amountNum, 'number')}
             ${fld('Payment terms (from offer)', 'terms', x.paymentTerms)}
-            <div><label style="display:block;font-size:11px;color:var(--fg3);margin:6px 0 2px">Payment model</label>
-              <select id="ap-model-${r.id}" style="width:100%;padding:5px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px">
+            <div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">Payment model</label>
+              <select id="ap-model-${r.id}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px">
                 <option value="after"${model==='after'?' selected':''}>100 % after training</option>
                 <option value="prepay"${model==='prepay'?' selected':''}>100 % prepayment</option>
                 <option value="down"${model==='down'?' selected':''}>Down payment (partial)</option></select></div>
