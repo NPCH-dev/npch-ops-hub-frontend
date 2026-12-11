@@ -10644,6 +10644,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                   Link Existing Folder
                 </button>
+                <button class="fl-btn-outline" onclick="fileCreateDrive(${oIdx})">
+                  <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                  Create New Folder
+                </button>
 
               </div>
             </div>` : `
@@ -10751,14 +10755,24 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           showToast('Drive folder linked ✓');
         };
 
-        window.fileCreateDrive = function(oIdx, ref){
-          const name = ref || (MOCK[oIdx] && (MOCK[oIdx].name || MOCK[oIdx].seq)) || 'New Project';
-          showToast('Creating folder "'+name+'" in Training Coordination… (mock)');
-          setTimeout(()=>{
-            MOCK[oIdx]._driveLinked = 'https://drive.google.com/drive/folders/mock-'+oIdx;
-            renderFiles(oIdx);
-            showToast('Folder "'+name+'" created and linked ✓');
-          }, 1200);
+        const SM_FOLDER_HOOK = 'https://hel1-n8n.npch-nobleprog.com/webhook/npch-order-folder-3b8f1c6a9d2e4f7081a5c4d6e9b2f3a1';
+        window.fileCreateDrive = async function(oIdx){
+          const o = MOCK[oIdx]; if(!o || o._folderBusy) return;
+          const id = o.bookingRef || o.seq || 'New';
+          const name = [id, o.customer, o.training].filter(Boolean).join(' - ');
+          if(!confirm('Create the Drive project folder?\n\n' + name)) return;
+          o._folderBusy = true; showToast('Creating Drive folder…');
+          try {
+            const r = await fetch(SM_FOLDER_HOOK, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + CONFIG.authToken }, body: JSON.stringify({ name: name }) });
+            if(!r.ok) throw new Error('n8n returned ' + r.status);
+            const d = await r.json();
+            if(!d.folderId) throw new Error('No folder returned');
+            o.driveFolders = d.folders || {};
+            smFieldChange(oIdx, 'driveFolderId', d.folderId);
+            smFieldChange(oIdx, 'driveFolders', o.driveFolders);
+            showToast('Drive folder created and linked ✓');
+          } catch(e){ showToast('Could not create folder: ' + e.message); }
+          finally { o._folderBusy = false; renderFiles(oIdx); }
         };
 
         window.fileUnlinkDrive = function(oIdx){
