@@ -1566,6 +1566,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 }
   .ob-archived-toggle{display:none}
   body.admin-mode .ob-archived-toggle{display:flex}
+@keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -2167,7 +2168,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
     <div class="page" id="page-bookings">
       <div class="page-header"><h1>Bookings</h1><p>All bookings from the booking mails — create an order from any booking</p></div>
       <div class="card">
-        <div class="card-header">All Bookings</div>
+        <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">All Bookings<span id="bookings-sync" style="font-size:12px;font-weight:400;color:var(--fg3)"></span></div>
         <div class="card-body" style="padding:0">
           <div class="table-wrap">
             <table>
@@ -17341,7 +17342,16 @@ async function loadTrainers() {
 }
 
 // ── Bookings ──────────────────────────────────────────────────────────────────
-async function loadBookings() {
+async function loadBookings(skipSync) {
+  const syncEl = document.getElementById('bookings-sync');
+  if (!skipSync && syncEl) {
+    syncEl.innerHTML = '<span style="display:inline-block;animation:spin 1s linear infinite">⚙</span> Checking mailbox…';
+    api('/booking-imports/sync', { method:'POST' }).then(r => {
+      if (r && r.triggered) {
+        setTimeout(async () => { await loadBookings(true); syncEl.textContent = 'Updated ' + new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); }, 8000);
+      } else { syncEl.textContent = 'Mail sync not connected yet'; }
+    }).catch(() => { syncEl.textContent = 'Mail sync unavailable'; });
+  }
   const el = document.getElementById('bookings-body');
   if (!el) return;
   const C = 11;
