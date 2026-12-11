@@ -13188,6 +13188,19 @@ function showLoginScreen() {
 function enableDevMode() { /* removed */ }
 function disableDevMode() { /* removed */ }
 
+
+// Login screen safety net: if a token exists but the login overlay is still shown, hide it and reload user data.
+window.addEventListener('load', function() {
+  setTimeout(function() {
+    try {
+      const el = document.getElementById('login-screen'); if (!el) return;
+      const vis = getComputedStyle(el).display !== 'none';
+      let tok = ''; try { tok = localStorage.getItem('npch_token') || sessionStorage.getItem('npch_token') || ''; } catch (e) {}
+      if (vis && tok) { CONFIG.authToken = tok; hideLoginScreen(); if (typeof loadUser === 'function') { try { loadUser(); } catch (e) {} } }
+      else if (vis && typeof showLoginScreen === 'function') showLoginScreen();
+    } catch (e) {}
+  }, 1500);
+});
 async function doLogin() {
   const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-password').value;
