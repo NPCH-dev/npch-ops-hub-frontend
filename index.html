@@ -4267,7 +4267,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
         // ═══════════════════════════════════════════════════════════════════════
         // Form Builder — dynamic process fields per SP stage / sub-status
-        // Backend: BE-019 (schema + values), BE-020 (document upload)
+        // Backend: BE-039/BE-040 (tables), BE-049 (schema + values endpoints), BE-050 (document upload endpoints)
         // Editor is a popup, visible only for role management/admin + Admin mode.
         // ═══════════════════════════════════════════════════════════════════════
         const FFB_TYPES = [
@@ -4511,7 +4511,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               const arr = (r && (r.fields || (r.schema && r.schema.fields))) || [];
               FFB.fields = arr.map(f => Object.assign({ required:false, help:'', options:[] }, f));
             } catch(e){
-              FFB.loadErr = (e && e.status === 404) ? 'Backend endpoint not available yet (ticket BE-019). You can design fields, saving works once it is deployed.' : ('Could not load fields: ' + (e.message || e));
+              FFB.loadErr = (e && e.status === 404) ? 'Backend endpoint not available yet (tickets BE-039, BE-049). You can design fields, saving works once it is deployed.' : ('Could not load fields: ' + (e.message || e));
             }
             FFB.sel = FFB.fields.length ? 0 : -1; FFB.dirty = false;
             this.render();
