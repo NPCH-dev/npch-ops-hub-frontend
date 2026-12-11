@@ -8496,6 +8496,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             val = `<a href="javascript:void(0)" class="od-sm-link" onclick="smOfferOpen(${oIdx})" onmouseenter="smOfferHover(${oIdx}, event)" onmousemove="smOfferMove(event)" onmouseleave="smOfferHoverEnd()">📄 ${smEsc(o.offerFile || 'Offer.pdf')}</a>${nr}
               <label style="margin-left:8px;font-size:11px;color:var(--fg3);cursor:pointer;text-decoration:underline">Replace
                 <input type="file" accept="application/pdf" style="display:none" onchange="smOfferUpload(${oIdx}, this)"></label>`;
+          } else if(o.offerMessageId && o.offerFile){
+            val = `<a href="javascript:void(0)" class="od-sm-link" onclick="smOfferOpen(${oIdx})" onmouseenter="smOfferHover(${oIdx}, event)" onmousemove="smOfferMove(event)" onmouseleave="smOfferHoverEnd()">📄 ${smEsc(o.offerFile)}</a>${nr}
+              <span style="margin-left:6px;font-size:11px;color:var(--fg3)">from mailbox</span>
+              <label style="margin-left:8px;font-size:12px;cursor:pointer;color:var(--accent);text-decoration:underline">Upload PDF
+                <input type="file" accept="application/pdf" style="display:none" onchange="smOfferUpload(${oIdx}, this)"></label>`;
+            setTimeout(() => smOfferAutoStore(oIdx), 0);
           } else {
             val = `<span style="color:var(--fg3)">${o.offerFile ? '📄 ' + smEsc(o.offerFile) + ' · not stored yet' : 'No PDF yet'}${nr}</span>
               <label style="margin-left:8px;font-size:12px;cursor:pointer;color:var(--accent);text-decoration:underline">Upload PDF
@@ -8517,9 +8523,35 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             renderStammdaten(oIdx);
           } catch(e){ showToast('Upload failed: ' + e.message); }
         };
-        // Hover preview: PDF in a tooltip next to the mouse pointer (cached per file)
-        const _smOfferCache = {}; let _smHoverTok = 0, _smHoverTimer = null;
-        window.smOfferMove = function(e){
+        // ── Offer PDF: live from mailbox (n8n) or stored on the order ──────────
+        const _smPdfCache = {}; let _smHoverTok = 0, _smHoverTimer = null;
+        const SM_OFFER_HOOK = 'https://hel1-n8n.npch-nobleprog.com/webhook/npch-offer-pdf-7c1d9e4b2a5f4e0d9b3a6c8e1f2d4a7b';
+        async function smPdfBlobFromMail(mid, fn){
+          const key = 'm:' + mid + ':' + fn;
+          if(!_smPdfCache[key]){
+            _smPdfCache[key] = (async () => {
+              const r = await fetch(SM_OFFER_HOOK + '?mid=' + encodeURIComponent(mid) + '&fn=' + encodeURIComponent(fn), { headers: { Authorization: 'Bearer ' + CONFIG.authToken } });
+              if(!r.ok) throw new Error('Mailbox returned ' + r.status);
+              return new Blob([await r.blob()], { type:'application/pdf' });
+            })().catch(e => { delete _smPdfCache[key]; throw e; });
+          }
+          return _smPdfCache[key];
+        }
+        async function smPdfBlobForOrder(o){
+          if(o.offerFileId){
+            const key = 'o:' + o.id + ':' + o.offerFileId;
+            if(!_smPdfCache[key]){
+              _smPdfCache[key] = (async () => {
+                const res = await api('/orders/' + encodeURIComponent(o.id) + '/field-files/' + encodeURIComponent(o.offerFileId), { raw:true });
+                return new Blob([await res.blob()], { type:'application/pdf' });
+              })().catch(e => { delete _smPdfCache[key]; throw e; });
+            }
+            return _smPdfCache[key];
+          }
+          if(o.offerMessageId && o.offerFile) return smPdfBlobFromMail(o.offerMessageId, o.offerFile);
+          throw new Error('No offer');
+        }
+        window.smPdfMove = function(e){
           const t = document.getElementById('sm-offer-tip'); if(!t) return;
           const w = t.offsetWidth, h = t.offsetHeight;
           let x = e.clientX + 18, y = e.clientY - 40;
@@ -8528,12 +8560,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(y < 8) y = 8;
           t.style.left = x + 'px'; t.style.top = y + 'px';
         };
-        window.smOfferHoverEnd = function(){
+        window.smPdfHoverEnd = function(){
           _smHoverTok++; clearTimeout(_smHoverTimer);
           const t = document.getElementById('sm-offer-tip'); if(t) t.remove();
         };
-        window.smOfferHover = function(oIdx, e){
-          const o = MOCK[oIdx]; if(!o || !o.id || !o.offerFileId) return;
+        // loader: () => Promise<Blob>
+        window.smPdfHover = function(e, loader){
           const tok = ++_smHoverTok; const ev = { clientX: e.clientX, clientY: e.clientY };
           clearTimeout(_smHoverTimer);
           _smHoverTimer = setTimeout(async () => {
@@ -8541,46 +8573,62 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const old = document.getElementById('sm-offer-tip'); if(old) old.remove();
             const t = document.createElement('div'); t.id = 'sm-offer-tip';
             t.style.cssText = 'position:fixed;z-index:9500;width:min(560px,44vw);height:min(720px,80vh);background:var(--surface,#fff);color:var(--fg);border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:12px';
-            t.textContent = 'Loading offer…';
-            document.body.appendChild(t); smOfferMove(ev);
+            t.textContent = 'Loading offer from mailbox…';
+            document.body.appendChild(t); smPdfMove(ev);
             try {
-              const key = o.id + ':' + o.offerFileId;
-              if(!_smOfferCache[key]){
-                const res = await api('/orders/' + encodeURIComponent(o.id) + '/field-files/' + encodeURIComponent(o.offerFileId), { raw:true });
-                _smOfferCache[key] = URL.createObjectURL(new Blob([await res.blob()], { type:'application/pdf' }));
-              }
+              const blob = await loader();
               if(tok !== _smHoverTok || !document.body.contains(t)) return;
+              if(!blob._url) blob._url = URL.createObjectURL(blob);
               t.textContent = '';
               const f = document.createElement('iframe');
-              f.src = _smOfferCache[key] + '#toolbar=0&navpanes=0&view=FitH';
+              f.src = blob._url + '#toolbar=0&navpanes=0&view=FitH';
               f.style.cssText = 'border:0;width:100%;height:100%'; f.title = 'Offer preview';
-              t.appendChild(f); smOfferMove(ev);
+              t.appendChild(f); smPdfMove(ev);
             } catch(err){ if(document.body.contains(t)) t.textContent = 'Preview not available'; }
           }, 250);
         };
-        window.smOfferOpen = async function(oIdx){
-          const o = MOCK[oIdx]; if(!o || !o.id || !o.offerFileId) return;
-          let url;
-          try {
-            const res = await api('/orders/' + encodeURIComponent(o.id) + '/field-files/' + encodeURIComponent(o.offerFileId), { raw:true });
-            const blob = await res.blob();
-            url = URL.createObjectURL(new Blob([blob], { type:'application/pdf' }));
-          } catch(e){ showToast('Could not load offer: ' + e.message); return; }
+        window.smOfferHover = function(oIdx, e){ const o = MOCK[oIdx]; if(!o || !(o.offerFileId || o.offerMessageId)) return; smPdfHover(e, () => smPdfBlobForOrder(o)); };
+        window.smOfferMove = smPdfMove; window.smOfferHoverEnd = smPdfHoverEnd;
+
+        window.smPdfModal = async function(title, loader){
+          let blob;
+          try { blob = await loader(); } catch(e){ showToast('Could not load offer: ' + e.message); return; }
+          if(!blob._url) blob._url = URL.createObjectURL(blob);
+          const url = blob._url;
           const old = document.getElementById('sm-offer-modal'); if(old) old.remove();
           const m = document.createElement('div');
           m.id = 'sm-offer-modal';
-          m.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px';
+          m.style.cssText = 'position:fixed;inset:0;z-index:9800;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px';
           m.innerHTML = `<div style="background:var(--surface,#fff);color:var(--fg);border-radius:10px;width:min(980px,96vw);height:92vh;display:flex;flex-direction:column;overflow:hidden">
             <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border)">
-              <strong style="flex:1;font-size:14px">${smEsc(o.offerFile || 'Offer.pdf')}</strong>
-              <a href="${url}" download="${smEsc(o.offerFile || 'offer.pdf')}" class="od-sm-link" style="font-size:12px">Download</a>
+              <strong style="flex:1;font-size:14px">${smEsc(title || 'Offer.pdf')}</strong>
+              <a href="${url}" download="${smEsc(title || 'offer.pdf')}" class="od-sm-link" style="font-size:12px">Download</a>
               <button type="button" id="sm-offer-close" style="border:none;background:none;font-size:22px;cursor:pointer;color:var(--fg3)">×</button>
             </div>
             <iframe src="${url}" style="flex:1;border:0;width:100%" title="Offer PDF"></iframe></div>`;
-          const close = () => { m.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); };
+          const close = () => m.remove();
           m.addEventListener('click', e => { if(e.target === m) close(); });
           document.body.appendChild(m);
           document.getElementById('sm-offer-close').onclick = close;
+        };
+        window.smOfferOpen = function(oIdx){
+          const o = MOCK[oIdx]; if(!o || !(o.offerFileId || o.offerMessageId)) return;
+          smPdfModal(o.offerFile, () => smPdfBlobForOrder(o));
+        };
+        // Store the mailbox PDF on the order automatically (one attempt per session)
+        window.smOfferAutoStore = async function(oIdx){
+          const o = MOCK[oIdx];
+          if(!o || !o.id || o.offerFileId || !o.offerMessageId || !o.offerFile || o._offerStoring || !canEdit()) return;
+          o._offerStoring = true;
+          try {
+            const blob = await smPdfBlobFromMail(o.offerMessageId, o.offerFile);
+            if(blob.size > 25*1024*1024) return;
+            const fd = new FormData(); fd.append('file', new File([blob], o.offerFile, { type:'application/pdf' })); fd.append('field_key', 'offer_pdf');
+            const r = await api('/orders/' + encodeURIComponent(o.id) + '/field-files', { method:'POST', body: fd });
+            o.offerFileId = r.id; o.offerFile = r.filename || o.offerFile;
+            window.smFieldChange(oIdx, 'offerFileId', r.id);
+            if(currentOrderIdx === oIdx) renderStammdaten(oIdx);
+          } catch(e){ /* stays "from mailbox"; user can still upload manually */ }
         };
 
         function renderStammdaten(oIdx){
@@ -9198,13 +9246,36 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(window._noOffer && window._noOffer.type === 'upload'){ sel.value = 'upload'; }
           else if(autoSelect && opts.length && pb && pb.offer_filename){ sel.value = opts[0].key; noOfferChanged(opts[0].key); }
           else if(cur && opts.some(o => o.key === cur)){ sel.value = cur; }
+          noOfferRenderList();
+        };
+        window.noOfferRenderList = function(){
+          const box = document.getElementById('no-offer-list'); if(!box) return;
+          const sel = document.getElementById('no-f-offer'); const cur = sel ? sel.value : '';
+          const opts = window._noOfferOpts || [];
+          const row = (key, label, active, extra) => `<div data-k="${smEsc(key)}" ${extra||''} style="padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--border);${active ? 'background:var(--accent-bg,rgba(59,130,246,.12));font-weight:600' : ''}">${label}</div>`;
+          let h = row('', '— no offer —', !cur, 'class="no-offer-row"');
+          if(window._noOffer && window._noOffer.type === 'upload') h += row('upload', '📄 Uploaded · ' + smEsc(window._noOffer.file.name), cur === 'upload', 'class="no-offer-row"');
+          opts.forEach((o, i) => { h += row(o.key, '📄 ' + smEsc(o.label), cur === o.key, 'class="no-offer-row" data-i="' + i + '"'); });
+          if(!opts.length && !(window._noOffer && window._noOffer.type === 'upload')) h += '<div style="padding:7px 10px;color:var(--fg3)">No offer found for this booking — use Upload PDF.</div>';
+          box.innerHTML = h;
+          box.querySelectorAll('.no-offer-row').forEach(el => {
+            const k = el.getAttribute('data-k');
+            el.onclick = () => { sel.value = k; noOfferChanged(k); noOfferRenderList(); };
+            el.onmousemove = ev => smPdfMove(ev);
+            el.onmouseleave = () => smPdfHoverEnd();
+            el.onmouseenter = ev => {
+              if(k === 'upload' && window._noOffer && window._noOffer.file) return smPdfHover(ev, async () => window._noOffer.file);
+              const o = opts[parseInt(el.getAttribute('data-i'))]; if(!o || !o.b || !o.b.offer_message_id) return;
+              smPdfHover(ev, () => smPdfBlobFromMail(o.b.offer_message_id, o.b.offer_filename));
+            };
+          });
         };
         window.noOfferChanged = function(key){
           const info = document.getElementById('no-offer-info');
           if(!key){ window._noOffer = null; if(info) info.textContent = ''; return; }
           if(key === 'upload') return;
           const o = (window._noOfferOpts || []).find(x => x.key === key);
-          if(o){ window._noOffer = { type:'booking', b:o.b }; if(info) info.textContent = 'Found in mailbox — attach the PDF via Upload if it is not stored yet'; }
+          if(o){ window._noOffer = { type:'booking', b:o.b }; if(info) info.textContent = 'Found in mailbox — the PDF is stored with the order automatically'; }
         };
         window.noOfferUpload = function(input){
           const f = input.files && input.files[0]; if(!f) return;
@@ -9220,7 +9291,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(f) f.reset();
           window._noPickedBooking = null;
           const bi = document.getElementById('no-booking-info'); if(bi) bi.textContent='';
-          window._noOffer = null; { const oi = document.getElementById('no-offer-info'); if(oi) oi.textContent=''; const of = document.getElementById('no-f-offer'); if(of) of.innerHTML = '<option value="">— no offer selected —</option>'; const ofi = document.getElementById('no-f-offer-file'); if(ofi) ofi.value=''; }
+          window._noOffer = null; { const oi = document.getElementById('no-offer-info'); if(oi) oi.textContent=''; const of = document.getElementById('no-f-offer'); if(of) of.innerHTML = '<option value="">— no offer selected —</option>'; const ol = document.getElementById('no-offer-list'); if(ol) ol.innerHTML = ''; const ofi = document.getElementById('no-f-offer-file'); if(ofi) ofi.value=''; }
           const seqEl = document.getElementById('no-f-id');
           if(seqEl) seqEl.value = `NP-DACH-2024-${String(MOCK.length+1).padStart(4,'0')}`;
         }
@@ -9309,13 +9380,16 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             api('/orders', { method:'POST', body: JSON.stringify({ customer_name: customer, training_title: training, extra: fields }) })
               .then(r => api('/orders/' + r.id, { method:'PATCH', body: JSON.stringify({ status:'BOOKING_RECEIVED' }) }).then(() => { fields.id = r.id; }))
               .then(() => {
-                if(!(offPick && offPick.type === 'upload' && offPick.file && fields.id)) return;
-                const fd = new FormData(); fd.append('file', offPick.file); fd.append('field_key', 'offer_pdf');
+                if(!(offPick && fields.id)) return;
+                const getFile = offPick.type === 'upload' ? Promise.resolve(offPick.file)
+                  : (offPick.type === 'booking' && offPick.b && offPick.b.offer_message_id && offPick.b.offer_filename
+                      ? smPdfBlobFromMail(offPick.b.offer_message_id, offPick.b.offer_filename).then(bl => new File([bl], offPick.b.offer_filename, { type:'application/pdf' })) : Promise.resolve(null));
+                return getFile.then(file => { if(!file) return; const fd = new FormData(); fd.append('file', file); fd.append('field_key', 'offer_pdf');
                 return api('/orders/' + fields.id + '/field-files', { method:'POST', body: fd }).then(rr => {
                   fields.offerFileId = rr.id; fields.offerFile = rr.filename || offPick.file.name;
                   const snap = {}; Object.keys(fields).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof fields[k] !== 'function') snap[k] = fields[k]; });
                   return api('/orders/' + fields.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) });
-                }).then(() => { const i = MOCK.indexOf(fields); if(i >= 0 && i === currentOrderIdx) renderStammdaten(i); showToast('Offer stored with the order', 'success'); });
+                }).then(() => { const i = MOCK.indexOf(fields); if(i >= 0 && i === currentOrderIdx) renderStammdaten(i); showToast('Offer stored with the order', 'success'); }); });
               })
               .catch(e => showToast('Order not saved: ' + e.message));
             // Enrich the new entry
@@ -18485,9 +18559,11 @@ function fmtDate(d) {
         </div>
         <div class="no-field full" id="no-offer-wrap">
           <label>Offer (PDF)</label>
-          <select id="no-f-offer" onfocus="noOfferOptions()" onchange="noOfferChanged(this.value)">
+          <select id="no-f-offer" style="display:none" onchange="noOfferChanged(this.value)">
             <option value="">— no offer selected —</option>
           </select>
+          <div id="no-offer-list" style="border:1px solid var(--border);border-radius:6px;max-height:190px;overflow:auto;font-size:12px"></div>
+          <div style="font-size:11px;color:var(--fg3);margin-top:3px">Hover an offer to preview the PDF from the mailbox, click to select.</div>
           <div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap">
             <button type="button" onclick="document.getElementById('no-f-offer-file').click()" style="font-size:12px;padding:4px 10px;border:1px solid var(--border);background:var(--bg2,transparent);color:var(--fg);border-radius:6px;cursor:pointer">Upload PDF</button>
             <input type="file" id="no-f-offer-file" accept="application/pdf" style="display:none" onchange="noOfferUpload(this)">
