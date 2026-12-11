@@ -4734,10 +4734,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { type:'chips',    grp:'Input',  label:'◉ Chip choice' },
           { type:'info',     grp:'Layout', label:'ℹ Info box' },
           { type:'orderfield', grp:'Order data', label:'▤ Order field' },
+          { type:'mailpreview', grp:'Other', label:'✉️ Mail preview' },
           { type:'signoff',  grp:'Other',  label:'✅ Sign-off' },
           { type:'action',   grp:'Other',  label:'▶ Action button' },
         ];
-        const PLB_ICON = { orderfield:'▤', date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶' };
+        const PLB_ICON = { mailpreview:'✉️', orderfield:'▤', date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶' };
         const PLB = { stage:'', status:'', tab:'layout', layout:null, sel:null, dirty:false, version:0, vstate:'none', statuses:[], stmap:[], drag:null, stDirty:false };
         const plbEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -4770,6 +4771,25 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if('ne' in c) return String(v == null ? '' : v) !== String(c.ne);
           return true;
         }
+        function plbMailFill(t, seq, status, oIdx){
+          const o = MOCK[oIdx] || {};
+          const data = Object.assign({}, o, { value: o.amountNum ? ((o.region==='CH'?'CHF':'€') + ' ' + Number(o.amountNum).toLocaleString('de-DE',{maximumFractionDigits:0})) : '', user: (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && (CURRENT_USER.name || CURRENT_USER.email)) || '' });
+          return String(t || '').replace(/\{([\w.]+)\}/g, (m, k) => {
+            let v = (k in data) ? data[k] : plbVal(seq, status, k);
+            if(v == null || v === '') return '…';
+            return String(v);
+          });
+        }
+        function plbMailHtml(b, seq, status, oIdx){
+          const subj = plbMailFill(b.subject, seq, status, oIdx), body = plbMailFill(b.template, seq, status, oIdx);
+          return `<div style="margin:10px 0;border:1px dashed var(--border);border-radius:8px;padding:10px 14px;background:rgba(255,255,255,.03)"><div style="font-size:11px;color:var(--fg3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">✉️ ${plbEsc(b.label || 'Mail preview')} — sent automatically after Confirm</div><div style="font-size:12px;font-weight:600;margin-bottom:6px">Subject: ${plbEsc(subj)}</div><div style="font-size:12px;color:var(--fg2);white-space:pre-wrap">${plbEsc(body)}</div></div>`;
+        }
+        function plbUpdateMail(seq, status){
+          document.querySelectorAll('.plb-mailprev').forEach(el => {
+            if(el.dataset.seq !== seq || el.dataset.status !== status) return;
+            try { el.innerHTML = plbMailHtml(JSON.parse(el.dataset.b), seq, status, +el.dataset.oidx); } catch(e){}
+          });
+        }
         function plbBlockHtml(b, seq, status, oIdx){
           if(!plbCond(b.show_if, seq, status)) return '';
           const q = s => String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
@@ -4784,6 +4804,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const cur = v == null ? (b.default || '') : v;
             return _lb + `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">${(b.options||[]).map(o=>`<span class="plb-chip${String(cur)===String(o.value)?' active':''}" onclick="plbSet('${q(seq)}','${q(status)}','${q(b.key)}','${q(o.value)}',true)">${plbEsc((o.icon?o.icon+' ':'')+o.label)}</span>`).join('')}</div>`;
           }
+          if(b.type === 'mailpreview') return `<div class="plb-mailprev" data-oidx="${oIdx}" data-seq="${plbEsc(seq)}" data-status="${plbEsc(status)}" data-b="${plbEsc(JSON.stringify({label:b.label,subject:b.subject,template:b.template}))}">${plbMailHtml(b, seq, status, oIdx)}</div>`;
           if(b.type === 'orderfield'){
             const o = MOCK[oIdx] || {};
             const src = String(b.source || '').split('|');
@@ -4826,6 +4847,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           let st = status, k = key;
           if(key.indexOf('.') > 0){ st = key.split('.')[0]; k = key.split('.').slice(1).join('.'); }
           setStageField(seq, st, k, val);
+          plbUpdateMail(seq, status);
           if(!refresh) return;
           document.querySelectorAll('.plb-host').forEach(h => {
             if(h.dataset.seq !== seq || h.dataset.status !== status) return;
@@ -5012,6 +5034,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             } else {
               const t = o.type;
               if(t !== 'signoff' && t !== 'info') h += F('Label', inp('label', o.label));
+              if(t === 'mailpreview') h += F('Subject', inp('subject', o.subject)) + F('Mail text ({customer}, {training}, {value}, {summaryLine}, {reviewComment} …)', `<textarea rows="8" oninput="plb.set('template',this.value)">${plbEsc(o.template||'')}</textarea>`);
               if(t === 'orderfield') h += F('Order attribute (a|b = first non-empty)', inp('source', o.source)) + F('Format', `<select onchange="plb.set('format',this.value)">${['text','currency','date_input','bool','link'].map(f=>`<option ${o.format===f?'selected':''}>${f}</option>`).join('')}</select>`);
               if(['checkbox','text','textarea','chips','date','number'].includes(t)) h += F('Key (stored with the order)', inp('key', o.key));
               if(['text','textarea','date','number'].includes(t)) h += F('Required (shown with *)', `<select onchange="plb.set('required',this.value==='1')"><option value="0">no</option><option value="1" ${o.required?'selected':''}>yes</option></select>`);
@@ -5049,6 +5072,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(type === 'checkbox') return { type, key:k, label:'New checkbox' };
             if(type === 'text') return { type, key:k, label:'New text field', placeholder:'' };
             if(type === 'textarea') return { type, key:k, label:'Notes', placeholder:'' };
+            if(type === 'mailpreview') return { type, label:'Mail preview', subject:'Booking confirmed: {customer}', template:'Hello team,\n\nthe booking for {customer} ({training}) was confirmed.\n\n{summaryLine}' };
             if(type === 'orderfield') return { type, label:'New field', source:'customer', format:'text' };
             if(type === 'date') return { type, key:k, label:'New date' };
             if(type === 'number') return { type, key:k, label:'New number' };
