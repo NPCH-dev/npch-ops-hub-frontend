@@ -3565,6 +3565,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { seq:'00028', customer:'Helios Universitätsklinikum Wuppertal', region:'D', entity:'NP EU', sales:'DK', training:'Generative KI und Prompt Engineering im Gesundheitswesen', days:'2h', delivery:'25.11.2026', amount:'€3,500', amountNum:3500, status:'PRE_PAYMENT_DONE', location:'Online', contact:'Christina Fechner', po:false, paymentTerms:'100% after training, 14 days', participants:'55', date:'', link:'' },
           { seq:'00029', customer:'Helaba', region:'D', entity:'NP GER', sales:'DK', training:'KI-Agenten und Workflow-Automatisierung mit n8n, Claude Code', days:'2', delivery:'21.–22.12.2026', amount:'€6,900', amountNum:6900, status:'ORDER_CREATED', location:'Inhouse', contact:'Yosef Faizi', po:false, paymentTerms:'14 Days', participants:'6', date:'', link:'' },
         ];
+        // Demo data is archived (hidden); the order book starts empty and loads live orders from the API.
+        window.ORDERS_DEMO_ARCHIVE = MOCK.splice(0, MOCK.length);
 
         // ── Enrich MOCK with extended fields (dev-mode defaults) ─────────────
         MOCK.forEach((o,i)=>{
@@ -4856,6 +4858,20 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           });
         };
         window.plbAdvance = function(oIdx, seq, status){
+          if(!document.body.classList.contains('admin-mode')){
+            const gi = STATUS_SP_IDX[status];
+            const lay = PLB_CACHE['SP-0' + (gi + 1) + '/' + status] || PLB_CACHE[(window._plbStage || 'SP-02') + '/' + status];
+            const missing = [];
+            if(lay && lay !== 'loading') (lay.sections || []).forEach(sec => (sec.blocks || []).forEach(b => {
+              if(!b.required || !b.key || !plbCond(b.show_if, seq, status)) return;
+              const v = plbVal(seq, status, b.key);
+              if(v == null || v === '' || v === false) missing.push(b.label || b.key);
+            }));
+            if(missing.length){
+              sp02Modal('Missing required items', `<div style="font-size:13px;color:var(--fg2);margin-bottom:10px">Please complete before advancing:</div><ul style="margin:0;padding-left:18px;font-size:12px;color:#fca5a5">${missing.map(m=>`<li>${plbEsc(m)}</li>`).join('')}</ul>`, [{ label:'OK', primary:true, action:null }]);
+              return;
+            }
+          }
           if(status === 'DELIVERY_CONFIRMED' && window.sp02FinishDeliveryConfirmed) return window.sp02FinishDeliveryConfirmed(oIdx, seq);
           if(window.sp02FinishGeneric) return window.sp02FinishGeneric(oIdx, status);
         };
@@ -5037,7 +5053,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               if(t === 'mailpreview') h += F('Subject', inp('subject', o.subject)) + F('Mail text ({customer}, {training}, {value}, {summaryLine}, {reviewComment} …)', `<textarea rows="8" oninput="plb.set('template',this.value)">${plbEsc(o.template||'')}</textarea>`);
               if(t === 'orderfield') h += F('Order attribute (a|b = first non-empty)', inp('source', o.source)) + F('Format', `<select onchange="plb.set('format',this.value)">${['text','currency','date_input','bool','link'].map(f=>`<option ${o.format===f?'selected':''}>${f}</option>`).join('')}</select>`);
               if(['checkbox','text','textarea','chips','date','number'].includes(t)) h += F('Key (stored with the order)', inp('key', o.key));
-              if(['text','textarea','date','number'].includes(t)) h += F('Required (shown with *)', `<select onchange="plb.set('required',this.value==='1')"><option value="0">no</option><option value="1" ${o.required?'selected':''}>yes</option></select>`);
+              if(['text','textarea','date','number','chips','checkbox'].includes(t)) h += F('Required (shown with *)', `<select onchange="plb.set('required',this.value==='1')"><option value="0">no</option><option value="1" ${o.required?'selected':''}>yes</option></select>`);
               if(t === 'text' || t === 'textarea') h += F('Placeholder', inp('placeholder', o.placeholder));
               if(t === 'info') h += F('Text', `<textarea rows="3" oninput="plb.set('text',this.value)">${plbEsc(o.text)}</textarea>`) + F('Tone', `<select onchange="plb.set('tone',this.value)"><option value="">neutral</option><option value="warning" ${o.tone==='warning'?'selected':''}>warning</option></select>`);
               if(t === 'chips') h += F('Options (one per line: value|label|icon)', `<textarea rows="4" oninput="plb.setOptions(this.value)">${plbEsc((o.options||[]).map(x=>[x.value,x.label,x.icon||''].join('|')).join('\n'))}</textarea>`) + F('Default value', inp('default', o.default));
@@ -8243,6 +8259,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
           // Update order status
           o.status = targetStatus;
+          if(o.id) api('/orders/' + o.id + '/transition', { method:'POST', body: JSON.stringify({ to_status: targetStatus, actor_role: DEV_ROLE || 'management' }) }).catch(e => showToast('Status not saved: ' + e.message));
 
           // Auto-create tasks for new status
           createTasksForStatus(o.seq, targetStatus);
@@ -8818,7 +8835,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             Object.assign(MOCK[_editingOrderIdx], fields);
             if(currentOrderIdx===_editingOrderIdx) showDetail(currentOrderIdx);
           } else {
+            fields.status = 'BOOKING_RECEIVED';
+            fields.seq = 'B' + Date.now().toString(36).toUpperCase().slice(-6);
             MOCK.unshift(fields);
+            api('/orders', { method:'POST', body: JSON.stringify({ customer_name: customer, training_title: training, extra: fields }) })
+              .then(r => api('/orders/' + r.id, { method:'PATCH', body: JSON.stringify({ status:'BOOKING_RECEIVED' }) }).then(() => { fields.id = r.id; }))
+              .catch(e => showToast('Order not saved: ' + e.message));
             // Enrich the new entry
             MOCK.forEach((o,i)=>{ if(!o.costBreakdown) o.costBreakdown={
               trainer:{unitCost:800,qty:days}, material:{unitCost:0,qty:1},
@@ -10403,7 +10425,19 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         window.applyRealRole = applyRealRole;
         window.initDevRole = initDevRole;
         window.onDevRoleChange = onDevRoleChange;
-        window._ordersInit = function(){ render(MOCK); updateKPIs(); applyNavAccess(); };
+        async function ordersLoadLive(){
+          try {
+            const list = await api('/orders?limit=200');
+            const known = new Set(MOCK.map(o => o.id).filter(Boolean));
+            (list || []).filter(r => !(r.extra && r.extra.archived) && !known.has(r.id)).forEach(r => {
+              const x = r.extra || {};
+              const st = STATUS_META[r.status] ? r.status : 'BOOKING_RECEIVED';
+              MOCK.push(Object.assign({ region:'D', entity:'NP GER', location:'Online', days:'', delivery:'', amountNum:0, amount:'', paymentTerms:'', po:false }, x, { id:r.id, seq: x.seq || ('B' + String(r.id).slice(0,6).toUpperCase()), customer:r.customer_name, training:r.training_title || x.training || '', status:st }));
+            });
+          } catch(e){ console.warn('orders live load failed', e); }
+          render(MOCK); updateKPIs();
+        }
+        window._ordersInit = function(){ render(MOCK); updateKPIs(); applyNavAccess(); ordersLoadLive(); };
         window._ordersInit();
       })();
       </script>
