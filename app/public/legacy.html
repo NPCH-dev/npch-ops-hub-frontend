@@ -4967,6 +4967,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const tasks = (PROCESS_STEPS[si].tasks || []);
           if(tasks.length && grp.statuses[0] && grp.statuses[0].key === status)
             sections.push({ id:'s_tasks', title:'Tasks', icon:'✅', tone:'default', columns:1, blocks: tasks.map(t => ({ type:'checkbox', key:'task_' + t.id, label:t.label + (t.optional ? ' (optional)' : '') })) });
+          if(status === 'SALES_CONFIRMED'){
+            sections.unshift({ id:'s_gate', title:'Sales Confirmed — Gateway', icon:'🔑', tone:'default', columns:1, blocks:[
+              { type:'info', text:'Review the booking details and either approve or place on hold with a note.', tone:'' },
+              { type:'textarea', key:'gate_comment', label:'Comment (required for Hold)', placeholder:'Comment (required for Hold)' },
+              { type:'signoff', description:'', parties:[{ key:'gate_sales_confirmed', label:'Sales', checkbox_label:'Confirm & Approve ✓', role:'sales' }, { key:'gate_on_hold', label:'Hold', checkbox_label:'Hold — Needs Clarification', role:'sales' }], done_text:'' },
+              { type:'info', text:'Gate 2 — prerequisite for SP-03 (Booking Confirmation): cost breakdown confirmed, contract signed.', tone:'warning' } ] });
+          }
           if(!sections.length) return null;
           const idx = grp.statuses.findIndex(s => s.key === status);
           const nxt = grp.statuses[idx + 1];
