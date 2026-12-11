@@ -4929,6 +4929,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             else out = raw ? plbEsc(raw) : '—';
             return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value">${out}</div></div>`;
           }
+          if(b.type === 'offerpdf'){
+            const o = MOCK[oIdx] || {}; const eid = 'plb-offer-' + oIdx + '-' + Math.random().toString(36).slice(2,7);
+            if(!(o.offerFileId || o.offerMessageId)) return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label || 'Offer')}</div><div class="od-sm-value" style="color:var(--fg3)">No offer PDF on this order yet.</div></div>`;
+            setTimeout(async () => { const el = document.getElementById(eid); if(!el) return; try { const blob = await smPdfBlobForOrder(o); if(!blob._url) blob._url = URL.createObjectURL(blob); el.innerHTML = '<iframe title="Offer" style="border:0;width:100%;height:100%" src="' + blob._url + '#toolbar=0&navpanes=0&view=FitH"></iframe>'; } catch(e){ el.textContent = 'Offer preview not available'; } }, 50);
+            return `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${plbEsc(b.label || 'Offer')}</div><div id="${eid}" style="height:420px;border:1px solid var(--border);border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--fg3);font-size:12px">Loading offer…</div></div>`;
+          }
           if(b.type === 'info') return `<div style="margin:6px 0;padding:8px 12px;border-radius:6px;font-size:12px;${b.tone==='warning'?'background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fca5a5':'background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--fg2)'}">${plbEsc(b.text)}</div>`;
           if(b.type === 'signoff'){
             const ps = b.parties || [];
