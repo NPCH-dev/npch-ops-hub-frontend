@@ -4981,14 +4981,19 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         window.plbApplyStageHeaders = function(oIdx){
           const body = document.getElementById('od-step-body'); if(!body) return;
           const o = MOCK[oIdx]; if(!o) return;
+          const opsEl = document.getElementById('od-ops-body');
+          let opsDone = false;
           body.querySelectorAll('.plb-stagehdr').forEach(h => {
             const stage = h.dataset.stage, lay = plbGet(stage, '_header');
-            const gear = `<div style="text-align:right;margin:4px 0"><button class="ffb-gear-btn" type="button" title="Edit the master data shown at the top of this stage" onclick="openStageHeaderEditor('${stage}')">⚙ Layout (header)</button></div>`;
+            const gear = `<div style="text-align:right;margin:4px 0"><button class="ffb-gear-btn" type="button" title="Edit the operations data of this stage" onclick="openStageHeaderEditor('${stage}')">⚙ Layout (operations)</button></div>`;
             if(lay){
-              h.innerHTML = plbRender(lay, oIdx, o.seq, '_header') + gear;
+              const html = plbRender(lay, oIdx, o.seq, '_header') + gear;
               body.querySelectorAll('.plb-hdr-old').forEach(n => { n.style.display = 'none'; });
+              if(opsEl && !opsDone){ opsEl.innerHTML = `<div style="font-size:11px;color:var(--fg3);margin-bottom:6px">${stage} · current process stage</div>` + html; h.innerHTML = ''; opsDone = true; }
+              else h.innerHTML = opsEl ? '' : html;
             } else {
-              h.innerHTML = gear;
+              if(opsEl && !opsDone){ opsEl.innerHTML = `<div style="color:var(--fg3);font-size:12px;padding:8px 0">No operations data configured for ${stage} yet.</div>` + gear; opsDone = true; }
+              h.innerHTML = opsEl ? '' : gear;
             }
           });
         };
@@ -8442,6 +8447,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(zones.length){
             const zh = k => { const l = plbGet('_zone', k); return l ? plbRender(l, oIdx, o.seq, k) : ''; };
             el.innerHTML = smApprovalBanner(oIdx, o) + smTabsHtml(zh('customer'), zh('order') + zh('training')) + plbZoneGear('zone');
+            try { window.plbApplyStageHeaders && window.plbApplyStageHeaders(oIdx); } catch(e){}
             return;
           }
           const fmtAmt = v => v ? v.toLocaleString('de-DE',{maximumFractionDigits:0}) : '—';
@@ -8484,15 +8490,18 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ${o.link        ? f('NP Backend',      '🔗 Open', o.link)        : f('NP Backend',     '—')}
           </div>`;
           el.innerHTML = smApprovalBanner(oIdx, o) + smTabsHtml(custHtml, ordHtml) + plbZoneGear('zone');
+          try { window.plbApplyStageHeaders && window.plbApplyStageHeaders(oIdx); } catch(e){}
         }
 
         // Master-data tabs: Customer data | Order data (above the process ribbon)
         function smTabsHtml(custHtml, ordHtml){
+          const opsHtml = '<div id="od-ops-body"></div>';
           const t = window._smTab || 'customer';
           const tab = (k, label) => `<button type="button" class="od-sm-tab${t===k?' active':''}" data-smtab="${k}" onclick="smSetTab('${k}')">${label}</button>`;
-          return `<div class="od-sm-tabs">${tab('customer','Customer master data')}${tab('order','Order master data')}</div>
+          return `<div class="od-sm-tabs">${tab('customer','Customer master data')}${tab('order','Order master data')}${tab('ops','Operations data')}</div>
             <div class="od-sm-pane" data-smpane="customer" style="display:${t==='customer'?'block':'none'}">${custHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No customer fields configured.</div>'}</div>
-            <div class="od-sm-pane" data-smpane="order" style="display:${t==='order'?'block':'none'}">${ordHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No order fields configured.</div>'}</div>`;
+            <div class="od-sm-pane" data-smpane="order" style="display:${t==='order'?'block':'none'}">${ordHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No order fields configured.</div>'}</div>
+            <div class="od-sm-pane" data-smpane="ops" style="display:${t==='ops'?'block':'none'}">${opsHtml}</div>`;
         }
         window.smSetTab = function(k){
           window._smTab = k;
