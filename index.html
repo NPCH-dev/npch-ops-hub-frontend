@@ -8552,17 +8552,18 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           throw new Error('No offer');
         }
         window.smPdfMove = function(e){
-          const t = document.getElementById('sm-offer-tip'); if(!t) return;
+          const t = document.getElementById('sm-offer-tip'); if(!t || t._placed) return;
           const w = t.offsetWidth, h = t.offsetHeight;
-          let x = e.clientX + 18, y = e.clientY - 40;
-          if(x + w > innerWidth - 8) x = Math.max(8, e.clientX - w - 18);
+          let x = e.clientX + 10, y = e.clientY - 40;
+          if(x + w > innerWidth - 8) x = Math.max(8, e.clientX - w - 10);
           if(y + h > innerHeight - 8) y = innerHeight - h - 8;
           if(y < 8) y = 8;
           t.style.left = x + 'px'; t.style.top = y + 'px';
         };
+        let _smHideTimer = null;
         window.smPdfHoverEnd = function(){
-          _smHoverTok++; clearTimeout(_smHoverTimer);
-          const t = document.getElementById('sm-offer-tip'); if(t) t.remove();
+          _smHoverTok++; clearTimeout(_smHoverTimer); clearTimeout(_smHideTimer);
+          _smHideTimer = setTimeout(() => { const t = document.getElementById('sm-offer-tip'); if(t && !t._over) t.remove(); }, 350);
         };
         // loader: () => Promise<Blob>
         window.smPdfHover = function(e, loader){
@@ -8570,9 +8571,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           clearTimeout(_smHoverTimer);
           _smHoverTimer = setTimeout(async () => {
             if(tok !== _smHoverTok) return;
+            clearTimeout(_smHideTimer);
             const old = document.getElementById('sm-offer-tip'); if(old) old.remove();
             const t = document.createElement('div'); t.id = 'sm-offer-tip';
-            t.style.cssText = 'position:fixed;z-index:9500;width:min(560px,44vw);height:min(720px,80vh);background:var(--surface,#fff);color:var(--fg);border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:12px';
+            t.onmouseenter = () => { t._over = true; clearTimeout(_smHideTimer); };
+            t.onmouseleave = () => { t._over = false; t.remove(); };
+            t.style.cssText = 'position:fixed;z-index:9500;width:min(560px,44vw);height:min(720px,80vh);background:var(--surface,#fff);color:var(--fg);border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:12px';
             t.textContent = 'Loading offer from mailbox…';
             document.body.appendChild(t); smPdfMove(ev);
             try {
@@ -8583,7 +8587,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               const f = document.createElement('iframe');
               f.src = blob._url + '#toolbar=0&navpanes=0&view=FitH';
               f.style.cssText = 'border:0;width:100%;height:100%'; f.title = 'Offer preview';
-              t.appendChild(f); smPdfMove(ev);
+              t.appendChild(f); smPdfMove(ev); t._placed = true;
             } catch(err){ if(document.body.contains(t)) t.textContent = 'Preview not available'; }
           }, 250);
         };
