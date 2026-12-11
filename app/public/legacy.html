@@ -19105,7 +19105,19 @@ async function calcImportOpen(tries) {
     const id = m.querySelector('#calc-order').value; const o = orders.find(z => z.id === id); if (!o) return;
     const qn = parseFloat(m.querySelector('#calc-quote').value) || 0; const u = window._currentUser || {};
     const calc = { items, costTotal, quoteNet: qn, margin: qn - costTotal, marginPct: qn ? (qn - costTotal) / qn * 100 : 0, source: 'sube', bookingUuid: d.bookingUuid || '', at: new Date().toISOString(), by: u.name || u.email || '' };
-    try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra: Object.assign({}, o.extra || {}, { calc }) }) }); showToast('Calculation saved'); close(); if (document.getElementById('page-approvals') && document.getElementById('page-approvals').classList.contains('active')) loadApprovals(); } catch (err) { showToast('Error: ' + err.message); }
+    const sc = Object.assign({}, (o.extra || {}).simpleCosts || {}); const find = re => items.filter(i => re.test(i.name))[0] || {};
+    const tr = find(/^trainer$/i), tv = find(/travel/i), ho = find(/hotel/i), ma = find(/material/i), ce = find(/certificate/i), hw = find(/hardware/i), ca = find(/catering/i), rd = find(/remote/i);
+    const days = tr.unit ? Math.round(tr.total / tr.unit) : 0, pax = ce.unit ? Math.round(ce.total / ce.unit) : 0;
+    if (tr.unit) { sc.trainerRatePerDay = tr.unit; if (days) sc.days = days; }
+    if (tv.total) sc.travelFlat = tv.total;
+    if (ho.unit) { sc.accomRatePerNight = ho.unit; sc.accomNights = ho.total && ho.unit ? Math.round(ho.total / ho.unit) : sc.accomNights; }
+    if (ce.unit) { sc.certPerPax = ce.unit; if (pax) sc.participants = pax; }
+    if (ma.total) sc.softFlat = ma.total;
+    if (hw.total) sc.classroomRental = hw.total;
+    if (ca.unit) sc.cateringPerPaxDay = ca.unit;
+    if (rd.unit) sc.daDesktopRate = rd.unit;
+    sc.costCurrency = 'EUR'; sc.revCurrency = 'EUR'; if (qn) sc.revenueOverride = qn;
+    try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra: Object.assign({}, o.extra || {}, { calc, simpleCosts: sc }) }) }); showToast('Calculation saved in the cost breakdown'); close(); if (document.getElementById('page-approvals') && document.getElementById('page-approvals').classList.contains('active')) loadApprovals(); } catch (err) { showToast('Error: ' + err.message); }
   };
 }
 async function loadAdminBoard(manual = false) {
