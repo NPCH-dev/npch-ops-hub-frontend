@@ -1,5 +1,5 @@
 #ai-react{display:none}
-.aipanel{position:relative;top:auto;right:auto;bottom:auto;width:340px;flex-shrink:0;background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;height:100%}
+.aipanel{position:relative;top:auto;right:auto;bottom:auto;width:var(--ai-w,340px);flex-shrink:0;background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;height:100%}
 .aihead{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border)}
 .aimsgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
 .aimsg{padding:9px 12px;border-radius:10px;background:var(--bg3);max-width:92%;white-space:pre-wrap}

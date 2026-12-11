@@ -16191,7 +16191,16 @@ async function loadAgentsPage() {
 
   // n8n Executions → Agent-Cards + Trace Feed
   if (execsResult.status === 'fulfilled') {
-    const execs = Array.isArray(execsResult.value) ? execsResult.value : [];
+    let execs = Array.isArray(execsResult.value) ? execsResult.value : [];
+    // The global list is dominated by frequent schedulers (deployment, question monitor) - load the latest runs per agent too
+    const perAgent = await Promise.allSettled(AGENTS_DEF.map(a => api('/admin/n8n/executions?workflow_id=' + a.id + '&limit=10')));
+    const seen = new Set(execs.map(e => String(e.id)));
+    perAgent.forEach(r => {
+      if (r.status !== 'fulfilled') return;
+      const arr = Array.isArray(r.value) ? r.value : (r.value && (r.value.executions || r.value.items)) || [];
+      arr.forEach(e => { if (!seen.has(String(e.id))) { seen.add(String(e.id)); execs.push(e); } });
+    });
+    execs.sort((a, b) => new Date(b.startedAt || b.started_at) - new Date(a.startedAt || a.started_at));
     // Cache für Agent-Card-Status aufbauen
     _agentsExecCache = {};
     execs.forEach(e => {

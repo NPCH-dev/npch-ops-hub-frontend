@@ -55,6 +55,33 @@ export default function Layout() {
     sb.querySelectorAll<HTMLElement>(':scope > div > .nav-item[data-page]').forEach(a => { a.style.display = show || ['cockpit','users','settings'].includes(a.getAttribute('data-page') || '') ? '' : 'none' })
   }, [adminOn, user])
 
+  // Restore saved pane widths
+  useEffect(() => {
+    const sw = localStorage.getItem('npch_sidebar_w'), aw = localStorage.getItem('npch_ai_w')
+    if (sw) document.documentElement.style.setProperty('--sidebar-w', sw + 'px')
+    if (aw) document.documentElement.style.setProperty('--ai-w', aw + 'px')
+  }, [])
+
+  function startDrag(e: React.PointerEvent<HTMLDivElement>, which: 'sidebar' | 'ai') {
+    e.preventDefault()
+    const el = e.currentTarget; el.classList.add('dragging')
+    document.body.style.userSelect = 'none'; document.body.style.cursor = 'col-resize'
+    // iframes would swallow pointer events while dragging
+    document.querySelectorAll('iframe').forEach(f => (f.style.pointerEvents = 'none'))
+    let last = 0
+    const move = (ev: PointerEvent) => {
+      if (which === 'sidebar') { last = Math.min(420, Math.max(160, ev.clientX)); document.documentElement.style.setProperty('--sidebar-w', last + 'px') }
+      else { last = Math.min(800, Math.max(240, window.innerWidth - ev.clientX)); document.documentElement.style.setProperty('--ai-w', last + 'px') }
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+      el.classList.remove('dragging'); document.body.style.userSelect = ''; document.body.style.cursor = ''
+      document.querySelectorAll('iframe').forEach(f => (f.style.pointerEvents = ''))
+      if (last) localStorage.setItem(which === 'sidebar' ? 'npch_sidebar_w' : 'npch_ai_w', String(last))
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+  }
+
   function onClick(e: React.MouseEvent) {
     const t = e.target as HTMLElement
     const a = t.closest('a[href^="#/"]') as HTMLAnchorElement | null
@@ -81,7 +108,9 @@ export default function Layout() {
       <div className="app-body">
         <div id="overlay" />
         <nav id="sidebar" ref={sbRef} dangerouslySetInnerHTML={{ __html: sidebarHtml }} />
+        <div id="sidebar-resize-handle" onPointerDown={e => startDrag(e, 'sidebar')} />
         <div id="main"><div id="content"><Outlet /></div></div>
+        {ai && <div id="ai-resize-handle" onPointerDown={e => startDrag(e, 'ai')} />}
         {ai && <AiPanel onClose={() => setAi(false)} />}
       </div>
       {dd && <div className="avatar-dropdown open" style={{ display: 'block' }}>
