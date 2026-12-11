@@ -12144,6 +12144,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             <div class="llm-feed-title">LLM Traces</div>
             <div class="llm-live-badge"><div class="llm-live-dot"></div> LIVE</div>
           </div>
+          <div style="margin-bottom:8px">
+            <select id="llm-agent-filter" onchange="renderLLMFeed(window._llmAll||[])" style="width:100%;background:var(--bg2);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px">
+              <option value="">All agents</option>
+            </select>
+          </div>
           <div id="llm-trace-feed">
             <!-- filled by JS -->
           </div>
@@ -16455,6 +16460,12 @@ function _renderAgentGridFromCache() {
 function renderLLMFeed(traces) {
   const feed = document.getElementById('llm-trace-feed');
   if (!feed) return;
+  window._llmAll = Array.isArray(traces) ? traces : [];
+  const fsel = document.getElementById('llm-agent-filter');
+  if (fsel) {
+    if (fsel.options.length <= 1) AGENTS_DEF.forEach(a => { const o = document.createElement('option'); o.value = a.id; o.textContent = a.icon + ' ' + a.name; fsel.appendChild(o); });
+    if (fsel.value) traces = window._llmAll.filter(t => t.wfId === fsel.value);
+  }
   if (!Array.isArray(traces) || !traces.length) {
     feed.innerHTML = '<div style="text-align:center;padding:32px;color:var(--fg3)">No recent agent runs</div>';
     return;
