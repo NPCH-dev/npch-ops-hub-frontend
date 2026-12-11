@@ -8823,6 +8823,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           _editingOrderIdx = -1;
           document.getElementById('no-panel-title').textContent = 'New Order';
           resetNewOrderForm();
+          noLoadChoices(true);
           document.getElementById('no-panel').classList.add('open');
           document.getElementById('no-backdrop').classList.add('open');
         };
@@ -8832,6 +8833,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           _editingOrderIdx = currentOrderIdx;
           const o = MOCK[currentOrderIdx];
           document.getElementById('no-panel-title').textContent = `Edit Order #${o.seq}`;
+          noLoadChoices(false);
           fillOrderForm(o);
           document.getElementById('no-panel').classList.add('open');
           document.getElementById('no-backdrop').classList.add('open');
@@ -8842,9 +8844,71 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           document.getElementById('no-backdrop').classList.remove('open');
         };
 
+        // ── New Order: bookings dropdown + sales team ─────────────────────────
+        let _noBookings = [];
+        let _noSales = [];
+        function noSetSel(id, v){
+          const el = document.getElementById(id); if(!el) return;
+          v = v==null ? '' : String(v);
+          if(v && ![...el.options].some(o=>o.value===v)){ const op=document.createElement('option'); op.value=v; op.textContent=v; el.appendChild(op); }
+          el.value = v;
+        }
+        async function noLoadChoices(isNew){
+          try{
+            if(!_noSales.length){ _noSales = await api('/sales-team'); }
+            const sel = document.getElementById('no-f-sales');
+            if(sel){
+              const cur = sel.value;
+              sel.innerHTML = '<option value="">— select sales owner —</option>' + _noSales.map(u=>`<option value="${u.full_name}" data-email="${u.email}">${u.full_name}</option>`).join('');
+              if(cur) noSetSel('no-f-sales', cur);
+            }
+          }catch(e){ /* sales list optional */ }
+          const wrap = document.getElementById('no-booking-wrap');
+          if(wrap) wrap.style.display = isNew ? '' : 'none';
+          if(!isNew) return;
+          try{
+            const r = await api('/booking-imports?limit=50');
+            _noBookings = (Array.isArray(r)?r:[]).filter(b=>b.company || b.course_name);
+            const sel = document.getElementById('no-f-booking');
+            if(sel){
+              sel.innerHTML = '<option value="">— select a booking to pre-fill —</option>' + _noBookings.map((b,i)=>{
+                const d = (b.received_at||b.created_at||'').slice(0,10);
+                return `<option value="${i}">${(b.company||'?')} — ${(b.course_name||'?')} (${b.booking_ref||''})</option>`;
+              }).join('');
+            }
+          }catch(e){ showToast('Bookings could not be loaded: ' + e.message); }
+        }
+        window.noPickBooking = function(idx){
+          const b = _noBookings[parseInt(idx)]; if(!b) return;
+          const set = (id,v)=>{ const el=document.getElementById(id); if(el) el.value = v==null?'':v; };
+          const cc = b.country==='AT' ? 'AT' : b.country==='CH' ? 'CH' : 'D';
+          set('no-f-customer', b.company);
+          set('no-f-contact', b.contact_name);
+          noSetSel('no-f-region', cc);
+          set('no-f-entity', cc==='AT' ? 'NP AT' : cc==='CH' ? 'NP CH' : 'NP GER');
+          const owner = _noSales.find(u=>u.email===b.sales_owner_email);
+          noSetSel('no-f-sales', owner ? owner.full_name : '');
+          set('no-f-training', b.course_name);
+          const hrs = parseFloat(b.duration_hours)||0;
+          set('no-f-days', hrs ? Math.max(1, Math.round(hrs/7)) : '');
+          set('no-f-participants', b.delegates);
+          set('no-f-delivery', b.start_date || '');
+          noSetSel('no-f-location', (b.location_type||'').toLowerCase()==='online' ? 'Online' : 'Inhouse');
+          set('no-f-amount', b.total_price);
+          if(b.payment_terms) noSetSel('no-f-terms', b.payment_terms);
+          const pp = document.getElementById('no-f-prepayment');
+          if(pp) pp.checked = /vorkasse|vorauszahlung|prepay/i.test(b.payment_terms||'');
+          set('no-f-link', b.backend_link);
+          const info = document.getElementById('no-booking-info');
+          if(info) info.textContent = (b.offer_number ? 'Offer ' + b.offer_number + ' · ' : '') + (b.payment_terms || '') + (b.offer_filename ? ' · PDF: ' + b.offer_filename.slice(0,60) : '');
+          window._noPickedBooking = b;
+        };
+
         function resetNewOrderForm(){
           const f = document.getElementById('no-order-form');
           if(f) f.reset();
+          window._noPickedBooking = null;
+          const bi = document.getElementById('no-booking-info'); if(bi) bi.textContent='';
           const seqEl = document.getElementById('no-f-id');
           if(seqEl) seqEl.value = `NP-DACH-2024-${String(MOCK.length+1).padStart(4,'0')}`;
         }
@@ -8856,7 +8920,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           set('no-f-status',      o.status||'ORDER_CREATED');
           set('no-f-orderdate',   o.orderDate||'');
           set('no-f-region',      o.region||'');
-          set('no-f-sales',       o.sales||'');
+          noSetSel('no-f-sales', o.sales||'');
           set('no-f-location',    o.location||'Online');
           set('no-f-customer',    o.customer||'');
           set('no-f-contact',     o.contact||'');
@@ -8865,7 +8929,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           set('no-f-participants',o.participants||'');
           set('no-f-delivery',    o.delivery||'');
           set('no-f-amount',      o.amountNum||'');
-          set('no-f-terms',       o.paymentTerms||'');
+          noSetSel('no-f-terms', o.paymentTerms||'');
           const ppEl = document.getElementById('no-f-prepayment');
           if(ppEl) ppEl.checked = !!o.prepayment;
           set('no-f-link',        o.link||'');
@@ -8888,8 +8952,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const fields = {
             seq:          _editingOrderIdx>=0 ? MOCK[_editingOrderIdx].seq : val('no-f-id'),
             entity:       val('no-f-entity')||'NP GER',
-            status:       val('no-f-status')||'ORDER_CREATED',
-            orderDate:    val('no-f-orderdate'),
+            status:       _editingOrderIdx>=0 ? MOCK[_editingOrderIdx].status : 'BOOKING_RECEIVED',
+            orderDate:    _editingOrderIdx>=0 ? (MOCK[_editingOrderIdx].orderDate||'') : new Date().toISOString().slice(0,10),
             region,
             sales:        val('no-f-sales'),
             location:     val('no-f-location')||'Online',
@@ -8908,6 +8972,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             link:         val('no-f-link'),
             po:           false,
           };
+          const pb = window._noPickedBooking;
+          if(pb && _editingOrderIdx<0){
+            Object.assign(fields, { bookingRef: pb.booking_ref, bookingMessageId: pb.message_id, offerNumber: pb.offer_number||'', offerMessageId: pb.offer_message_id||'', offerFile: pb.offer_filename||'', bookingContact: { email: pb.contact_email, phone: pb.contact_phone, jobTitle: pb.job_title } });
+          }
           if(_editingOrderIdx >= 0){
             Object.assign(MOCK[_editingOrderIdx], fields);
             if(currentOrderIdx===_editingOrderIdx) showDetail(currentOrderIdx);
@@ -18004,8 +18072,15 @@ function fmtDate(d) {
   </div>
   <div class="no-panel-body">
     <form id="no-order-form" onsubmit="event.preventDefault(); saveNewOrder()">
-      <div class="no-section-title">Order Identity</div>
+      <div class="no-section-title">Booking</div>
       <div class="no-fields">
+        <div class="no-field full" id="no-booking-wrap">
+          <label>Latest bookings (from "New Booking" mails)</label>
+          <select id="no-f-booking" onchange="noPickBooking(this.value)">
+            <option value="">— select a booking to pre-fill —</option>
+          </select>
+          <div id="no-booking-info" style="font-size:11px;color:var(--fg2);margin-top:4px"></div>
+        </div>
         <div class="no-field">
           <label>Order ID</label>
           <input id="no-f-id" type="text" placeholder="auto-generated" readonly style="opacity:.5;cursor:not-allowed">
@@ -18017,21 +18092,6 @@ function fmtDate(d) {
             <option value="NP CH">NP CH</option>
             <option value="NP AT">NP AT</option>
           </select>
-        </div>
-        <div class="no-field">
-          <label>Status</label>
-          <select id="no-f-status">
-            <option value="ORDER_CREATED">ORDER_CREATED</option>
-            <option value="TRAINER_ASSIGNED">TRAINER_ASSIGNED</option>
-            <option value="TRAINING_CONFIRMED">TRAINING_CONFIRMED</option>
-            <option value="INVOICE_SENT">INVOICE_SENT</option>
-            <option value="PAID">PAID</option>
-            <option value="CANCELLED">CANCELLED</option>
-          </select>
-        </div>
-        <div class="no-field">
-          <label>Order Date</label>
-          <input id="no-f-orderdate" type="date">
         </div>
       </div>
 
@@ -18055,7 +18115,7 @@ function fmtDate(d) {
         </div>
         <div class="no-field">
           <label>Sales Owner</label>
-          <input id="no-f-sales" type="text" placeholder="e.g. john.doe">
+          <select id="no-f-sales"><option value="">— select sales owner —</option></select>
         </div>
       </div>
 
