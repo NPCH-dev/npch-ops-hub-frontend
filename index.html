@@ -4971,9 +4971,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const stage = h.dataset.stage, lay = plbGet(stage, '_header');
             const gear = `<div style="text-align:right;margin:4px 0"><button class="ffb-gear-btn" type="button" title="Edit the master data shown at the top of this stage" onclick="openStageHeaderEditor('${stage}')">⚙ Layout (header)</button></div>`;
             if(lay){
-              h.innerHTML = '<div class="od-section-label">Process master data</div>' + plbRender(lay, oIdx, o.seq, '_header') + gear;
-              let n = h.nextElementSibling; while(n && !n.classList.contains('plb-hdr-old')) n = n.nextElementSibling;
-              if(n) n.style.display = 'none';
+              h.innerHTML = plbRender(lay, oIdx, o.seq, '_header') + gear;
+              body.querySelectorAll('.plb-hdr-old').forEach(n => { n.style.display = 'none'; });
             } else {
               h.innerHTML = gear;
             }
