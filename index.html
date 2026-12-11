@@ -1564,6 +1564,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
   .hdr-search { display: none !important; }
   #content { padding: 16px; }
 }
+  .ob-archived-toggle{display:none}
+  body.admin-mode .ob-archived-toggle{display:flex}
 </style>
 </head>
 <body>
@@ -2277,6 +2279,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="18" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg>
               </button>
             </div>
+            <label class="ob-archived-toggle" style="align-items:center;gap:5px;font-size:12px;color:var(--fg2);cursor:pointer;white-space:nowrap" title="Also list archived orders">
+              <input type="checkbox" id="ob-show-archived" onchange="toggleArchivedOrders(this.checked)" style="accent-color:var(--accent)"> Show archived
+            </label>
             <button class="ob-btn-new" onclick="openNewOrderPanel()">
               <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               New Order
@@ -10571,17 +10576,28 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         window.initDevRole = initDevRole;
         window.onDevRoleChange = onDevRoleChange;
         async function ordersLoadLive(){
+          const showArch = !!window._showArchivedOrders;
           try {
             const list = await api('/orders?limit=200');
             const known = new Set(MOCK.map(o => o.id).filter(Boolean));
-            (list || []).filter(r => !(r.extra && r.extra.archived) && !known.has(r.id)).forEach(r => {
+            (list || []).filter(r => (showArch || !(r.extra && r.extra.archived)) && !known.has(r.id)).forEach(r => {
               const x = r.extra || {};
               const st = STATUS_META[r.status] ? r.status : 'BOOKING_RECEIVED';
-              MOCK.push(Object.assign({ region:'D', entity:'NP GER', location:'Online', days:'', delivery:'', amountNum:0, amount:'', paymentTerms:'', po:false }, x, { id:r.id, seq: x.seq || ('B' + String(r.id).slice(0,6).toUpperCase()), customer:r.customer_name, training:r.training_title || x.training || '', status:st }));
+              const row = Object.assign({ region:'D', entity:'NP GER', location:'Online', days:'', delivery:'', amountNum:0, amount:'', paymentTerms:'', po:false }, x, { id:r.id, seq: x.seq || ('B' + String(r.id).slice(0,6)), customer: r.customer_name || x.customer || '', training: r.training_title || x.training || '', status: st });
+              if(x.archived) row.archived = true;
+              MOCK.push(row);
             });
           } catch(e){ console.warn('orders live load failed', e); }
+          if(showArch && window.ORDERS_DEMO_ARCHIVE && !MOCK.some(o => o.archived && o.demo)){
+            window.ORDERS_DEMO_ARCHIVE.forEach(o => MOCK.push(Object.assign({}, o, { archived:true, demo:true })));
+          }
           render(MOCK); updateKPIs();
         }
+        window.toggleArchivedOrders = function(on){
+          window._showArchivedOrders = !!on;
+          if(!on){ for(let i = MOCK.length - 1; i >= 0; i--){ if(MOCK[i].archived) MOCK.splice(i, 1); } render(MOCK); updateKPIs(); }
+          else { ordersLoadLive(); }
+        };
         window._ordersInit = function(){ render(MOCK); updateKPIs(); applyNavAccess(); ordersLoadLive(); };
         window._ordersInit();
       })();
