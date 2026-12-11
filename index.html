@@ -4778,10 +4778,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(b.type === 'checkbox') return `<div class="plb-form-row"><input type="checkbox" id="${id}" ${v?'checked':''} onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.checked,true)"><label for="${id}" style="cursor:pointer">${plbEsc(b.label)}</label></div>`;
           if(b.type === 'text') return `<div style="margin:8px 0"><label style="font-size:11px;color:var(--fg3);display:block;margin-bottom:4px">${plbEsc(b.label)}</label><input class="sp02-inline-input" placeholder="${plbEsc(b.placeholder||'')}" value="${plbEsc(v||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)"></div>`;
           if(b.type === 'date' || b.type === 'number') return `<div style="margin:8px 0;max-width:280px"><label style="font-size:11px;color:var(--fg3);display:block;margin-bottom:4px">${plbEsc(b.label)}${b.required?' <span style="color:#ef4444">*</span>':''}</label><input class="sp02-inline-input" type="${b.type}" value="${plbEsc(v||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)"></div>`;
-          if(b.type === 'textarea') return `<textarea class="sp02-comment" style="min-height:48px;margin:6px 0" placeholder="${plbEsc(b.placeholder||b.label||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)">${plbEsc(v||'')}</textarea>`;
+          const _lb = b.label ? `<label style="font-size:11px;color:var(--fg3);display:block;margin:8px 0 4px">${plbEsc(b.label)}${b.required?' <span style="color:#ef4444">*</span>':''}</label>` : '';
+          if(b.type === 'textarea') return _lb + `<textarea class="sp02-comment" style="min-height:48px;margin:6px 0" placeholder="${plbEsc(b.placeholder||b.label||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)">${plbEsc(v||'')}</textarea>`;
           if(b.type === 'chips'){
             const cur = v == null ? (b.default || '') : v;
-            return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">${(b.options||[]).map(o=>`<span class="plb-chip${String(cur)===String(o.value)?' active':''}" onclick="plbSet('${q(seq)}','${q(status)}','${q(b.key)}','${q(o.value)}',true)">${plbEsc((o.icon?o.icon+' ':'')+o.label)}</span>`).join('')}</div>`;
+            return _lb + `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">${(b.options||[]).map(o=>`<span class="plb-chip${String(cur)===String(o.value)?' active':''}" onclick="plbSet('${q(seq)}','${q(status)}','${q(b.key)}','${q(o.value)}',true)">${plbEsc((o.icon?o.icon+' ':'')+o.label)}</span>`).join('')}</div>`;
           }
           if(b.type === 'orderfield'){
             const o = MOCK[oIdx] || {};
