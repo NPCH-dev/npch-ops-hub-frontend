@@ -23,3 +23,9 @@ table { width:100%; border-collapse:collapse; } th, td { text-align:left; paddin
 .board { display:grid; grid-template-columns:repeat(5, minmax(200px,1fr)); gap:12px; align-items:start; }
 .column h3 { text-transform:capitalize; font-size:13px; } .ticket { margin-bottom:8px; }
 .divider{text-align:center;opacity:.6;font-size:12px;margin:12px 0 8px}
+.stepper{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.step{padding:6px 10px;border:1px solid #333;border-radius:6px;font-size:12px;opacity:.6}
+.step.current{opacity:1;border-color:#4c8dff}.step.done{opacity:.9;border-color:#2e7d4f}
+.tabs{display:flex;gap:4px;margin:12px 0}.tabs button.active{background:#2a3a5c}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.card{padding:8px 10px;margin:6px 0}

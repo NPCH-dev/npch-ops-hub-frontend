@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -31,7 +32,7 @@ export default function Orders() {
           {rows.map(o => (
             <tr key={o.id}>
               <td>{o.extra?.seq ?? '—'}</td>
-              <td>{o.customer_name}</td>
+              <td><Link to={'/orders/' + o.id}>{o.customer_name}</Link></td>
               <td>{o.training_title}</td>
               <td><span className="pill">{o.status.replace(/_/g, ' ')}</span></td>
               <td>{o.extra?.sales ?? '—'}</td>

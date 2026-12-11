@@ -3,6 +3,7 @@ import { useAuth } from './auth'
 import Layout from './Layout'
 import Login from './pages/Login'
 import Orders from './pages/Orders'
+import OrderDetail from './pages/OrderDetail'
 import Development from './pages/Development'
 
 export default function App() {
@@ -14,6 +15,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<Navigate to="/orders" replace />} />
         <Route path="/orders" element={<Orders />} />
+        <Route path="/orders/:id" element={<OrderDetail />} />
         <Route path="/development" element={<Development />} />
         <Route path="*" element={<Navigate to="/orders" replace />} />
       </Route>
