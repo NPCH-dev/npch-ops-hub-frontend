@@ -3851,7 +3851,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             else                   cls+=' tl-future';
             if(i===viewingStepIdx) cls+=' tl-viewing';
             const spNum = sp.id.replace('SP-','');
-            return `<div class="${cls}" onclick="viewStep(${i})" title="${sp.id} · ${sp.label} — SLA: ${SP_SLA[i].sla}">
+            return `<div class="${cls}" onclick="viewStepUI(${i})" title="${sp.id} · ${sp.label} — SLA: ${SP_SLA[i].sla}">
               <div class="sla-tl-dot">${spNum}</div>
               <div class="sla-tl-label">${sp.label}</div>
               <div class="sla-tl-sla">${SP_SLA[i].sla}</div>
@@ -3875,7 +3875,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const nextSt = _ci >= 0 && _ci < STATUS_SEQUENCE.length-1 ? STATUS_SEQUENCE[_ci+1] : null;
           const showStatusCtx = _ci >= 0 && vSi === (STATUS_SP_IDX[_o.status] ?? -1);
           const ctxBar = showStatusCtx ? `<div class="sp-ctx-bar">
-            ${prevSt ? `<button class="sp-ctx-prev" onclick="viewStep(${STATUS_SP_IDX[prevSt] ?? vSi})">← ${_sTxt(prevSt)}</button>` : `<div class="sp-ctx-empty"></div>`}
+            ${prevSt ? `<button class="sp-ctx-prev" onclick="viewStepUI(${STATUS_SP_IDX[prevSt] ?? vSi})">← ${_sTxt(prevSt)}</button>` : `<div class="sp-ctx-empty"></div>`}
             <div class="sp-ctx-arrow">›</div>
             <div class="sp-ctx-current">
               <span class="sp-ctx-id">${currSP?.id||''}</span>
@@ -3883,10 +3883,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <span class="sp-ctx-badge sp-ctx-badge--active">In Progress</span>
             </div>
             <div class="sp-ctx-arrow">‹</div>
-            ${nextSt ? `<button class="sp-ctx-next" onclick="viewStep(${STATUS_SP_IDX[nextSt] ?? vSi})">${_sTxt(nextSt)} →</button>` : `<div class="sp-ctx-empty"></div>`}
+            ${nextSt ? `<button class="sp-ctx-next" onclick="viewStepUI(${STATUS_SP_IDX[nextSt] ?? vSi})">${_sTxt(nextSt)} →</button>` : `<div class="sp-ctx-empty"></div>`}
           </div>` : `<div class="sp-ctx-bar">
             ${prevSP
-              ? `<button class="sp-ctx-prev" onclick="viewStep(${vSi-1})">← ${prevSP.id} · ${prevSP.label}</button>`
+              ? `<button class="sp-ctx-prev" onclick="viewStepUI(${vSi-1})">← ${prevSP.id} · ${prevSP.label}</button>`
               : `<div class="sp-ctx-empty"></div>`}
             <div class="sp-ctx-arrow">›</div>
             <div class="sp-ctx-current">
@@ -3896,7 +3896,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             </div>
             <div class="sp-ctx-arrow">‹</div>
             ${nextSP
-              ? `<button class="sp-ctx-next" onclick="viewStep(${vSi+1})">${nextSP.id} · ${nextSP.label} →</button>`
+              ? `<button class="sp-ctx-next" onclick="viewStepUI(${vSi+1})">${nextSP.id} · ${nextSP.label} →</button>`
               : `<div class="sp-ctx-empty"></div>`}
           </div>`;
 
@@ -3922,7 +3922,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             else if(i===currentSp) cls += ' rib-active';
             else                   cls += ' rib-future';
             if(i===viewingStepIdx) cls += ' rib-viewing';
-            return `<div class="${cls}" onclick="viewStep(${i})">
+            return `<div class="${cls}" onclick="viewStepUI(${i})">
               <span class="od-rsp-id">${sp.id}</span>
               <span>${sp.label}</span>
               <span class="od-rsp-cnt">${done}/${sp.tasks.length}</span>
@@ -3989,6 +3989,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             }
           } catch(e){}
           if(window.plbApplyGeneric) window.plbApplyGeneric();
+        };
+
+        // User clicks on the process ribbon: always return to the Operations view first
+        window.viewStepUI = function(si){
+          if(typeof _activeGroup !== 'undefined' && _activeGroup !== 'overview' && window.switchGroup) window.switchGroup('overview');
+          window.viewStep(si);
         };
 
         window.viewStep = function(si){
