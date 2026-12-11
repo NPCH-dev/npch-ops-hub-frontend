@@ -11859,7 +11859,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
       <style>
         /* ── Agent Control Center ─────────────────────────────────────────── */
         .agc-layout { display:grid; grid-template-columns:1fr 420px; gap:20px; align-items:start; }
-        @media(max-width:1100px){ .agc-layout { grid-template-columns:1fr; } }
+        @media(max-width:760px){ .agc-layout { grid-template-columns:1fr; } }
 
         /* Agent Cards Grid */
         .agent-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
@@ -16104,6 +16104,13 @@ const AGENTS_DEF = [
     id: '3dN0FTrIB8iTPssy', icon: '🤔', name: 'Clarification Agent',
     desc: 'Trifft autonome Entscheidungen bei offenen Fragen — lädt Spec + Decisions aus GitHub, analysiert den Kontext mit LLM und beantwortet Klärungstickets automatisch nach 2h Timeout.',
     trigger: 'On-Demand (via Question Monitor nach 2h Timeout)', model: 'qwen2.5-coder:32b',
+    active: true, lastRun: null, nextRun: null,
+    group: 'development',
+  },
+  {
+    id: 'cLUFQj2najyvEKsJ', icon: '🚀', name: 'Deployment Agent',
+    desc: 'Prüft alle 2 Minuten, ob neue Commits auf den Deploy-Branches liegen, deployt Frontend/Backend mit Backup, Selbsttest und Rollback und meldet im Google Chat.',
+    trigger: 'Alle 2 Minuten', model: null,
     active: true, lastRun: null, nextRun: null,
     group: 'development',
   },
