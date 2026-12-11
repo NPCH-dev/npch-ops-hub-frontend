@@ -5,6 +5,7 @@ import Login from './pages/Login'
 import Orders from './pages/Orders'
 import OrderDetail from './pages/OrderDetail'
 import NewOrder from './pages/NewOrder'
+import DataPage from './pages/DataPage'
 import Development from './pages/Development'
 import Users from './pages/Users'
 import Today from './pages/Today'
@@ -36,6 +37,9 @@ export default function App() {
         <Route path="/sprint" element={<SprintBoard />} />
         <Route path="/backlog" element={<Backlog />} />
         <Route path="/development" element={<Development />} />
+        <Route path="/tasks" element={<DataPage title="Tasks" path="/tasks?limit=200" />} />
+        <Route path="/delivery" element={<DataPage title="Delivery calendar" path="/delivery/calendar?year=2026" />} />
+        <Route path="/servers" element={<DataPage title="Servers" path="/admin/system/servers" />} />
         <Route path="/users" element={<Users />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
