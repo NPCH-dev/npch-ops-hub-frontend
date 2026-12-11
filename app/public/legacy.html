@@ -13177,6 +13177,12 @@ function hideLoginScreen() {
 function showLoginScreen() {
   const el = document.getElementById('login-screen');
   if(el){ el.style.display = 'flex'; el.style.pointerEvents = 'auto'; }
+  try {
+    let d = document.getElementById('login-diag');
+    if (!d && el) { d = document.createElement('div'); d.id = 'login-diag'; d.style.cssText = 'position:absolute;left:8px;bottom:6px;font-size:10px;color:#889;max-width:90%;word-break:break-all'; el.appendChild(d); }
+    if (d) { let ls = '', ss = ''; try { ls = localStorage.getItem('npch_token') ? 'yes' : 'no'; } catch (e) { ls = 'blocked'; } try { ss = sessionStorage.getItem('npch_token') ? 'yes' : 'no'; } catch (e) { ss = 'blocked'; }
+      d.textContent = 'diag: local=' + ls + ' session=' + ss + ' api=' + CONFIG.apiBase + ' last=' + (window._lastApiErr || '-') + ' build=82ed3e7+'; }
+  } catch (e) {}
 }
 
 function enableDevMode() { /* removed */ }
@@ -13333,6 +13339,7 @@ async function api(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(CONFIG.authToken ? { Authorization: `Bearer ${CONFIG.authToken}` } : {}), ...opts.headers };
   if (opts.body instanceof FormData) delete headers['Content-Type']; // browser sets multipart boundary
   const res = await fetch(url, { ...opts, headers });
+  if (res.status === 401) window._lastApiErr = '401 ' + path.split('?')[0];
   if (res.status === 401 && path.indexOf('/auth/me') !== 0) {
     // 401 on a data endpoint: report it, but do not throw the login away (only /auth/me decides about the session)
     console.warn('API 401 on', path);
