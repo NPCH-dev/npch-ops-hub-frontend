@@ -17,6 +17,7 @@ export default function Layout() {
   const sbRef = useRef<HTMLElement>(null)
   const [ai, setAi] = useState(() => localStorage.getItem('npch_ai') !== '0')
   const [dd, setDd] = useState(false)
+  const [adminOn, setAdminOn] = useState(() => localStorage.getItem('npch_admin_mode') === '1')
   const initials = (user?.full_name || user?.email || '?').split(/[ @.]/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
   useEffect(() => { document.documentElement.setAttribute('data-theme', localStorage.getItem('npch-theme') || 'dark') }, [])
@@ -37,6 +38,23 @@ export default function Layout() {
     const g = document.getElementById('hdr-greeting'); if (g) g.textContent = 'Hello, ' + (user?.full_name || '').split(' ')[0]
   }, [user, initials])
 
+  // Released modules: Orderbook + Development section. Admin mode on = everything visible.
+  useEffect(() => {
+    const show = adminOn && user?.role === 'admin'
+    const sb = document.getElementById('sidebar'); if (!sb) return
+    sb.querySelectorAll<HTMLElement>('.sb-nav-section').forEach(sec => {
+      const label = (sec.querySelector('.sb-nav-label')?.textContent || '').trim().toLowerCase()
+      const devSection = label.startsWith('development') || label.startsWith('entwicklung')
+      let any = false
+      sec.querySelectorAll<HTMLElement>('.nav-item').forEach(a => {
+        const ok = show || devSection || a.getAttribute('data-page') === 'orders'
+        a.style.display = ok ? '' : 'none'; if (ok) any = true
+      })
+      sec.style.display = any ? '' : 'none'
+    })
+    sb.querySelectorAll<HTMLElement>(':scope > div > .nav-item[data-page]').forEach(a => { a.style.display = show ? '' : 'none' })
+  }, [adminOn, user])
+
   function onClick(e: React.MouseEvent) {
     const t = e.target as HTMLElement
     const a = t.closest('a[href^="#/"]') as HTMLAnchorElement | null
@@ -47,7 +65,7 @@ export default function Layout() {
     if (lbl) { lbl.classList.toggle('collapsed'); const it = lbl.nextElementSibling as HTMLElement | null; if (it) { it.classList.toggle('collapsed'); if (!it.classList.contains('collapsed')) it.style.maxHeight = it.scrollHeight + 'px' } return }
     if (t.closest('#menu-toggle') || t.closest('.sb-collapse-btn')) { const sb = sbRef.current; if (sb) { if (window.innerWidth <= 768) { const o = sb.classList.toggle('sidebar-open-mobile'); document.getElementById('overlay')?.classList.toggle('show', o) } else sb.classList.toggle('sidebar-hidden') } return }
     if (t.closest('#theme-toggle-btn')) { const n = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', n); localStorage.setItem('npch-theme', n); return }
-    if (t.closest('#admin-mode-btn')) { const on = localStorage.getItem('npch_admin_mode') !== '1'; localStorage.setItem('npch_admin_mode', on ? '1' : '0'); document.body.classList.toggle('admin-mode', on); document.getElementById('admin-mode-btn')?.classList.toggle('admin-on', on); return }
+    if (t.closest('#admin-mode-btn')) { const on = localStorage.getItem('npch_admin_mode') !== '1'; localStorage.setItem('npch_admin_mode', on ? '1' : '0'); document.body.classList.toggle('admin-mode', on); document.getElementById('admin-mode-btn')?.classList.toggle('admin-on', on); setAdminOn(on); return }
     if (t.closest('#ai-toggle-hdr-btn')) { setAi(v => !v); return }
     if (t.closest('.hdr-icon-btn[title="Refresh"]')) { location.reload(); return }
     if (t.closest('#user-avatar')) { setDd(v => !v); return }
