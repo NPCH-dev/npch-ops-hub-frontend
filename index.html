@@ -2165,14 +2165,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
     <!-- ── Page: Buchungen ────────────────────────────────────────────────── -->
     <div class="page" id="page-bookings">
-      <div class="page-header"><h1>Bookings</h1><p>SP-03 — Booking confirmations</p></div>
+      <div class="page-header"><h1>Bookings</h1><p>All bookings from the booking mails — create an order from any booking</p></div>
       <div class="card">
         <div class="card-header">All Bookings</div>
         <div class="card-body" style="padding:0">
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Booking Ref</th><th>Customer</th><th>Training</th><th>Date(s)</th><th>Trainer</th><th style="text-align:center">Pax</th><th>Status</th></tr></thead>
-              <tbody id="bookings-body"><tr><td colspan="7" style="text-align:center;color:var(--fg3);padding:32px">Loading…</td></tr></tbody>
+              <thead><tr><th>Booking Ref</th><th>Received</th><th>Customer</th><th>Training</th><th>Date(s)</th><th>Format</th><th style="text-align:center">Pax</th><th style="text-align:right">Value</th><th>Sales Owner</th><th>Offer</th><th>Order</th></tr></thead>
+              <tbody id="bookings-body"><tr><td colspan="11" style="text-align:center;color:var(--fg3);padding:32px">Loading…</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -8889,6 +8889,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           // one-time refresh from the mailbox when the dialog opens; new bookings appear a few seconds later
           api('/booking-imports/sync', { method:'POST' }).then(r => { if(r && r.triggered) setTimeout(loadList, 8000); }).catch(()=>{});
         }
+        window.openNewOrderFromBooking = async function(messageId){
+          openNewOrderPanel();
+          for(let i=0;i<30 && !_noBookings.length;i++) await new Promise(r=>setTimeout(r,150));
+          const idx = _noBookings.findIndex(b=>b.message_id===messageId);
+          if(idx<0) return;
+          const sel = document.getElementById('no-f-booking'); if(sel) sel.value = String(idx);
+          noPickBooking(String(idx));
+        };
         window.noPickBooking = function(idx){
           const b = _noBookings[parseInt(idx)]; if(!b) return;
           const set = (id,v)=>{ const el=document.getElementById(id); if(el) el.value = v==null?'':v; };
@@ -17336,30 +17344,51 @@ async function loadTrainers() {
 async function loadBookings() {
   const el = document.getElementById('bookings-body');
   if (!el) return;
-  el.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--fg3);padding:32px">Loading…</td></tr>';
+  const C = 11;
+  el.innerHTML = '<tr><td colspan="'+C+'" style="text-align:center;color:var(--fg3);padding:32px">Loading…</td></tr>';
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   try {
-    const data = await api('/bookings?limit=100');
-    const rows = Array.isArray(data) ? data : (data.items || []);
+    const data = await api('/booking-imports?limit=200');
+    const rows = (Array.isArray(data) ? data : []).filter(b => b.company || b.course_name);
+    let orders = [];
+    try { const o = await api('/orders?limit=200'); orders = (Array.isArray(o) ? o : (o.items || [])).filter(r => !(r.extra && r.extra.archived)); } catch(e) {}
+    const byMsg = {}; orders.forEach(r => { const m = r.extra && r.extra.bookingMessageId; if (m) byMsg[m] = r; });
+    window._bookingRows = rows;
     if (!rows.length) {
-      el.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--fg3);padding:32px">No bookings found</td></tr>';
+      el.innerHTML = '<tr><td colspan="'+C+'" style="text-align:center;color:var(--fg3);padding:32px">No bookings found</td></tr>';
       return;
     }
     el.innerHTML = rows.map(b => {
-      const sc = { confirmed:'badge-green', pending:'badge-yellow', cancelled:'badge-red' }[b.status] || 'badge-gray';
+      const d = (b.received_at || b.created_at || '').slice(0, 10);
+      const dates = b.start_date ? fmtDate(b.start_date) + (b.end_date && b.end_date !== b.start_date ? ' → ' + fmtDate(b.end_date) : '') : 'TBD';
+      const val = b.total_price != null ? Number(b.total_price).toLocaleString('de-DE', { style:'currency', currency: b.currency || 'EUR', maximumFractionDigits:0 }) : '—';
+      const owner = b.sales_owner_email ? esc(b.sales_owner_email.split('@')[0].replace('.', ' ')) : '—';
+      const ord = byMsg[b.message_id];
+      const action = ord ? '<span class="badge badge-green">Order created</span>' : `<button class="btn-secondary" style="padding:3px 10px;font-size:11px" onclick="createOrderFromBooking('${esc(b.message_id)}')">Create order</button>`;
       return `<tr>
-        <td><strong>${b.booking_ref || '—'}</strong></td>
-        <td>${b.customer_name || '—'}</td>
-        <td>${b.training_topic || '—'}</td>
-        <td>${b.start_date ? fmtDate(b.start_date) : '—'}${b.end_date && b.end_date !== b.start_date ? ' → ' + fmtDate(b.end_date) : ''}</td>
-        <td>${b.trainer_name || '—'}</td>
-        <td style="text-align:center">${b.participants || '—'}</td>
-        <td><span class="badge ${sc}">${b.status || 'pending'}</span></td>
+        <td><strong>${esc(b.booking_ref) || '—'}</strong></td>
+        <td>${d ? fmtDate(d) : '—'}</td>
+        <td>${esc(b.company) || '—'}</td>
+        <td>${esc(b.course_name) || '—'}</td>
+        <td>${dates}</td>
+        <td>${esc(b.location_type) || '—'}</td>
+        <td style="text-align:center">${b.delegates || '—'}</td>
+        <td style="text-align:right">${val}</td>
+        <td style="text-transform:capitalize">${owner}</td>
+        <td>${b.offer_number ? esc(b.offer_number) : '—'}</td>
+        <td>${action}</td>
       </tr>`;
     }).join('');
   } catch(e) {
-    el.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--red);padding:32px">Error: ${e.message}</td></tr>`;
+    el.innerHTML = `<tr><td colspan="${C}" style="text-align:center;color:var(--red);padding:32px">Error: ${e.message}</td></tr>`;
   }
 }
+
+window.createOrderFromBooking = async function(messageId){
+  try { navigate('orders'); } catch(e) {}
+  await new Promise(r => setTimeout(r, 400));
+  if (window.openNewOrderFromBooking) window.openNewOrderFromBooking(messageId);
+};
 
 // ── Delivery Calendar ─────────────────────────────────────────────────────────
 async function loadDelivery() {
