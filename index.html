@@ -2340,7 +2340,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <button class="od-dh-action" id="btn-edit-order" onclick="editCurrentOrder()" title="Edit Order">
                 <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               </button>
-              <button class="od-dh-action od-dh-action-danger" id="btn-delete-order" onclick="confirmDeleteCurrent()" title="Archive Order">
+              <button class="od-dh-action od-dh-action-danger" id="btn-delete-order" onclick="confirmDeleteCurrent()" title="Delete order (admin mode)">
                 <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
               </button>
             </div>
@@ -3129,6 +3129,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .od-dh-actions { display:flex; align-items:center; gap:5px; margin-right:8px; }
         .od-dh-action { background:none; border:1px solid var(--border); color:var(--fg3); cursor:pointer; padding:5px 7px; border-radius:5px; display:inline-flex; align-items:center; }
         .od-dh-action:hover { background:var(--bg2); color:var(--fg); }
+        #btn-delete-order { display:none !important; }
+        body.admin-mode.role-mgmt #btn-delete-order { display:inline-flex !important; }
         .od-dh-action-danger:hover { background:rgba(239,68,68,.1); color:#f87171; border-color:rgba(239,68,68,.3); }
 
         /* ── Field admin mode ──────────────────────────────────────────────── */
@@ -8886,11 +8888,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         // ── Confirm Delete (current detail) ───────────────────────────────────
         window.confirmDeleteCurrent = function(){
           if(!canEdit() || currentOrderIdx<0) return;
+          if(!window.ADMIN_MODE){ showToast('Turn on Admin mode to delete orders.'); return; }
           _pendingDeleteIdxs = [currentOrderIdx];
           const o = MOCK[currentOrderIdx];
           document.getElementById('confirm-title-text').textContent = `Delete Order #${o.seq}`;
           document.getElementById('confirm-msg-text').textContent   =
-            `Are you sure you want to permanently delete order #${o.seq} — ${o.customer}? This action cannot be undone.`;
+            `Delete order #${o.seq} — ${o.customer}? It disappears from the orderbook (admins can still see it under Show archived).`;
           document.getElementById('confirm-dialog').classList.add('open');
         };
 
@@ -8903,7 +8906,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!_pendingDeleteIdxs) return;
           // Sort descending so splice indices stay valid
           const toRemove = [..._pendingDeleteIdxs].sort((a,b)=>b-a);
-          toRemove.forEach(idx=>{ MOCK.splice(idx,1); });
+          toRemove.forEach(idx=>{
+            const o = MOCK[idx];
+            if(o && o.id){
+              const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
+              snap.archived = true; snap.deletedAt = new Date().toISOString();
+              api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }).catch(e => showToast('Delete not saved: ' + e.message));
+            }
+            MOCK.splice(idx,1);
+          });
           selectedIdxs.clear();
           if(toRemove.includes(currentOrderIdx)) closeOrderDetail();
           else if(currentOrderIdx>=0){
