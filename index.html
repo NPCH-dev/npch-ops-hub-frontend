@@ -7932,8 +7932,19 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           settings:    ['management','admin'],
         };
 
-        function canAccess(page){ const r=PAGE_ACCESS[page]; return !r || r.includes(DEV_ROLE); }
-        function canWrite(page){  const r=PAGE_WRITE[page];  return !r || r.includes(DEV_ROLE); }
+        // Real module permissions from /auth/me apply when the user views as one of their own roles;
+        // "View as" another role is a frontend-only simulation based on the PAGE_ACCESS defaults.
+        function realPerm(page, kind){
+          const p = window._permissions, rr = window._realRoles || [];
+          if(!p || !rr.length) return undefined;
+          const viewing = window._devRoleKey || DEV_ROLE;
+          if(!(rr.includes(viewing) || rr.includes(DEV_ROLE))) return undefined;
+          if(rr.includes('admin') && (viewing === 'admin' || DEV_ROLE === 'admin')) return true;
+          if(p[page]) return !!p[page][kind];
+          return PAGE_ACCESS[page] ? false : undefined;
+        }
+        function canAccess(page){ const v = realPerm(page,'read');  if(v !== undefined) return v; const r=PAGE_ACCESS[page]; return !r || r.includes(DEV_ROLE); }
+        function canWrite(page){  const v = realPerm(page,'write'); if(v !== undefined) return v; const r=PAGE_WRITE[page];  return !r || r.includes(DEV_ROLE); }
         // Role → workboard view config
         const ROLE_BOARD_CONFIG = {
           management:       { view: 'dept', dept: null },
@@ -8042,10 +8053,16 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           document.querySelectorAll('.nav-item[data-page]').forEach(a=>{
             const page = a.dataset.page;
             const allowed = canAccess(page);
-            a.style.opacity   = allowed ? '' : '0.35';
+            a.style.opacity = '';
             a.style.pointerEvents = allowed ? '' : 'none';
-            a.title = allowed ? '' : 'Access restricted for your role';
-            if(page === 'users') a.style.display = allowed ? '' : 'none';  // user management is admin-only
+            a.title = '';
+            a.style.display = allowed ? '' : 'none';  // navigation shows only modules the role may read
+          });
+          // Hide whole sidebar groups whose items are all hidden
+          document.querySelectorAll('.sb-nav-section').forEach(sec=>{
+            const items = sec.querySelectorAll('.nav-item[data-page]');
+            if(!items.length) return;
+            sec.style.display = Array.from(items).some(a=>a.style.display !== 'none') ? '' : 'none';
           });
         }
 
@@ -12208,6 +12225,7 @@ async function loadUser() {
     const user = await api('/auth/me');
     // Store for settings page
     window._currentUser = user;
+    window._permissions = user.permissions || null;
     applyRealRole((user.role || '').split(',').map(r => r.trim()).filter(Boolean));
 
     // Re-render dept subtabs now that we know the user's role
