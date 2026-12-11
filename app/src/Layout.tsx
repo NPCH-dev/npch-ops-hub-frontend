@@ -52,7 +52,7 @@ export default function Layout() {
       })
       sec.style.display = any ? '' : 'none'
     })
-    sb.querySelectorAll<HTMLElement>(':scope > div > .nav-item[data-page]').forEach(a => { a.style.display = show || a.getAttribute('data-page') === 'cockpit' ? '' : 'none' })
+    sb.querySelectorAll<HTMLElement>(':scope > div > .nav-item[data-page]').forEach(a => { a.style.display = show || ['cockpit','users','settings'].includes(a.getAttribute('data-page') || '') ? '' : 'none' })
   }, [adminOn, user])
 
   function onClick(e: React.MouseEvent) {
