@@ -18185,21 +18185,42 @@ async function loadApprovals() {
     }
     let cands = [];
     try { const ol = await api('/orders?limit=200'); cands = (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived); } catch {}
-    const candHtml = cands.map(r => `
+    const candHtml = cands.map(r => {
+      const x = r.extra, ap = x.approval || {}, msgs = ap.messages || [];
+      const fld = (label, key, val, type) => `<label style="display:block;font-size:11px;color:var(--fg3);margin:6px 0 2px">${label}</label><input id="ap-${key}-${r.id}" type="${type || 'text'}" value="${escHtml(val == null ? '' : val)}" style="width:100%;padding:5px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px">`;
+      const model = x.paymentModel || 'after';
+      return `
         <div style="padding:14px;border:1px solid #f59e0b;border-radius:var(--radius);margin-bottom:10px;background:var(--bg3)">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap">
             <span class="badge badge-yellow">order candidate</span>
-            <strong style="font-size:14px">${r.customer_name || '—'}</strong>
-            <span style="font-size:12px;color:var(--fg3);margin-left:auto">${r.extra.bookingRef || ''}</span>
+            <strong style="font-size:14px">${escHtml(r.customer_name || '—')}</strong>
+            <span style="font-size:12px;color:var(--fg3);margin-left:auto">${escHtml(x.bookingRef || '')}</span>
           </div>
-          <div style="color:var(--fg2);font-size:12px;margin-bottom:4px">${r.training_title || ''} · requested by ${r.extra.approval.by || 'sales'} · ${String(r.extra.approval.at || '').slice(0,10)}</div>
-          ${r.extra.amountNum ? `<div style="font-size:13px;font-weight:600;color:var(--accent);margin-bottom:4px">${fmtEur(r.extra.amountNum)}</div>` : ''}
-          <div style="font-size:12px;color:var(--fg2);margin-bottom:8px;line-height:1.5">${r.extra.offerNumber ? 'Offer ' + r.extra.offerNumber + (r.extra.offerFile ? ' · ' + r.extra.offerFile : '') : 'No offer found yet'}<br>Payment terms: ${r.extra.paymentTerms || '—'}${r.extra.sales ? '<br>Sales owner: ' + r.extra.sales : ''}${r.extra.simulated ? '<br><em>Simulated re-trigger</em>' : ''}<br><span style="color:var(--fg3)">Please confirm offer and payment terms from sales before approving.</span></div>
-          <div style="display:flex;gap:8px">
+          <div style="color:var(--fg2);font-size:12px;margin-bottom:4px">${escHtml(r.training_title || '')} · requested by ${escHtml(ap.by || 'sales')} · ${String(ap.at || '').slice(0,10)}${x.simulated ? ' · <em>simulated re-trigger</em>' : ''}</div>
+          <div style="font-size:12px;margin:4px 0">${x.offerFileId ? `<span style="color:var(--accent);cursor:pointer;text-decoration:underline" onmouseenter="apOfferHover('${r.id}','${x.offerFileId}',event)" onmousemove="smPdfMove(event)" onmouseleave="smPdfHoverEnd()">📄 ${escHtml(x.offerFile || 'Offer PDF')}</span>` : '<span style="color:var(--fg3)">No offer PDF found yet</span>'}</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px">
+            ${fld('Offer number', 'offer', x.offerNumber)}
+            ${fld('Amount (EUR)', 'amount', x.amountNum, 'number')}
+            ${fld('Payment terms (from offer)', 'terms', x.paymentTerms)}
+            <div><label style="display:block;font-size:11px;color:var(--fg3);margin:6px 0 2px">Payment model</label>
+              <select id="ap-model-${r.id}" style="width:100%;padding:5px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px">
+                <option value="after"${model==='after'?' selected':''}>100 % after training</option>
+                <option value="prepay"${model==='prepay'?' selected':''}>100 % prepayment</option>
+                <option value="down"${model==='down'?' selected':''}>Down payment (partial)</option></select></div>
+            ${fld('Down payment (%)', 'down', x.downPaymentPct, 'number')}
+            ${fld('Sales owner', 'sales', x.sales)}
+          </div>
+          <div style="margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="apSaveFields('${r.id}')">💾 Save changes</button></div>
+          <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+            <div style="font-size:11px;color:var(--fg3);margin-bottom:4px">Open question · confirm offer and payment terms with sales</div>
+            <div style="max-height:160px;overflow:auto;font-size:12px;margin-bottom:6px">${msgs.map(m => `<div style="margin:3px 0"><strong>${escHtml(m.by || '')}</strong> <span style="color:var(--fg3)">${String(m.at || '').slice(0,16).replace('T',' ')}</span><br>${escHtml(m.text || '')}</div>`).join('') || '<span style="color:var(--fg3)">No messages yet.</span>'}</div>
+            <div style="display:flex;gap:6px"><input id="ap-chat-${r.id}" placeholder="Write a message or note…" style="flex:1;padding:5px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px" onkeydown="if(event.key==='Enter')apSend('${r.id}')"><button class="btn btn-ghost btn-sm" onclick="apSend('${r.id}')">Send</button></div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px">
             <button class="btn btn-primary btn-sm" onclick="decideOrderCandidate('${r.id}','approved')">✅ Approve</button>
             <button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red)" onclick="decideOrderCandidate('${r.id}','rejected')">✗ Reject</button>
           </div>
-        </div>`).join('');
+        </div>`; }).join('');
     if (!items.length && !cands.length) {
       el.innerHTML = '<div class="empty"><div class="empty-icon">✅</div><p>No pending approvals — all clear!</p></div>';
       return;
@@ -18232,15 +18253,50 @@ async function loadApprovals() {
   }
 }
 
+async function apGetOrder(id) { const cur = ((await api('/orders?limit=200')) || []).find(x => x.id === id); if (!cur) throw new Error('Order not found'); return cur; }
+window.apOfferHover = function(oid, fid, e) {
+  smPdfHover(e, async () => { const res = await api('/orders/' + encodeURIComponent(oid) + '/field-files/' + encodeURIComponent(fid), { raw: true }); return new Blob([await res.blob()], { type: 'application/pdf' }); });
+};
+window.apSaveFields = async function(id) {
+  try {
+    const cur = await apGetOrder(id); const g = k => (document.getElementById('ap-' + k + '-' + id) || {}).value;
+    const model = g('model'), amt = parseFloat(g('amount'));
+    const extra = Object.assign({}, cur.extra || {}, { offerNumber: g('offer') || '', paymentTerms: g('terms') || '', paymentModel: model, prepayment: model === 'prepay', downPaymentPct: model === 'down' ? (parseInt(g('down')) || null) : null, sales: g('sales') || '' });
+    if (!isNaN(amt)) { extra.amountNum = amt; extra.amount = amt.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }); }
+    await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra }) });
+    showToast('Saved'); loadApprovals();
+  } catch (e) { showToast('Error: ' + e.message); }
+};
+window.apSend = async function(id) {
+  const inp = document.getElementById('ap-chat-' + id); const text = (inp && inp.value || '').trim(); if (!text) return;
+  try {
+    const cur = await apGetOrder(id); const u = window._currentUser || {}; const ap = Object.assign({}, (cur.extra || {}).approval);
+    ap.messages = (ap.messages || []).concat([{ by: u.name || u.email || 'user', at: new Date().toISOString(), text }]);
+    await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra: Object.assign({}, cur.extra || {}, { approval: ap }) }) });
+    loadApprovals();
+  } catch (e) { showToast('Error: ' + e.message); }
+};
 async function decideOrderCandidate(id, decision) {
   const r = (window._currentUser?.role || '').toLowerCase();
   if (r !== 'management' && r !== 'admin') { showToast('Only management can approve.'); return; }
   try {
-    const cur = ((await api('/orders?limit=200')) || []).find(x => x.id === id); if (!cur) throw new Error('Order not found');
+    const cur = await apGetOrder(id);
     const u = window._currentUser || {};
-    const extra = Object.assign({}, cur.extra || {}, { approval: Object.assign({}, (cur.extra || {}).approval, { status: decision, decidedBy: u.name || u.email || 'management', decidedAt: new Date().toISOString() }) });
+    const x = cur.extra || {};
+    const extra = Object.assign({}, x, { approval: Object.assign({}, x.approval, { status: decision, decidedBy: u.name || u.email || 'management', decidedAt: new Date().toISOString() }) });
+    if (decision === 'approved') {
+      const fmt = x.amountNum ? Number(x.amountNum).toLocaleString('de-DE') + ' EUR' : '';
+      extra.handoverDraft = { status: 'prepared', preparedAt: new Date().toISOString(), subject: 'Handover: ' + [x.bookingRef, cur.customer_name, cur.training_title].filter(Boolean).join(' - '),
+        body: 'Hello Coordination,\n\nplease take over this booking.\n\nCustomer: ' + (cur.customer_name || '') + '\nTraining: ' + (cur.training_title || '') + '\nDelivery: ' + (x.delivery || '') + '\nParticipants: ' + (x.participants || '') + '\nOffer: ' + (x.offerNumber || '') + (fmt ? ' (' + fmt + ')' : '') + '\nPayment: ' + (x.paymentTerms || '') + '\nSales owner: ' + (x.sales || '') + '\n\nSales has confirmed offer and payment terms.\n' };
+    }
     await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra }) });
-    showToast(decision === 'approved' ? 'Order approved' : 'Order rejected');
+    if (decision === 'approved') {
+      let moved = false;
+      try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch (e1) {
+        try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'SALES_CONFIRMED' }) }); await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch (e2) {}
+      }
+      showToast(moved ? 'Approved · moved to Handover · handover mail prepared' : 'Approved · handover mail prepared (status change failed)');
+    } else showToast('Order rejected');
     loadApprovals();
   } catch (e) { showToast('Error: ' + e.message); }
 }
