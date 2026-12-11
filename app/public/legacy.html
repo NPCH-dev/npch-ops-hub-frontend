@@ -16683,6 +16683,32 @@ async function loadTraceDetail(execId) {
       }
     }
 
+    // Generic agents (Security, Infra, Bookings, ...): other prompt-builder shapes + node I/O fallback
+    const _short = (v) => { let s = typeof v === 'string' ? v : JSON.stringify(v, null, 2); return s.length > 6000 ? s.slice(0, 6000) + '\n… (truncated)' : s; };
+    const _outs = [];
+    for (const nodeName of Object.keys(runData)) {
+      const steps = runData[nodeName];
+      if (!Array.isArray(steps)) continue;
+      for (const step of steps) {
+        const items = (step?.data?.main?.[0] || []).map(it => it?.json).filter(Boolean);
+        if (items.length) _outs.push({ nodeName, items });
+        for (const j of items) {
+          const msgs = j.litellmBody?.messages || j.body?.messages || j.messages;
+          if (prompt === '—' && Array.isArray(msgs)) {
+            const um = [...msgs].reverse().find(m => m.role === 'user');
+            if (um?.content) prompt = typeof um.content === 'string' ? um.content : _short(um.content);
+          }
+          if (prompt === '—' && typeof j.prompt === 'string') prompt = j.prompt;
+          if (prompt === '—' && typeof j.task === 'string' && j.task) prompt = j.task;
+          if (response === '—' && typeof j.securityReport === 'string') response = j.securityReport;
+          if (response === '—' && typeof j.report === 'string') response = j.report;
+          if (response === '—' && typeof j.summary === 'string' && j.summary) response = j.summary;
+        }
+      }
+    }
+    if (prompt === '—' && _outs.length) prompt = 'Input (' + _outs[0].nodeName + '):\n' + _short(_outs[0].items.length === 1 ? _outs[0].items[0] : _outs[0].items);
+    if (response === '—' && _outs.length) { const l = _outs[_outs.length - 1]; response = 'Output (' + l.nodeName + '):\n' + _short(l.items.length === 1 ? l.items[0] : l.items); }
+
     if (prompt === '—' && Object.keys(runData).length === 0) {
       prompt = '(No data available — execution may have been pruned)';
     }
