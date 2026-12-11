@@ -10761,7 +10761,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <input id="um-email" type="email" placeholder="max@nobleprog.com" style="width:100%;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--fg);font-size:13px;box-sizing:border-box">
         </div>
         <div style="margin-bottom:14px">
-          <label style="display:block;font-size:12px;color:var(--fg2);margin-bottom:5px">Passwort <span id="um-pw-hint" style="color:var(--fg3)">(leer lassen = unverändert)</span></label>
+          <label style="display:block;font-size:12px;color:var(--fg2);margin-bottom:5px">Passwort <span id="um-pw-hint" style="color:var(--fg3)">(leave empty = unchanged)</span></label>
           <input id="um-password" type="password" placeholder="••••••••" style="width:100%;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--fg);font-size:13px;box-sizing:border-box">
         </div>
         <div style="margin-bottom:14px">
@@ -16848,9 +16848,9 @@ async function editUser(id) {
   document.getElementById('um-id').value = u.id;
   document.getElementById('um-name').value = u.full_name || '';
   document.getElementById('um-email').value = u.email;
-  document.getElementById('um-email').disabled = true;
+  document.getElementById('um-email').disabled = false;
   document.getElementById('um-password').value = '';
-  document.getElementById('um-pw-hint').style.display = 'none';
+  document.getElementById('um-pw-hint').style.display = 'inline';
   document.getElementById('um-active-row').style.display = 'block';
   document.getElementById('um-active').checked = !!u.is_active;
   renderRoleChecks((u.roles || []).map(r => r.name));
@@ -16878,7 +16878,12 @@ async function saveUser() {
   try {
     if (id) {
       const u = (window._users || []).find(x => x.id === id) || { roles: [] };
-      await api(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify({ full_name: name, is_active: document.getElementById('um-active').checked }) });
+      const upd = { full_name: name, is_active: document.getElementById('um-active').checked };
+      const newEmail = document.getElementById('um-email').value.trim();
+      if (newEmail && newEmail !== u.email) upd.email = newEmail;
+      const newPw = document.getElementById('um-password').value;
+      if (newPw) upd.password = newPw;
+      await api(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(upd) });
       const have = new Set((u.roles || []).map(r => r.id));
       const want = new Set(checked.map(c => c.value));
       for (const rid of want) if (!have.has(rid)) await api(`/admin/users/${id}/roles`, { method: 'POST', body: JSON.stringify({ role_id: rid }) });
