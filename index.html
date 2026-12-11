@@ -4831,6 +4831,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           return '';
         }
         function plbRender(layout, oIdx, seq, status){
+          plbHydrate(MOCK[oIdx]);
           const secs = (layout.sections || []).map(s => {
             const inner = (s.blocks || []).map(b => plbBlockHtml(b, seq, status, oIdx)).join('');
             if(!inner) return '';
@@ -4845,10 +4846,40 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             </div>`).join('');
           return `<div class="plb-host" data-oidx="${oIdx}" data-seq="${seq}" data-status="${status}">${secs}${acts}</div>`;
         }
+        const PLB_SAVE_T = {};
+        function plbPersist(seq, key, val){
+          const o = MOCK.find(x => x.seq === seq);
+          if(!o || !o.id) return;
+          const id = o.id, tk = seq + '|' + key;
+          clearTimeout(PLB_SAVE_T[tk]);
+          PLB_SAVE_T[tk] = setTimeout(() => {
+            api('/orders/' + encodeURIComponent(id) + '/field-values', { method:'PUT', body: JSON.stringify({ values: { [key]: val } }) })
+              .catch(e => showToast('Could not save: ' + e.message));
+          }, 400);
+        }
+        async function plbHydrate(o){
+          if(!o || !o.id || o._plbHyd) return;
+          o._plbHyd = true;
+          try {
+            const r = await api('/orders/' + encodeURIComponent(o.id) + '/field-values');
+            let n = 0;
+            Object.entries((r && r.values) || {}).forEach(([k, v]) => {
+              const i = k.indexOf('.');
+              if(i > 0 && STATUS_META[k.slice(0, i)]){ setStageField(o.seq, k.slice(0, i), k.slice(i + 1), v); n++; }
+            });
+            if(n) document.querySelectorAll('.plb-host').forEach(h => {
+              if(h.dataset.seq !== o.seq) return;
+              const st = h.dataset.status, gi = STATUS_SP_IDX[st];
+              const lay = PLB_CACHE['SP-0' + (gi + 1) + '/' + st] || PLB_CACHE[(window._plbStage || 'SP-02') + '/' + st] || PLB_CACHE['SP-02/' + st];
+              if(lay && lay !== 'loading') h.outerHTML = plbRender(lay, +h.dataset.oidx, o.seq, st);
+            });
+          } catch(e){}
+        }
         window.plbSet = function(seq, status, key, val, refresh){
           let st = status, k = key;
           if(key.indexOf('.') > 0){ st = key.split('.')[0]; k = key.split('.').slice(1).join('.'); }
           setStageField(seq, st, k, val);
+          plbPersist(seq, st + '.' + k, val);
           plbUpdateMail(seq, status);
           if(!refresh) return;
           document.querySelectorAll('.plb-host').forEach(h => {
