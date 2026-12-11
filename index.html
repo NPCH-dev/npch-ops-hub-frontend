@@ -2358,12 +2358,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <div id="od-stage-tracker-table" style="padding:0"></div>
           <!-- Stammdaten block -->
           <div id="od-stammdaten" class="od-stammdaten"></div>
-          <!-- SLA Process Timeline (replaces ribbon) -->
-          <div id="od-sla-timeline"></div>
-          <div class="od-ribbon" id="od-ribbon" style="display:none"></div>
-          <!-- Status bar -->
-          <div class="od-status-bar" id="od-status-bar"></div>
-          <!-- Two-level nav: group row + sub-tab row -->
+          <!-- ORDER-NAVIGATION: between Stammdaten and SP-Stepper (per CLAUDE.md design) -->
           <div class="od-nav-wrap" id="od-nav-wrap">
             <!-- Group tabs (level 1) -->
             <div class="od-groups" id="od-groups">
@@ -2397,6 +2392,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             </div>
             <!-- Sub-tabs (level 2) — hidden when group has only one tab -->
             <div class="od-tabs" id="od-tabs" style="display:none"></div>
+          </div>
+          <!-- SLA Process Timeline / SP-Stepper -->
+          <div id="od-sla-timeline"></div>
+          <div class="od-ribbon" id="od-ribbon" style="display:none"></div>
+          <!-- Status bar -->
+          <div class="od-status-bar" id="od-status-bar"></div>
+          <!-- Sub-Status Tabs: ALL possible stati of the viewing SP-Stage (Option B per CLAUDE.md) -->
+          <div class="od-substatus-wrap" id="od-substatus-wrap" style="display:none">
+            <div class="od-substatus-tabs" id="od-substatus-tabs"></div>
           </div>
           <div class="od-step-body" id="od-step-body"></div>
           <div class="od-insights-body" id="od-insights-body" style="display:none"></div>
@@ -2527,6 +2531,82 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .od-step-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
         .od-step-heading-name { font-size:14px; font-weight:600; color:var(--fg); }
         .od-step-status { font-size:11px; color:var(--fg3); }
+        /* ── Form Builder (management only) ───────────────────────────────── */
+        .ffb-gear-btn { display:none !important; align-items:center; gap:4px; font-size:11px; font-weight:600; padding:3px 9px; border-radius:6px; cursor:pointer; color:#a5b4fc; background:rgba(99,102,241,.12); border:1px dashed rgba(99,102,241,.45); font-family:inherit; }
+        .ffb-gear-btn:hover { background:rgba(99,102,241,.22); color:#c7d2fe; }
+        body.admin-mode.role-mgmt .ffb-gear-btn { display:inline-flex !important; }
+        #ffb-overlay { display:none; position:fixed; inset:0; z-index:450; background:rgba(0,0,0,.6); align-items:center; justify-content:center; }
+        #ffb-overlay.open { display:flex; }
+        .ffb-modal { width:min(96vw,1120px); height:min(90vh,780px); background:var(--card-bg,var(--bg2)); border:1px solid var(--border); border-radius:12px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.5); color:var(--fg); }
+        .ffb-head { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--border); }
+        .ffb-head h3 { margin:0; font-size:15px; font-weight:700; flex:1; }
+        .ffb-head select { background:var(--bg); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:5px 8px; font-size:12px; max-width:280px; }
+        .ffb-x { background:none; border:none; color:var(--fg3); font-size:20px; cursor:pointer; line-height:1; padding:0 4px; }
+        .ffb-x:hover { color:var(--fg); }
+        .ffb-body { flex:1; display:grid; grid-template-columns:190px 1fr 290px; min-height:0; }
+        .ffb-col { overflow-y:auto; padding:12px; min-height:0; }
+        #ffb-palette { border-right:1px solid var(--border); background:color-mix(in srgb,var(--bg) 70%,var(--bg2)); }
+        #ffb-props { border-left:1px solid var(--border); background:color-mix(in srgb,var(--bg) 70%,var(--bg2)); }
+        .ffb-pal-grp { font-size:10px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--fg3); margin:10px 0 4px; }
+        .ffb-pal-grp:first-child { margin-top:0; }
+        .ffb-pal-item { display:flex; align-items:center; gap:8px; padding:6px 8px; margin-bottom:4px; border:1px solid var(--border); border-radius:6px; background:var(--bg); font-size:12px; cursor:grab; user-select:none; }
+        .ffb-pal-item:hover { border-color:rgba(99,102,241,.6); }
+        .ffb-pal-ic { width:20px; text-align:center; color:#a5b4fc; font-weight:700; }
+        .ffb-row { display:flex; align-items:center; gap:10px; padding:8px 10px; margin-bottom:6px; border:1px solid var(--border); border-radius:8px; background:var(--bg); cursor:pointer; }
+        .ffb-row.sel { border-color:#6366f1; box-shadow:0 0 0 1px #6366f1 inset; }
+        .ffb-row.ffb-over, .ffb-tail.ffb-over, .ffb-drop-empty.ffb-over { border-color:#6366f1; background:rgba(99,102,241,.15); }
+        .ffb-handle { cursor:grab; color:var(--fg3); font-size:13px; letter-spacing:-2px; }
+        .ffb-row-ic { width:22px; text-align:center; color:#a5b4fc; font-weight:700; }
+        .ffb-row-main { flex:1; min-width:0; display:flex; flex-direction:column; }
+        .ffb-row-label { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .ffb-row-meta { font-size:10px; color:var(--fg3); }
+        .ffb-row-act { display:flex; gap:2px; opacity:.5; }
+        .ffb-row:hover .ffb-row-act { opacity:1; }
+        .ffb-row-act button { background:none; border:none; color:var(--fg2,var(--fg)); cursor:pointer; font-size:13px; padding:2px 5px; border-radius:4px; }
+        .ffb-row-act button:hover { background:var(--bg2); }
+        .ffb-tail { margin-top:4px; padding:10px; border:1px dashed var(--border); border-radius:8px; text-align:center; font-size:11px; color:var(--fg3); }
+        .ffb-empty { text-align:center; color:var(--fg3); padding:40px 16px; font-size:13px; border:1px dashed var(--border); border-radius:8px; }
+        .ffb-empty span { font-size:11px; }
+        .ffb-banner { margin-bottom:10px; padding:8px 10px; font-size:12px; border-radius:6px; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.4); color:#fbbf24; }
+        .ffb-req { color:#ef4444; margin-left:2px; }
+        .ffb-p-type { font-size:12px; font-weight:700; color:#a5b4fc; margin-bottom:8px; }
+        .ffb-p-lbl { display:block; font-size:11px; font-weight:600; color:var(--fg3); margin:10px 0 4px; }
+        .ffb-p-lbl span { font-weight:400; opacity:.7; }
+        .ffb-p-inp { width:100%; box-sizing:border-box; background:var(--bg); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:12px; font-family:inherit; resize:vertical; }
+        .ffb-p-chk { display:flex; align-items:center; gap:6px; margin-top:12px; font-size:12px; }
+        .ffb-p-note { margin-top:12px; font-size:11px; color:var(--fg3); }
+        .ffb-foot { display:flex; align-items:center; gap:10px; padding:10px 16px; border-top:1px solid var(--border); }
+        .ffb-foot .ffb-count { flex:1; font-size:11px; color:var(--fg3); }
+        .ffb-btn { font-size:12px; font-weight:600; padding:6px 14px; border-radius:6px; cursor:pointer; border:1px solid var(--border); background:var(--bg); color:var(--fg); font-family:inherit; }
+        .ffb-btn:hover { border-color:var(--fg3); }
+        .ffb-btn.primary { background:#6366f1; border-color:#6366f1; color:#fff; }
+        .ffb-btn.primary:disabled { opacity:.5; cursor:default; }
+        /* rendering of custom fields (order form + preview) */
+        .ffb-o-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 14px; margin-bottom:14px; }
+        .ffb-o-full { grid-column:1 / -1; }
+        .ffb-o-heading { font-size:13px; font-weight:700; padding-top:6px; border-bottom:1px solid var(--border); padding-bottom:4px; }
+        .ffb-o-info { font-size:12px; color:var(--fg3); background:rgba(99,102,241,.08); border-left:3px solid #6366f1; padding:8px 10px; border-radius:0 6px 6px 0; white-space:pre-wrap; }
+        .ffb-o-label { font-size:11px; font-weight:600; color:var(--fg3); margin-bottom:3px; }
+        .ffb-o-help { font-size:10px; color:var(--fg3); margin-top:2px; }
+        .ffb-o-inp { width:100%; box-sizing:border-box; background:var(--bg); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:12px; font-family:inherit; }
+        .ffb-o-urlrow, .ffb-o-range { display:flex; align-items:center; gap:6px; }
+        .ffb-o-open { color:#a5b4fc; text-decoration:none; font-weight:700; }
+        .ffb-o-check { display:flex; align-items:center; gap:6px; font-size:12px; margin:2px 0; }
+        .ffb-o-list { display:flex; flex-direction:column; gap:2px; }
+        .ffb-o-appr { display:flex; align-items:center; gap:10px; font-size:12px; }
+        .ffb-o-appr--ok { color:#34d399; }
+        .ffb-o-btn { font-size:12px; font-weight:600; padding:5px 12px; border-radius:6px; background:#10b981; color:#fff; border:none; cursor:pointer; font-family:inherit; }
+        .ffb-o-files { display:flex; flex-direction:column; gap:4px; }
+        .ffb-o-file { display:flex; align-items:center; gap:8px; font-size:12px; padding:4px 8px; border:1px solid var(--border); border-radius:6px; background:var(--bg); }
+        .ffb-o-fname { flex:1; cursor:pointer; color:#a5b4fc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .ffb-o-fsize { color:var(--fg3); font-size:10px; }
+        .ffb-o-x { background:none; border:none; color:var(--fg3); cursor:pointer; }
+        .ffb-o-x:hover { color:#f87171; }
+        .ffb-o-upload { display:inline-block; align-self:flex-start; font-size:12px; padding:5px 10px; border:1px dashed var(--border); border-radius:6px; cursor:pointer; color:var(--fg3); }
+        .ffb-o-upload:hover { border-color:#6366f1; color:var(--fg); }
+        .ffb-o-upload.is-dis { opacity:.5; pointer-events:none; }
+        .ffb-prev { pointer-events:none; }
+        @media (max-width:900px) { .ffb-body { grid-template-columns:1fr; overflow-y:auto; } .ffb-o-grid { grid-template-columns:1fr; } }
         .step-owner-chip { display:inline-flex; align-items:center; gap:5px; background:rgba(99,102,241,.12); border:1px solid rgba(99,102,241,.22); border-radius:20px; padding:2px 10px 2px 4px; font-size:11px; }
         .step-owner-avatar { width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; font-size:9px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
         .step-owner-name { color:var(--fg2); font-weight:600; }
@@ -2920,6 +3000,39 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .od-tab { background:none; border:none; border-bottom:2px solid transparent; padding:7px 12px 6px; font-size:11px; font-weight:600; color:var(--fg3); cursor:pointer; display:flex; align-items:center; gap:4px; transition:all .15s; white-space:nowrap; }
         .od-tab:hover { color:var(--fg); }
         .od-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+
+        /* Sub-Status Tabs row (below SP-Stepper) — shows all stati of the viewing SP-Stage */
+        .od-substatus-wrap { flex-shrink:0; background:color-mix(in srgb,var(--bg) 70%,var(--bg2)); border-bottom:1px solid var(--border); }
+        .od-substatus-tabs { display:flex; padding:0 8px; overflow-x:auto; scrollbar-width:none; gap:2px; }
+        .od-substatus-tabs::-webkit-scrollbar { display:none; }
+        .od-substatus-tab { background:none; border:none; border-bottom:2px solid transparent; padding:6px 12px 5px; font-size:11px; font-weight:500; color:var(--fg3); cursor:pointer; white-space:nowrap; transition:all .15s; display:flex; align-items:center; gap:5px; }
+        .od-substatus-tab:hover { color:var(--fg); }
+        .od-substatus-tab.ss-done { color:#34d399; }
+        .od-substatus-tab.ss-done::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:#34d399; flex-shrink:0; }
+        .od-substatus-tab.ss-active { color:#fbbf24; border-bottom-color:#f59e0b; font-weight:700; }
+        .od-substatus-tab.ss-active::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:#f59e0b; flex-shrink:0; }
+        .od-substatus-tab.ss-future { color:var(--fg3); opacity:.5; }
+        .od-substatus-tab.ss-future::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; border:1px solid var(--fg3); flex-shrink:0; }
+        .od-substatus-tab.ss-viewing { background:rgba(255,255,255,.04); border-bottom-color:var(--fg) !important; color:var(--fg) !important; }
+
+        /* SP Context Bar — prev / current / next step strip below SLA timeline */
+        .sp-ctx-bar { display:flex; align-items:center; gap:0; padding:6px 16px 8px; background:color-mix(in srgb,var(--bg) 60%,var(--bg2)); border-bottom:1px solid var(--border); }
+        .sp-ctx-prev, .sp-ctx-next { background:none; border:none; font-size:11px; color:var(--fg3); cursor:pointer; padding:5px 10px; border-radius:6px; transition:all .15s; white-space:nowrap; flex-shrink:0; }
+        .sp-ctx-prev:hover, .sp-ctx-next:hover { background:rgba(255,255,255,.07); color:var(--fg); }
+        .sp-ctx-empty { width:80px; flex-shrink:0; }
+        .sp-ctx-arrow { color:var(--fg3); opacity:.35; padding:0 6px; font-size:14px; flex-shrink:0; }
+        .sp-ctx-current { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; }
+        .sp-ctx-id { font-size:10px; font-weight:700; color:var(--fg3); background:rgba(255,255,255,.07); padding:2px 7px; border-radius:4px; white-space:nowrap; }
+        .sp-ctx-name { font-size:12px; font-weight:600; color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .sp-ctx-badge { font-size:10px; font-weight:600; padding:2px 8px; border-radius:10px; white-space:nowrap; flex-shrink:0; }
+        .sp-ctx-badge--done    { background:rgba(52,211,153,.15); color:#34d399; }
+        .sp-ctx-badge--active  { background:rgba(251,191,36,.15);  color:#fbbf24; }
+        .sp-ctx-badge--future  { background:rgba(255,255,255,.07); color:var(--fg3); }
+
+        /* Sub-status panel content area */
+        .od-substatus-panels { padding:0; }
+        .od-substatus-panel  { display:none; }
+        .od-substatus-panel.ss-panel-active { display:block; }
 
         /* AI Insights Panel */
         .od-insights-body { padding:18px 20px; overflow-y:auto; flex:1; }
@@ -3689,6 +3802,30 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             </div>`;
           }).join('');
 
+          // Prev / current / next SP context strip
+          const vSi    = viewingStepIdx >= 0 ? viewingStepIdx : currentSp;
+          const prevSP = vSi > 0 ? PROCESS_STEPS[vSi-1] : null;
+          const currSP = PROCESS_STEPS[vSi];
+          const nextSP = vSi < PROCESS_STEPS.length-1 ? PROCESS_STEPS[vSi+1] : null;
+          const ctxBadge = vSi < currentSp ? 'done' : vSi===currentSp ? 'active' : 'future';
+          const ctxLbl   = vSi < currentSp ? 'Completed' : vSi===currentSp ? 'In Progress' : 'Upcoming';
+
+          const ctxBar = `<div class="sp-ctx-bar">
+            ${prevSP
+              ? `<button class="sp-ctx-prev" onclick="viewStep(${vSi-1})">← ${prevSP.id} · ${prevSP.label}</button>`
+              : `<div class="sp-ctx-empty"></div>`}
+            <div class="sp-ctx-arrow">›</div>
+            <div class="sp-ctx-current">
+              <span class="sp-ctx-id">${currSP?.id||''}</span>
+              <span class="sp-ctx-name">${currSP?.label||''}</span>
+              <span class="sp-ctx-badge sp-ctx-badge--${ctxBadge}">${ctxLbl}</span>
+            </div>
+            <div class="sp-ctx-arrow">‹</div>
+            ${nextSP
+              ? `<button class="sp-ctx-next" onclick="viewStep(${vSi+1})">${nextSP.id} · ${nextSP.label} →</button>`
+              : `<div class="sp-ctx-empty"></div>`}
+          </div>`;
+
           el.innerHTML = `<div class="sla-tl-track">
             <div class="sla-tl-line"></div>
             <div class="sla-tl-fill" style="width:calc(${fillPct}% - 18px)"></div>
@@ -3697,7 +3834,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <div class="sla-tl-pct" title="Total Progress">
             <div class="sla-tl-pct-bar"><div class="sla-tl-pct-fill" style="width:${pct}%;background:${col}"></div></div>
             <span class="sla-tl-pct-lbl" style="color:${col};font-weight:700">${pct}%</span>
-          </div>`;
+          </div>
+          ${ctxBar}`;
         }
 
         // ── Ribbon ────────────────────────────────────────────────────────────
@@ -3718,11 +3856,60 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }).join('');
         }
 
+        // ── Sub-Status Tabs (below SP-Stepper) ────────────────────────────────
+        // Shows ALL possible stati of the given SP-Stage (Option B per CLAUDE.md)
+        function renderSubStatusTabs(si){
+          const wrap = document.getElementById('od-substatus-wrap');
+          const cont = document.getElementById('od-substatus-tabs');
+          if(!wrap || !cont) return;
+          const spGrp = SP_GROUPS[si];
+          if(!spGrp || !spGrp.statuses || !spGrp.statuses.length){
+            wrap.style.display = 'none'; return;
+          }
+          const o = currentOrderIdx >= 0 ? MOCK[currentOrderIdx] : null;
+          const curSeqIdx = o ? STATUS_SEQUENCE.indexOf(o.status) : -1;
+          // Determine which tab to show initially: the order's current status (if in this SP),
+          // or the first status of this SP
+          const currentSp = o ? (STATUS_SP_IDX[o.status] ?? 0) : 0;
+          let initialKey = spGrp.statuses[0].key;
+          if(si === currentSp && o) initialKey = o.status;
+          else if(si < currentSp) initialKey = spGrp.statuses[spGrp.statuses.length-1].key; // last = completed
+
+          let html = '';
+          spGrp.statuses.forEach(s => {
+            const sIdx = STATUS_SEQUENCE.indexOf(s.key);
+            let cls = 'od-substatus-tab';
+            if(sIdx < curSeqIdx) cls += ' ss-done';
+            else if(s.key === (o && o.status)) cls += ' ss-active';
+            else cls += ' ss-future';
+            if(s.key === initialKey) cls += ' ss-viewing';
+            html += `<button class="${cls}" onclick="switchSubStatus('${s.key}')" data-status="${s.key}">${s.label}</button>`;
+          });
+          cont.innerHTML = html;
+          wrap.style.display = '';
+          // Activate the initial panel
+          setTimeout(()=>{ switchSubStatus(initialKey); }, 0);
+        }
+
+        // Called when a sub-status tab is clicked — switches tab highlight + shows panel
+        window.switchSubStatus = function(statusKey){
+          window._activeSubStatus = statusKey;
+          if(typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0 && viewingStepIdx >= 0) window.mountDynamicFields(currentOrderIdx, viewingStepIdx);
+          // Update tab highlight
+          document.querySelectorAll('.od-substatus-tab').forEach(t =>
+            t.classList.toggle('ss-viewing', t.dataset.status === statusKey));
+          // Show the matching content panel, hide the rest
+          document.querySelectorAll('.od-substatus-panel').forEach(p => {
+            p.classList.toggle('ss-panel-active', p.dataset.status === statusKey);
+          });
+        };
+
         window.viewStep = function(si){
           if(currentOrderIdx<0) return;
           viewingStepIdx = si;
           renderSlaTimeline(currentOrderIdx);
           renderRibbon(currentOrderIdx);
+          renderSubStatusTabs(si);
           renderStepBody(currentOrderIdx, si);
         };
 
@@ -3956,17 +4143,84 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
 
           if(sp.id === 'SP-02'){
+            // SP-02 completeness bar
+            const sp02Req = ['trainerName','trainerEmail','alignmentCallDate','deliveryConfirmedDate'];
+            const sp02Filled = sp02Req.filter(k => { const sd = getStageData(o.seq,'ALIGNMENT_CALL'); return !!(sd[k] || o[k]); });
+            const sp02Pct = Math.round(sp02Filled.length / sp02Req.length * 100);
+            const sp02Col = sp02Pct>=100?'#10b981':sp02Pct>=60?'#f59e0b':'#ef4444';
+            const compBarHtml = `<div class="sp-completeness-bar">
+              <span style="font-size:11px;color:var(--fg3);font-weight:600;white-space:nowrap">Planning Data</span>
+              <div style="flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden">
+                <div style="width:${sp02Pct}%;height:100%;background:${sp02Col};border-radius:3px;transition:width .4s"></div>
+              </div>
+              <span style="font-size:11px;font-weight:700;color:${sp02Col};white-space:nowrap">${sp02Pct}% <span style="color:var(--fg3);font-weight:400">(${sp02Filled.length}/${sp02Req.length})</span></span>
+            </div>`;
+
+            // Build one panel per SP02 section — initially all hidden, switchSubStatus activates the right one
+            const seq2 = STATUS_SEQUENCE;
+            const curIdx2 = seq2.indexOf(o.status);
+            const panelsHtml = SP02_SECTIONS.map(sec => {
+              const secIdx = seq2.indexOf(sec.key);
+              const isUpcoming = currentSp > si ? false : secIdx > curIdx2;
+              const bodyContent = !isUpcoming
+                ? renderSP02SectionBody(oIdx, sec.key, si, currentSp)
+                : `<div style="color:var(--fg3);font-size:12px;padding:12px 0">Not started yet.</div>`;
+
+              // Advance button for this specific section
+              let secAdvHtml = '';
+              if(si === currentSp && o.status === sec.key){
+                const hasMand = hasMandatoryBlockers(o.seq);
+                const canSkip = canBypassMandatory();
+                const mkBtn2 = (target, label, secondary=false) => {
+                  const blocked = hasMand && !canSkip;
+                  return `<button class="tracker-advance-btn${secondary?' tracker-advance-btn--secondary':''}${blocked?' disabled':''}"
+                    onclick="advanceOrderStatus(${oIdx},'${target}')"
+                    ${blocked?'disabled title="Complete open mandatory tasks first"':''}>
+                    ${label}
+                  </button>
+                  ${hasMand && canSkip && !secondary ? `<button class="tracker-skip-btn" onclick="advanceOrderStatus(${oIdx},'${target}',true)">Skip &amp; Advance</button>` : ''}`;
+                };
+                if(sec.key === 'TRAINER_SELECTION'){
+                  secAdvHtml = `<div class="od-advance-wrap od-advance-wrap--split" style="margin-top:14px">
+                    <div class="od-advance-split-label">Trainer found?</div>
+                    ${mkBtn2('ALIGNMENT_CALL','✅ Trainer confirmed → Alignment Call')}
+                    ${mkBtn2('TRAINER_RECRUITMENT','🔍 No trainer found → Start Recruitment',true)}
+                  </div>`;
+                } else {
+                  const nextStat = STATUS_SEQUENCE[STATUS_SEQUENCE.indexOf(o.status)+1];
+                  if(nextStat){
+                    secAdvHtml = `<div class="od-advance-wrap" style="margin-top:14px">
+                      ${mkBtn2(nextStat,`Advance to ${STATUS_META[nextStat]?.label||nextStat} →`)}
+                    </div>`;
+                  }
+                }
+              }
+
+              const pathBadge = sec.path==='B'
+                ? `<span style="font-size:10px;padding:1px 6px;border-radius:10px;background:rgba(245,158,11,.18);color:#fbbf24;margin-left:6px">Path B</span>`
+                : '';
+
+              return `<div class="od-substatus-panel" data-status="${sec.key}">
+                <div style="display:flex;align-items:center;gap:8px;padding:12px 0 8px;border-bottom:1px solid var(--border);margin-bottom:14px">
+                  <span style="font-size:14px">${sec.icon}</span>
+                  <span style="font-weight:600;color:var(--fg)">${sec.label}${pathBadge}</span>
+                  <span style="margin-left:auto">${sp02SectionOwnerChip(sec,o)}</span>
+                </div>
+                ${bodyContent}
+                ${secAdvHtml}
+              </div>`;
+            }).join('');
+
             document.getElementById('od-step-body').innerHTML = `
               <div class="od-step-heading">
                 <div class="od-step-heading-name">SP-02 · Planning</div>
-                <div style="display:flex;align-items:center;gap:8px">${stepOwnerChip(si,o)}<span class="od-step-status">${statusLabel}</span></div>
+                <div style="display:flex;align-items:center;gap:8px">${stepOwnerChip(si,o)}<span class="od-step-status">${statusLabel}</span>${ffbGearBtn(si)}</div>
               </div>
               ${stageFieldsHtml}
               <div class="od-section-label">Fields</div>
               <div class="od-fields">${fieldsHtml}</div>
-              <div class="od-section-label" style="margin-top:16px">Process</div>
-              <div id="sp02-body"></div>`;
-            renderSP02Body(oIdx, si, currentSp);
+              ${compBarHtml}
+              <div class="od-substatus-panels" id="od-substatus-panels">${panelsHtml}</div>`;
             return;
           }
 
@@ -3974,7 +4228,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             document.getElementById('od-step-body').innerHTML = `
               <div class="od-step-heading">
                 <div class="od-step-heading-name">SP-03 · Order Confirmation</div>
-                <div style="display:flex;align-items:center;gap:8px">${stepOwnerChip(si,o)}<span class="od-step-status">${statusLabel}</span></div>
+                <div style="display:flex;align-items:center;gap:8px">${stepOwnerChip(si,o)}<span class="od-step-status">${statusLabel}</span>${ffbGearBtn(si)}</div>
               </div>
               <div id="sp03-body"></div>`;
             renderSP03Body(oIdx, si, currentSp);
@@ -4000,7 +4254,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           document.getElementById('od-step-body').innerHTML = `
             <div class="od-step-heading">
               <div class="od-step-heading-name">${sp.id} · ${sp.label}</div>
-              <div style="display:flex;align-items:center;gap:8px">${stepOwnerChip(si,o)}<span class="od-step-status">${statusLabel}</span></div>
+              <div style="display:flex;align-items:center;gap:8px">${stepOwnerChip(si,o)}<span class="od-step-status">${statusLabel}</span>${ffbGearBtn(si)}</div>
             </div>
             ${sp01CompBar}
             ${scGatewayHtml}
@@ -4015,6 +4269,405 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             </div>
             ${advanceBtnHtml}`;
         }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // Form Builder — dynamic process fields per SP stage / sub-status
+        // Backend: BE-039/BE-040 (tables), BE-049 (schema + values endpoints), BE-050 (document upload endpoints)
+        // Editor is a popup, visible only for role management/admin + Admin mode.
+        // ═══════════════════════════════════════════════════════════════════════
+        const FFB_TYPES = [
+          { type:'heading',   icon:'H',  label:'Heading',    grp:'Layout' },
+          { type:'info',      icon:'ℹ',  label:'Info text',  grp:'Layout' },
+          { type:'text',      icon:'T',  label:'Text',       grp:'Input'  },
+          { type:'textarea',  icon:'¶',  label:'Text area',  grp:'Input'  },
+          { type:'number',    icon:'#',  label:'Number',     grp:'Input'  },
+          { type:'url',       icon:'🔗', label:'URL',        grp:'Input'  },
+          { type:'date',      icon:'📅', label:'Date',       grp:'Date'   },
+          { type:'daterange', icon:'↔',  label:'Date range', grp:'Date'   },
+          { type:'checkbox',  icon:'☑',  label:'Checkbox',   grp:'Choice' },
+          { type:'checklist', icon:'☰',  label:'Checklist',  grp:'Choice' },
+          { type:'select',    icon:'▾',  label:'Dropdown',   grp:'Choice' },
+          { type:'person',    icon:'👤', label:'Person',     grp:'Other'  },
+          { type:'approval',  icon:'✔',  label:'Approval',   grp:'Other'  },
+          { type:'file',      icon:'📎', label:'Documents',  grp:'Other'  },
+        ];
+        const FFB_TYPE_MAP = Object.fromEntries(FFB_TYPES.map(t => [t.type, t]));
+        const FFB_NEEDS_OPTIONS = ['select','checklist'];
+        const FFB_NO_VALUE = ['heading','info'];
+        const FFB_MAX_FIELDS = 60;
+        const ffbEsc  = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const ffbSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,50) || 'field';
+        const FFB_CACHE = { schemas:{}, users:null };
+        const FFB = { si:-1, stage:'', sub:'_all', fields:[], sel:-1, dirty:false, preview:false, loadErr:'', drag:null };
+        let FFB_MOUNT = 0;
+        let FFB_ORD = { oid:'', values:{}, fields:[] };
+        const FFB_TIMERS = {};
+
+        // Header button (shown via CSS only for management/admin + Admin mode)
+        function ffbGearBtn(si){
+          return `<button class="ffb-gear-btn" type="button" title="Edit form fields of this step" onclick="openFieldEditor(${si})">⚙ Fields</button>`;
+        }
+        function ffbAllowed(){ return ['management','admin'].includes(DEV_ROLE) && !!window.ADMIN_MODE; }
+        function ffbOrderId(o){ return o.id || o.order_id || o.seq; }
+
+        async function ffbFetchSchema(stage, sub){
+          const k = stage + '|' + sub;
+          if(FFB_CACHE.schemas[k]) return FFB_CACHE.schemas[k];
+          const r = await api(`/process/fields?stage=${encodeURIComponent(stage)}&sub_status=${encodeURIComponent(sub)}`);
+          const f = (r && (r.fields || (r.schema && r.schema.fields))) || [];
+          FFB_CACHE.schemas[k] = f;
+          return f;
+        }
+        async function ffbFetchUsers(){
+          if(FFB_CACHE.users) return FFB_CACHE.users;
+          try {
+            const r = await api('/users');
+            const list = Array.isArray(r) ? r : (r.items || r.users || []);
+            FFB_CACHE.users = list.map(u => ({ id: u.id || u.user_id || u.email, name: u.full_name || u.name || u.email })).filter(u => u.name);
+          } catch(e){ FFB_CACHE.users = []; }
+          return FFB_CACHE.users;
+        }
+
+        // ── Field renderer (used by order form AND editor preview) ────────────
+        function ffbFieldHtml(f, val, ctx){
+          ctx = ctx || {};
+          const dis = ctx.preview ? ' disabled' : '';
+          const k = ffbEsc(f.key);
+          const lbl = ffbEsc(f.label);
+          if(f.type === 'heading') return `<div class="ffb-o-heading ffb-o-full">${lbl}</div>`;
+          if(f.type === 'info')    return `<div class="ffb-o-info ffb-o-full">${lbl}</div>`;
+          const req = f.required ? '<span class="ffb-req">*</span>' : '';
+          const help = f.help ? `<div class="ffb-o-help">${ffbEsc(f.help)}</div>` : '';
+          let inner = '';
+          const set = (expr) => ctx.preview ? '' : `onchange="ffbOrd.set('${k}', ${expr})"`;
+          switch(f.type){
+            case 'text':     inner = `<input class="ffb-o-inp" type="text" value="${ffbEsc(val||'')}"${dis} ${set('this.value')}>`; break;
+            case 'url':      inner = `<div class="ffb-o-urlrow"><input class="ffb-o-inp" type="url" placeholder="https://" value="${ffbEsc(val||'')}"${dis} ${set('this.value')}>${val ? `<a class="ffb-o-open" href="${ffbEsc(val)}" target="_blank" rel="noopener" title="Open link">↗</a>` : ''}</div>`; break;
+            case 'textarea': inner = `<textarea class="ffb-o-inp" rows="3"${dis} ${set('this.value')}>${ffbEsc(val||'')}</textarea>`; break;
+            case 'number':   inner = `<input class="ffb-o-inp" type="number" step="any" value="${ffbEsc(val==null?'':val)}"${dis} ${set("this.value===''?null:Number(this.value)")}>`; break;
+            case 'date':     inner = `<input class="ffb-o-inp" type="date" value="${ffbEsc(val||'')}"${dis} ${set('this.value')}>`; break;
+            case 'daterange': {
+              const v = (val && typeof val === 'object') ? val : {};
+              inner = `<div class="ffb-o-range"><input class="ffb-o-inp" type="date" value="${ffbEsc(v.start||'')}"${dis} ${ctx.preview?'':`onchange="ffbOrd.range('${k}','start',this.value)"`}><span>→</span><input class="ffb-o-inp" type="date" value="${ffbEsc(v.end||'')}"${dis} ${ctx.preview?'':`onchange="ffbOrd.range('${k}','end',this.value)"`}></div>`;
+              break;
+            }
+            case 'checkbox':
+              return `<div class="ffb-o-field"><label class="ffb-o-check"><input type="checkbox" ${val?'checked':''}${dis} ${set('this.checked')}><span>${lbl}${req}</span></label>${help}</div>`;
+            case 'checklist': {
+              const sel = Array.isArray(val) ? val : [];
+              inner = `<div class="ffb-o-list">${(f.options||[]).map((op,i) => `<label class="ffb-o-check"><input type="checkbox" ${sel.includes(op)?'checked':''}${dis} ${ctx.preview?'':`onchange="ffbOrd.toggle('${k}',${i},this.checked)"`}><span>${ffbEsc(op)}</span></label>`).join('') || '<span class="ffb-o-help">No options defined</span>'}</div>`;
+              break;
+            }
+            case 'select':
+              inner = `<select class="ffb-o-inp"${dis} ${set('this.value')}><option value="">—</option>${(f.options||[]).map(op => `<option value="${ffbEsc(op)}" ${val===op?'selected':''}>${ffbEsc(op)}</option>`).join('')}</select>`;
+              break;
+            case 'person': {
+              const users = FFB_CACHE.users || [];
+              const cur = (val && typeof val === 'object') ? val : {};
+              if(users.length && !ctx.preview){
+                inner = `<select class="ffb-o-inp" onchange="ffbOrd.person('${k}', this.value)"><option value="">—</option>${users.map(u => `<option value="${ffbEsc(u.id)}" ${String(cur.user_id)===String(u.id)?'selected':''}>${ffbEsc(u.name)}</option>`).join('')}</select>`;
+              } else {
+                inner = `<input class="ffb-o-inp" type="text" placeholder="Name" value="${ffbEsc(cur.name||'')}"${dis} ${ctx.preview?'':`onchange="ffbOrd.personName('${k}', this.value)"`}>`;
+              }
+              break;
+            }
+            case 'approval': {
+              const a = (val && typeof val === 'object' && val.approved_at) ? val : null;
+              inner = a
+                ? `<div class="ffb-o-appr ffb-o-appr--ok">✔ Approved by <b>${ffbEsc(a.approved_by||'—')}</b> · ${ffbEsc(String(a.approved_at).replace('T',' ').slice(0,16))}</div>`
+                : `<div class="ffb-o-appr"><button type="button" class="ffb-o-btn"${dis} ${ctx.preview?'':`onclick="ffbOrd.approve('${k}')"`}>Approve</button><span class="ffb-o-help">Not approved yet</span></div>`;
+              break;
+            }
+            case 'file': {
+              const files = Array.isArray(val) ? val : [];
+              inner = `<div class="ffb-o-files">${files.map(fl => `<div class="ffb-o-file"><span class="ffb-o-fname" ${ctx.preview?'':`onclick="ffbOrd.download('${ffbEsc(fl.id)}','${ffbEsc(fl.name)}')"`} title="Download">📄 ${ffbEsc(fl.name)}</span><span class="ffb-o-fsize">${fl.size ? Math.max(1, Math.round(fl.size/1024)) + ' KB' : ''}</span>${ctx.preview?'':`<button type="button" class="ffb-o-x" title="Remove" onclick="ffbOrd.removeFile('${k}','${ffbEsc(fl.id)}')">✕</button>`}</div>`).join('')}
+                <label class="ffb-o-upload${ctx.preview?' is-dis':''}">＋ Upload document<input type="file" multiple style="display:none"${dis} ${ctx.preview?'':`onchange="ffbOrd.upload('${k}', this)"`}></label></div>`;
+              break;
+            }
+            default: inner = `<input class="ffb-o-inp" type="text" value="${ffbEsc(val||'')}"${dis}>`;
+          }
+          const wide = (f.type==='textarea'||f.type==='checklist'||f.type==='file'||f.type==='approval') ? ' ffb-o-full' : '';
+          return `<div class="ffb-o-field${wide}"><div class="ffb-o-label">${lbl}${req}</div>${inner}${help}</div>`;
+        }
+
+        // ── Order side: load schema + values, render, autosave ───────────────
+        window.mountDynamicFields = async function(oIdx, si){
+          const body = document.getElementById('od-step-body');
+          const o = (typeof MOCK !== 'undefined') ? MOCK[oIdx] : null;
+          const sp = PROCESS_STEPS[si];
+          if(!body || !o || !sp) return;
+          const sub = window._activeSubStatus || '_all';
+          let box = document.getElementById('od-dyn-fields');
+          if(!box){
+            box = document.createElement('div');
+            box.id = 'od-dyn-fields';
+            const h = body.querySelector('.od-step-heading');
+            if(h) h.insertAdjacentElement('afterend', box); else body.prepend(box);
+          }
+          const token = ++FFB_MOUNT;
+          let fields = [];
+          try { fields = await ffbFetchSchema(sp.id, sub); } catch(e){ fields = []; }
+          if(token !== FFB_MOUNT || !box.isConnected) return;
+          if(!fields.length){ box.innerHTML = ''; return; }
+          const oid = ffbOrderId(o);
+          let values = {};
+          try { const r = await api(`/orders/${encodeURIComponent(oid)}/field-values`); values = (r && r.values) || {}; } catch(e){}
+          if(fields.some(f => f.type === 'person')) await ffbFetchUsers();
+          if(token !== FFB_MOUNT || !box.isConnected) return;
+          FFB_ORD = { oid, values, fields };
+          box.innerHTML = `<div class="od-section-label">Custom Fields</div>
+            <div class="ffb-o-grid">${fields.map(f => ffbFieldHtml(f, values[f.key], {})).join('')}</div>`;
+        };
+
+        window.ffbOrd = {
+          set(key, val){
+            const oid = FFB_ORD.oid;
+            FFB_ORD.values[key] = val;
+            clearTimeout(FFB_TIMERS[key]);
+            FFB_TIMERS[key] = setTimeout(() => this.flush(oid, key, val), 400);
+          },
+          async flush(oid, key, val){
+            try { await api(`/orders/${encodeURIComponent(oid)}/field-values`, { method:'PUT', body: JSON.stringify({ values: { [key]: val } }) }); }
+            catch(e){ showToast('Could not save field: ' + e.message); }
+          },
+          range(key, part, v){
+            const cur = Object.assign({ start:'', end:'' }, (FFB_ORD.values[key] && typeof FFB_ORD.values[key] === 'object') ? FFB_ORD.values[key] : {});
+            cur[part] = v; this.set(key, cur);
+          },
+          toggle(key, i, checked){
+            const f = FFB_ORD.fields.find(x => x.key === key); if(!f) return;
+            const op = (f.options||[])[i];
+            const cur = Array.isArray(FFB_ORD.values[key]) ? FFB_ORD.values[key].slice() : [];
+            const next = checked ? Array.from(new Set(cur.concat(op))) : cur.filter(x => x !== op);
+            this.set(key, next);
+          },
+          person(key, uid){
+            const u = (FFB_CACHE.users||[]).find(x => String(x.id) === String(uid));
+            this.set(key, u ? { user_id: u.id, name: u.name } : null);
+          },
+          personName(key, name){ this.set(key, name ? { name } : null); },
+          async approve(key){
+            try {
+              await api(`/orders/${encodeURIComponent(FFB_ORD.oid)}/field-values`, { method:'PUT', body: JSON.stringify({ values: { [key]: { approve: true } } }) });
+              window.mountDynamicFields(currentOrderIdx, viewingStepIdx);
+              showToast('Approved', 'success');
+            } catch(e){ showToast('Approval failed: ' + e.message); }
+          },
+          async upload(key, input){
+            const files = Array.from(input.files || []); if(!files.length) return;
+            const oid = FFB_ORD.oid;
+            const list = Array.isArray(FFB_ORD.values[key]) ? FFB_ORD.values[key].slice() : [];
+            for(const file of files){
+              if(file.size > 25*1024*1024){ showToast(file.name + ' is larger than 25 MB'); continue; }
+              const fd = new FormData(); fd.append('file', file); fd.append('field_key', key);
+              try {
+                const r = await api(`/orders/${encodeURIComponent(oid)}/field-files`, { method:'POST', body: fd });
+                list.push({ id: r.id, name: r.filename || file.name, size: r.size || file.size });
+              } catch(e){ showToast('Upload failed: ' + e.message); }
+            }
+            this.set(key, list);
+            window.mountDynamicFields(currentOrderIdx, viewingStepIdx);
+          },
+          async download(fid, name){
+            try {
+              const res = await api(`/orders/${encodeURIComponent(FFB_ORD.oid)}/field-files/${encodeURIComponent(fid)}`, { raw:true });
+              const blob = await res.blob();
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a'); a.href = url; a.download = name || 'document';
+              document.body.appendChild(a); a.click(); a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 4000);
+            } catch(e){ showToast('Download failed: ' + e.message); }
+          },
+          async removeFile(key, fid){
+            if(!confirm('Remove this document?')) return;
+            try { await api(`/orders/${encodeURIComponent(FFB_ORD.oid)}/field-files/${encodeURIComponent(fid)}`, { method:'DELETE', raw:true }); } catch(e){ showToast('Remove failed: ' + e.message); return; }
+            const list = (FFB_ORD.values[key] || []).filter(x => String(x.id) !== String(fid));
+            this.set(key, list);
+            window.mountDynamicFields(currentOrderIdx, viewingStepIdx);
+          }
+        };
+
+        // ── Editor popup ─────────────────────────────────────────────────────
+        window.openFieldEditor = async function(si){
+          if(!ffbAllowed()){ showToast('Only management can edit form fields'); return; }
+          const sp = PROCESS_STEPS[si]; if(!sp) return;
+          const grp = SP_GROUPS[si];
+          const subKeys = grp ? grp.statuses.map(s => s.key) : [];
+          FFB.si = si; FFB.stage = sp.id;
+          FFB.sub = subKeys.includes(window._activeSubStatus) ? window._activeSubStatus : '_all';
+          FFB.sel = -1; FFB.dirty = false; FFB.preview = false; FFB.loadErr = '';
+          document.getElementById('ffb-title').textContent = `Edit fields — ${sp.id} · ${sp.label}`;
+          const subSel = document.getElementById('ffb-sub');
+          subSel.innerHTML = `<option value="_all">All sub-statuses of ${ffbEsc(sp.id)}</option>` +
+            (grp ? grp.statuses.map(s => `<option value="${ffbEsc(s.key)}">${ffbEsc(s.label)}</option>`).join('') : '');
+          subSel.value = FFB.sub;
+          document.getElementById('ffb-overlay').classList.add('open');
+          document.addEventListener('keydown', ffbKey);
+          await ffb.load();
+        };
+        function ffbKey(e){ if(e.key === 'Escape') ffb.close(); }
+
+        window.ffb = {
+          async load(){
+            FFB.fields = []; FFB.loadErr = '';
+            document.getElementById('ffb-list').innerHTML = '<div class="ffb-empty">Loading…</div>';
+            try {
+              const r = await api(`/process/fields?stage=${encodeURIComponent(FFB.stage)}&sub_status=${encodeURIComponent(FFB.sub)}`);
+              const arr = (r && (r.fields || (r.schema && r.schema.fields))) || [];
+              FFB.fields = arr.map(f => Object.assign({ required:false, help:'', options:[] }, f));
+            } catch(e){
+              FFB.loadErr = (e && e.status === 404) ? 'Backend endpoint not available yet (tickets BE-039, BE-049). You can design fields, saving works once it is deployed.' : ('Could not load fields: ' + (e.message || e));
+            }
+            FFB.sel = FFB.fields.length ? 0 : -1; FFB.dirty = false;
+            this.render();
+          },
+          async changeSub(v){
+            if(FFB.dirty && !confirm('Discard unsaved changes?')){ document.getElementById('ffb-sub').value = FFB.sub; return; }
+            FFB.sub = v; await this.load();
+          },
+          close(force){
+            if(!force && FFB.dirty && !confirm('Discard unsaved changes?')) return;
+            document.getElementById('ffb-overlay').classList.remove('open');
+            document.removeEventListener('keydown', ffbKey);
+          },
+          render(){ this.renderPalette(); this.renderList(); this.renderProps(); },
+          renderPalette(){
+            const groups = {};
+            FFB_TYPES.forEach(t => (groups[t.grp] = groups[t.grp] || []).push(t));
+            document.getElementById('ffb-palette').innerHTML = Object.keys(groups).map(g =>
+              `<div class="ffb-pal-grp">${g}</div>` + groups[g].map(t =>
+                `<div class="ffb-pal-item" draggable="true" ondragstart="ffb.dragStart(event,'new','${t.type}')" ondragend="ffb.dragEnd()" onclick="ffb.add('${t.type}')" title="Click or drag into the form"><span class="ffb-pal-ic">${t.icon}</span>${t.label}</div>`).join('')).join('');
+          },
+          renderList(){
+            const list = document.getElementById('ffb-list');
+            const banner = FFB.loadErr ? `<div class="ffb-banner">${ffbEsc(FFB.loadErr)}</div>` : '';
+            if(FFB.preview){
+              list.innerHTML = banner + `<div class="ffb-o-grid ffb-prev">${FFB.fields.map(f => ffbFieldHtml(f, undefined, { preview:true })).join('') || '<div class="ffb-empty">No fields yet</div>'}</div>`;
+            } else if(!FFB.fields.length){
+              list.innerHTML = banner + `<div class="ffb-empty ffb-drop-empty" ondragover="ffb.over(event)" ondragleave="ffb.leave(event)" ondrop="ffb.dropAt(event,-1)">Drag field types here<br><span>or click a type on the left</span></div>`;
+            } else {
+              list.innerHTML = banner + FFB.fields.map((f,i) => {
+                const t = FFB_TYPE_MAP[f.type] || { icon:'?', label:f.type };
+                return `<div class="ffb-row${i===FFB.sel?' sel':''}" draggable="true" ondragstart="ffb.dragStart(event,'move',${i})" ondragover="ffb.over(event)" ondragleave="ffb.leave(event)" ondrop="ffb.dropAt(event,${i})" ondragend="ffb.dragEnd()" onclick="ffb.select(${i})">
+                  <span class="ffb-handle" title="Drag to reorder">⋮⋮</span>
+                  <span class="ffb-row-ic">${t.icon}</span>
+                  <span class="ffb-row-main"><span class="ffb-row-label">${ffbEsc(f.label) || '<i>Untitled</i>'}${f.required?'<span class="ffb-req">*</span>':''}</span><span class="ffb-row-meta">${t.label} · ${ffbEsc(f.key)}</span></span>
+                  <span class="ffb-row-act"><button type="button" title="Duplicate" onclick="event.stopPropagation();ffb.dup(${i})">⧉</button><button type="button" title="Delete" onclick="event.stopPropagation();ffb.del(${i})">🗑</button></span>
+                </div>`; }).join('') +
+                `<div class="ffb-tail" ondragover="ffb.over(event)" ondragleave="ffb.leave(event)" ondrop="ffb.dropAt(event,-1)">Drop here to add at the end</div>`;
+            }
+            document.getElementById('ffb-prev-btn').textContent = FFB.preview ? 'Back to editor' : 'Preview';
+            document.getElementById('ffb-count').textContent = FFB.fields.length + ' field' + (FFB.fields.length===1?'':'s') + (FFB.dirty ? ' · unsaved changes' : '');
+          },
+          renderProps(){
+            const p = document.getElementById('ffb-props');
+            const f = FFB.fields[FFB.sel];
+            if(!f || FFB.preview){ p.innerHTML = '<div class="ffb-empty">Select a field to edit its properties</div>'; return; }
+            const t = FFB_TYPE_MAP[f.type] || { label:f.type, icon:'?' };
+            const isLayout = FFB_NO_VALUE.includes(f.type);
+            p.innerHTML = `<div class="ffb-p-type">${t.icon} ${t.label}</div>
+              <label class="ffb-p-lbl">${f.type==='info' ? 'Text' : f.type==='heading' ? 'Heading' : 'Label'}</label>
+              ${f.type==='info' ? `<textarea class="ffb-p-inp" rows="4" oninput="ffb.prop('label',this.value)">${ffbEsc(f.label)}</textarea>`
+                                : `<input class="ffb-p-inp" type="text" value="${ffbEsc(f.label)}" oninput="ffb.prop('label',this.value)">`}
+              <label class="ffb-p-lbl">Key <span>(stored with the order)</span></label>
+              <input class="ffb-p-inp" id="ffb-p-key" type="text" value="${ffbEsc(f.key)}" oninput="ffb.prop('key',this.value)">
+              ${isLayout ? '' : `<label class="ffb-p-chk"><input type="checkbox" ${f.required?'checked':''} onchange="ffb.prop('required',this.checked)"> Required</label>
+              <label class="ffb-p-lbl">Help text</label>
+              <input class="ffb-p-inp" type="text" value="${ffbEsc(f.help||'')}" oninput="ffb.prop('help',this.value)">`}
+              ${FFB_NEEDS_OPTIONS.includes(f.type) ? `<label class="ffb-p-lbl">Options <span>(one per line)</span></label>
+              <textarea class="ffb-p-inp" rows="6" oninput="ffb.prop('options',this.value)">${ffbEsc((f.options||[]).join('\n'))}</textarea>` : ''}
+              ${f.type==='approval' ? '<div class="ffb-p-note">Approver and time are recorded by the server.</div>' : ''}
+              ${f.type==='file' ? '<div class="ffb-p-note">Users can upload and download documents here (max 25 MB each).</div>' : ''}`;
+          },
+          prop(name, v){
+            const f = FFB.fields[FFB.sel]; if(!f) return;
+            if(name === 'options'){ f.options = String(v).split('\n').map(s => s.trim()).filter(Boolean); }
+            else if(name === 'key'){ f.key = ffbSlug(v); f._keyAuto = false; }
+            else { f[name] = v; }
+            if(name === 'label' && f._keyAuto){
+              f.key = this.uniqueKey(ffbSlug(v), FFB.sel);
+              const ki = document.getElementById('ffb-p-key'); if(ki) ki.value = f.key;
+            }
+            FFB.dirty = true;
+            this.renderList(); // keep focus in the property panel
+          },
+          uniqueKey(base, ignoreIdx){
+            let k = base, n = 2;
+            const used = FFB.fields.map((f,i) => i === ignoreIdx ? null : f.key);
+            while(used.includes(k)) k = base + '_' + (n++);
+            return k;
+          },
+          add(type, at){
+            if(FFB.fields.length >= FFB_MAX_FIELDS){ showToast('Maximum ' + FFB_MAX_FIELDS + ' fields per form'); return; }
+            const t = FFB_TYPE_MAP[type]; if(!t) return;
+            const label = t.label;
+            const f = { key: this.uniqueKey(ffbSlug(label), -1), type, label, required:false, help:'', options: FFB_NEEDS_OPTIONS.includes(type) ? ['Option 1','Option 2'] : [], _keyAuto:true };
+            if(at == null || at < 0 || at > FFB.fields.length) at = FFB.fields.length;
+            FFB.fields.splice(at, 0, f);
+            FFB.sel = at; FFB.dirty = true; this.render();
+          },
+          dup(i){
+            const src = FFB.fields[i]; if(!src || FFB.fields.length >= FFB_MAX_FIELDS) return;
+            const c = JSON.parse(JSON.stringify(src)); c.key = this.uniqueKey(src.key, -1); c.label = src.label + ' (copy)'; delete c._keyAuto;
+            FFB.fields.splice(i+1, 0, c); FFB.sel = i+1; FFB.dirty = true; this.render();
+          },
+          del(i){
+            if(!confirm('Delete this field? Values already entered on orders are kept but no longer shown.')) return;
+            FFB.fields.splice(i,1); FFB.sel = Math.min(FFB.sel, FFB.fields.length-1); FFB.dirty = true; this.render();
+          },
+          select(i){ FFB.sel = i; this.render(); },
+          togglePreview(){ FFB.preview = !FFB.preview; this.render(); },
+          // drag & drop
+          dragStart(e, kind, val){
+            FFB.drag = { kind, val };
+            try { e.dataTransfer.setData('text/plain', kind + ':' + val); e.dataTransfer.effectAllowed = 'copyMove'; } catch(_){}
+          },
+          dragEnd(){ FFB.drag = null; document.querySelectorAll('.ffb-over').forEach(x => x.classList.remove('ffb-over')); },
+          over(e){ e.preventDefault(); e.currentTarget.classList.add('ffb-over'); },
+          leave(e){ e.currentTarget.classList.remove('ffb-over'); },
+          dropAt(e, idx){
+            e.preventDefault(); e.stopPropagation();
+            const d = FFB.drag; this.dragEnd(); if(!d) return;
+            if(d.kind === 'new'){ this.add(d.val, idx); return; }
+            const from = Number(d.val); if(isNaN(from)) return;
+            let to = idx < 0 ? FFB.fields.length : idx;
+            if(from === to || from + 1 === to) return;
+            const [m] = FFB.fields.splice(from, 1);
+            if(from < to) to--;
+            FFB.fields.splice(to, 0, m);
+            FFB.sel = to; FFB.dirty = true; this.render();
+          },
+          validate(){
+            const errs = []; const seen = {};
+            FFB.fields.forEach((f,i) => {
+              const n = i + 1;
+              if(!String(f.label||'').trim()) errs.push(`Field ${n}: label is required`);
+              if(!/^[a-z][a-z0-9_]*$/.test(f.key||'')) errs.push(`Field ${n}: key must be snake_case (letters, digits, underscore)`);
+              if(seen[f.key]) errs.push(`Field ${n}: key "${f.key}" is used twice`); seen[f.key] = true;
+              if(FFB_NEEDS_OPTIONS.includes(f.type) && !(f.options||[]).length) errs.push(`Field ${n}: add at least one option`);
+            });
+            return errs;
+          },
+          async save(){
+            const errs = this.validate();
+            if(errs.length){ showToast(errs[0]); return; }
+            const clean = FFB.fields.map(f => {
+              const o = { key:f.key, type:f.type, label:String(f.label).trim(), required: !!f.required, help: f.help || '', options: FFB_NEEDS_OPTIONS.includes(f.type) ? f.options : [] };
+              return o;
+            });
+            const btn = document.getElementById('ffb-save-btn'); btn.disabled = true;
+            try {
+              await api(`/process/fields?stage=${encodeURIComponent(FFB.stage)}&sub_status=${encodeURIComponent(FFB.sub)}`, { method:'PUT', body: JSON.stringify({ fields: clean }) });
+              FFB_CACHE.schemas = {};
+              FFB.dirty = false; FFB.loadErr = '';
+              showToast('Form fields saved', 'success');
+              this.close(true);
+              if(typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0) window.mountDynamicFields(currentOrderIdx, viewingStepIdx);
+            } catch(e){
+              showToast('Save failed: ' + (e.message || e));
+            } finally { btn.disabled = false; }
+          }
+        };
 
         // ── SP-02 collapsible process body ───────────────────────────────────────
         const SP02_SECTIONS = [
@@ -4233,6 +4886,41 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               ]
             );
           }
+        };
+
+        // ── Contact Log helper (TRAINER_SELECTION) ───────────────────────────
+        window.sp02UpdateContactLog = function(seq, idx, field, value){
+          const sd = getStageData(seq,'TRAINER_SELECTION');
+          const log = sd.contactLog || [
+            {date:'',type:'initial',   label:'Initial enquiry email sent',   done:false,note:''},
+            {date:'',type:'followup48',label:'48h follow-up email (no reply)',done:false,note:''},
+            {date:'',type:'deadline24',label:'24h deadline email',           done:false,note:''},
+            {date:'',type:'call',      label:'Phone call attempt',           done:false,note:''},
+          ];
+          if(log[idx]) log[idx][field] = value;
+          setStageField(seq,'TRAINER_SELECTION','contactLog', log);
+        };
+
+        // ── Candidate scoring helper (BR-059) ────────────────────────────────
+        window.sp02SetCandidateScore = function(seq, cid, field, value){
+          const sd = getStageData(seq,'CANDIDATES_IDENTIFIED');
+          if(!sd.scoring) sd.scoring = {};
+          if(!sd.scoring[cid]) sd.scoring[cid] = {};
+          sd.scoring[cid][field] = value;
+          setStageField(seq,'CANDIDATES_IDENTIFIED','scoring', sd.scoring);
+          // Re-render the section body to update totals & ranking display
+          const bodyEl = document.getElementById('sp02sec_CANDIDATES_IDENTIFIED')
+            ? document.getElementById('sp02sec_CANDIDATES_IDENTIFIED').querySelector('.sp02-section-body')
+            : null;
+          if(bodyEl && typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0){
+            const o = MOCK[currentOrderIdx];
+            if(o) bodyEl.innerHTML = renderSP02SectionBody(currentOrderIdx,'CANDIDATES_IDENTIFIED',0,o.status);
+          }
+        };
+
+        // ── Generic status advance ─────────────────────────────────────────────
+        window.sp02AdvanceStatus = function(oIdx, seq, targetStatus){
+          advanceOrderStatus(oIdx, targetStatus);
         };
 
         // ── Alignment Call helpers ────────────────────────────────────────────
@@ -4477,12 +5165,48 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   onchange="setStageField('${o.seq}','TRAINER_SELECTION','followupNotes',this.value)">${sd.followupNotes||''}</textarea>
               `);
 
+            // ── Contact Log — email escalation chain ─────────────────────
+            const contactLog = sd.contactLog || [
+              {date:'', type:'initial', label:'Initial enquiry email sent', done:false, note:''},
+              {date:'', type:'followup48', label:'48h follow-up email (no reply)', done:false, note:''},
+              {date:'', type:'deadline24', label:'24h deadline email', done:false, note:''},
+              {date:'', type:'call', label:'Phone call attempt', done:false, note:''},
+            ];
+            const contactLogHtml = `
+              <div style="margin-bottom:14px;padding:14px 16px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px">
+                <div style="font-size:11px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">📋 Contact Log — Escalation Chain</div>
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  ${contactLog.map((entry,i)=>`
+                  <div style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;background:${entry.done?'rgba(34,197,94,.07)':'rgba(255,255,255,.03)'};border:1px solid ${entry.done?'rgba(34,197,94,.2)':'var(--border)'};border-radius:6px">
+                    <input type="checkbox" ${entry.done?'checked':''} style="margin-top:3px;flex-shrink:0"
+                      onchange="sp02UpdateContactLog('${o.seq}',${i},'done',this.checked)">
+                    <div style="flex:1;min-width:0">
+                      <div style="font-size:12px;color:var(--fg);font-weight:${entry.done?'400':'500'};${entry.done?'text-decoration:line-through;color:var(--fg3)':''}">${entry.label}</div>
+                      <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
+                        <input style="padding:2px 6px;background:transparent;border:1px solid var(--border);border-radius:4px;color:var(--fg);font-size:11px;width:120px"
+                          type="date" value="${entry.date||''}"
+                          onchange="sp02UpdateContactLog('${o.seq}',${i},'date',this.value)"
+                          placeholder="Date">
+                        <input class="sp02-inline-input" style="flex:1;min-width:120px;padding:2px 6px;font-size:11px"
+                          placeholder="Note / outcome…"
+                          value="${entry.note||''}"
+                          onchange="sp02UpdateContactLog('${o.seq}',${i},'note',this.value)">
+                      </div>
+                    </div>
+                  </div>`).join('')}
+                </div>
+                <div style="margin-top:8px">
+                  <button class="sp02-agent-btn" onclick="alert('Agent: draft escalation email — coming soon')">⚡ Draft Escalation Email</button>
+                </div>
+              </div>`;
+
             // ── Preferred trainer selection block ─────────────────────────
             const pt = sd.preferredTrainer || '';
             const opt2 = sd.trainerOpt2 || '';
             const opt3 = sd.trainerOpt3 || '';
 
             return `${tasksHtml}
+              ${contactLogHtml}
               <div class="sp02-decision">
                 <div class="sp02-decision-label">Trainer Selection &amp; Decision</div>
 
@@ -4618,23 +5342,138 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           // ── CANDIDATES_IDENTIFIED ─────────────────────────────────────────────
           if(statusKey === 'CANDIDATES_IDENTIFIED'){
             const candidates = getStageData(o.seq,'TRAINER_RECRUITMENT').candidates || [
-              {id:'c1',name:'Max Gruber',  rate:'€850/day', status:'ok',  skills:['Python','ML','Berlin']},
-              {id:'c2',name:'Sarah Koch',  rate:'€720/day', status:'ok',  skills:['Python','Data','Remote']},
-              {id:'c3',name:'David Brandt',rate:'€780/day', status:'new', skills:['Python','Analytics']},
+              {id:'c1',name:'Max Gruber',  rate:850, status:'ok',  skills:['Python','ML','Berlin']},
+              {id:'c2',name:'Sarah Koch',  rate:720, status:'ok',  skills:['Python','Data','Remote']},
+              {id:'c3',name:'David Brandt',rate:780, status:'new', skills:['Python','Analytics']},
             ];
             const shortlisted = candidates.filter(c=>c.status!=='reject');
-            const compTable = `<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:14px">
-              ${shortlisted.map(c=>`
-                <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(255,255,255,.04);border-radius:6px;border:1px solid ${sd.selectedCandidate===c.id?'rgba(99,102,241,.5)':'var(--border)'}">
-                  <input type="radio" name="selcand_${o.seq}" value="${c.id}" ${sd.selectedCandidate===c.id?'checked':''}
-                    onchange="setStageField('${o.seq}','CANDIDATES_IDENTIFIED','selectedCandidate','${c.id}');document.getElementById('selcand_name_${o.seq}').value='${c.name}'">
-                  <div style="font-weight:600;color:var(--fg);flex:1">${c.name}</div>
-                  <div style="color:#22c55e;font-weight:600">${c.rate}</div>
-                  <div>${c.skills.map(s=>`<span class="sp02-cand-chip">${s}</span>`).join(' ')}</div>
-                </div>`).join('')}
-            </div>`;
 
-            // Simple approval thread
+            // BR-059 Scoring weights
+            const SCORE_CRITERIA = [
+              {key:'scoreDomain',   label:'Domain Expertise',         w:0.30},
+              {key:'scoreProfExp',  label:'Professional Experience',  w:0.20},
+              {key:'scoreProjExp',  label:'Project Experience',       w:0.15},
+              {key:'scoreTrainer',  label:'Trainer Experience',       w:0.15},
+              {key:'scoreAvail',    label:'Availability',             w:0.10},
+              {key:'scorePrice',    label:'Price',                    w:0.10},
+            ];
+
+            // Must-have checklist keys
+            const MUST_HAVES = [
+              {key:'mhNda',    label:'NDA / data processing agreement'},
+              {key:'mhCert',   label:'Required certification / qualification'},
+              {key:'mhLang',   label:'Language fluency (DE / EN)'},
+              {key:'mhDates',  label:'Available for training dates'},
+              {key:'mhBudget', label:'Rate within budget'},
+            ];
+
+            // Scoring state per candidate
+            const scoring = sd.scoring || {};
+
+            // Calculate weighted total for a candidate
+            const calcTotal = (cid) => {
+              const s = scoring[cid] || {};
+              return SCORE_CRITERIA.reduce((sum,c) => sum + (parseFloat(s[c.key])||0)*c.w, 0);
+            };
+
+            // Auto-ranking by score (or override)
+            const ranked = [...shortlisted]
+              .map(c => ({ ...c, total: scoring[c.id]?.overrideRank ? parseFloat(scoring[c.id].overrideRank) : calcTotal(c.id) }))
+              .sort((a,b) => b.total - a.total);
+
+            const rankLabel = (i) => i===0?'🥇 1st':i===1?'🥈 2nd':i===2?'🥉 3rd':`Reserve ${i-2}`;
+
+            // Scoring table per candidate
+            const scoringHtml = shortlisted.map(c => {
+              const s = scoring[c.id] || {};
+              const total = calcTotal(c.id);
+              const rIdx = ranked.findIndex(r=>r.id===c.id);
+              const isSelected = sd.selectedCandidate === c.id;
+              return `
+              <div style="border:1px solid ${isSelected?'rgba(99,102,241,.5)':'var(--border)'};border-radius:8px;overflow:hidden;margin-bottom:12px">
+                <!-- Candidate header -->
+                <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:${isSelected?'rgba(99,102,241,.12)':'rgba(255,255,255,.04)'}">
+                  <input type="radio" name="selcand_${o.seq}" value="${c.id}" ${isSelected?'checked':''}
+                    onchange="setStageField('${o.seq}','CANDIDATES_IDENTIFIED','selectedCandidate','${c.id}');document.getElementById('selcand_name_${o.seq}').value='${c.name}'">
+                  <div style="font-weight:700;color:var(--fg);flex:1;font-size:13px">${c.name}</div>
+                  <span style="font-size:11px;color:var(--fg3);background:rgba(255,255,255,.06);padding:2px 7px;border-radius:10px">${rankLabel(rIdx)}</span>
+                  <span style="font-size:12px;font-weight:700;color:${total>=3.5?'#22c55e':total>=2.5?'#fbbf24':'#f87171'}">${total?total.toFixed(1):'-'}/5</span>
+                  <div>${(c.skills||[]).map(s=>`<span class="sp02-cand-chip">${s}</span>`).join(' ')}</div>
+                </div>
+
+                <div style="padding:10px 14px">
+                  <!-- Must-have checklist -->
+                  <div style="font-size:10px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Must-Have Criteria</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:12px">
+                    ${MUST_HAVES.map(mh=>{
+                      const val = s[mh.key];
+                      return `<label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--fg2);cursor:pointer;white-space:nowrap">
+                        <input type="checkbox" ${val?'checked':''}
+                          onchange="sp02SetCandidateScore('${o.seq}','${c.id}','${mh.key}',this.checked)">
+                        ${mh.label}
+                      </label>`;
+                    }).join('')}
+                  </div>
+
+                  <!-- Scoring grid BR-059 -->
+                  <div style="font-size:10px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Scoring (1–5) · Weighted</div>
+                  <div style="display:grid;grid-template-columns:1fr;gap:5px;margin-bottom:10px">
+                    ${SCORE_CRITERIA.map(cr=>{
+                      const v = parseFloat(s[cr.key])||0;
+                      return `<div style="display:flex;align-items:center;gap:8px">
+                        <span style="font-size:11px;color:var(--fg2);flex:1;min-width:0">${cr.label} <span style="color:var(--fg3)">(${Math.round(cr.w*100)}%)</span></span>
+                        <div style="display:flex;gap:3px">
+                          ${[1,2,3,4,5].map(n=>`<button onclick="sp02SetCandidateScore('${o.seq}','${c.id}','${cr.key}',${n});this.closest('.sp02-section-body').querySelectorAll('[data-score-refresh]').forEach(el=>{try{el.dispatchEvent(new Event('score-refresh'))}catch(e){}})"
+                            style="width:22px;height:22px;border-radius:4px;border:1px solid ${v>=n?'rgba(99,102,241,.6)':'var(--border)'};background:${v>=n?'rgba(99,102,241,.25)':'transparent'};color:${v>=n?'#a5b4fc':'var(--fg3)'};font-size:11px;font-weight:600;cursor:pointer;line-height:1">${n}</button>`).join('')}
+                        </div>
+                        <span style="font-size:11px;color:var(--fg3);min-width:28px;text-align:right">${v?`${(v*cr.w).toFixed(2)}`:'-'}</span>
+                      </div>`;
+                    }).join('')}
+                  </div>
+
+                  <!-- Total + override -->
+                  <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(255,255,255,.04);border-radius:6px;border:1px solid var(--border)">
+                    <span style="font-size:12px;color:var(--fg2);flex:1">Weighted Total</span>
+                    <span style="font-size:14px;font-weight:700;color:${total>=3.5?'#22c55e':total>=2.5?'#fbbf24':'#f87171'}">${total?total.toFixed(2):'—'}</span>
+                    <span style="font-size:11px;color:var(--fg3)">/ 5.00</span>
+                    <input style="width:52px;padding:3px 6px;background:transparent;border:1px solid var(--border);border-radius:4px;color:var(--fg);font-size:11px;text-align:center"
+                      placeholder="Override" title="Coordinator rank override (1=best)"
+                      value="${s.overrideRank||''}"
+                      onchange="sp02SetCandidateScore('${o.seq}','${c.id}','overrideRank',this.value||null)"
+                      title="Manual rank override (overrides auto-score sort)">
+                    <span style="font-size:10px;color:var(--fg3)">override</span>
+                  </div>
+
+                  <!-- Rate -->
+                  <div style="margin-top:8px;display:flex;align-items:center;gap:8px">
+                    <span style="font-size:11px;color:var(--fg3)">€/day:</span>
+                    <input style="width:80px;padding:3px 6px;background:transparent;border:1px solid var(--border);border-radius:4px;color:#22c55e;font-size:12px;font-weight:600"
+                      value="${s.rate||c.rate||''}"
+                      placeholder="Rate"
+                      onchange="sp02SetCandidateScore('${o.seq}','${c.id}','rate',this.value)">
+                    <span style="font-size:11px;color:var(--fg3)">📧 Rate email ref:</span>
+                    <input class="sp02-inline-input" style="flex:1"
+                      value="${s.rateRef||''}"
+                      placeholder="Email subject or link…"
+                      onchange="sp02SetCandidateScore('${o.seq}','${c.id}','rateRef',this.value)">
+                  </div>
+                </div>
+              </div>`;
+            }).join('');
+
+            // Ranking summary
+            const rankingSummaryHtml = `
+              <div style="margin-bottom:14px;padding:10px 14px;background:rgba(255,255,255,.03);border-radius:8px;border:1px solid var(--border)">
+                <div style="font-size:10px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">📊 Auto-Ranking (by weighted score)</div>
+                ${ranked.map((c,i)=>`
+                  <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:${i<ranked.length-1?'1px solid rgba(255,255,255,.05)':'none'}">
+                    <span style="font-size:12px;min-width:60px">${rankLabel(i)}</span>
+                    <span style="font-size:12px;font-weight:600;color:var(--fg);flex:1">${c.name}</span>
+                    <span style="font-size:12px;font-weight:700;color:${c.total>=3.5?'#22c55e':c.total>=2.5?'#fbbf24':'#f87171'}">${c.total?c.total.toFixed(2):'—'}</span>
+                  </div>`).join('')}
+              </div>`;
+
+            // Approval thread
             const thread = sd.approvalThread || [
               {user:'Christian H.', time:'17:12', msg:'Preference for Sarah Koch — good price/quality ratio, remote works for us.', role:'coord'},
             ];
@@ -4648,10 +5487,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               </div>`).join('');
 
             return `
-              <div style="font-size:11px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Candidate comparison</div>
-              ${compTable}
+              <!-- Section header -->
+              <div style="font-size:11px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Candidate Scoring &amp; Match (BR-059)</div>
+              <div style="font-size:11px;color:var(--fg3);margin-bottom:14px">Score each candidate 1–5 per criterion · Weights: Domain 30% · Prof.Exp 20% · Proj.Exp 15% · Trainer 15% · Avail 10% · Price 10%</div>
 
-              <div style="font-size:11px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Team decision &amp; discussion</div>
+              ${scoringHtml}
+              ${rankingSummaryHtml}
+
+              <!-- Team decision thread -->
+              <div style="font-size:11px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Team Decision &amp; Discussion</div>
               <div style="padding:10px 12px;background:rgba(255,255,255,.03);border-radius:6px;border:1px solid var(--border);margin-bottom:8px;min-height:48px">
                 ${threadHtml || '<div style="font-size:12px;color:var(--fg3)">No discussion yet.</div>'}
               </div>
@@ -4660,41 +5504,30 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 <button class="sp02-agent-btn" onclick="sp02AddApprovalMsg('${o.seq}',document.getElementById('ci_msg_${o.seq}').value)">Post</button>
               </div>
 
-              <div style="font-size:11px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Selected trainer &amp; agreed rate</div>
-              <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+              <!-- Selected trainer & agreed rate -->
+              <div style="font-size:11px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Selected Trainer &amp; Agreed Rate</div>
+              <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
                 <input id="selcand_name_${o.seq}" class="sp02-inline-input" style="flex:1;min-width:140px"
                   placeholder="Trainer name" value="${sd.selectedCandidateName||''}"
                   onchange="setStageField('${o.seq}','CANDIDATES_IDENTIFIED','selectedCandidateName',this.value)">
-                <input class="sp02-inline-input" style="width:120px"
+                <input class="sp02-inline-input" style="width:130px"
                   placeholder="Agreed rate (€/day)" value="${sd.agreedRate||''}"
                   onchange="setStageField('${o.seq}','CANDIDATES_IDENTIFIED','agreedRate',this.value)">
               </div>
-              <div style="font-size:11px;color:var(--fg3);margin-bottom:4px">📧 Rate agreement email reference</div>
-              <input class="sp02-inline-input" placeholder="Email subject or link (auto-populated from Gmail — coming soon)"
-                value="${sd.rateEmailRef||''}"
-                onchange="setStageField('${o.seq}','CANDIDATES_IDENTIFIED','rateEmailRef',this.value)"
-                style="margin-bottom:12px">
 
+              <!-- Onboarding -->
               <div style="padding:10px 12px;background:rgba(255,255,255,.04);border-radius:6px;border:1px solid var(--border);margin-bottom:14px">
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:${sd.onboardingInitiated?'10px':'0'}">
                   <input type="checkbox" id="ci_onboard_${o.seq}" ${sd.onboardingInitiated?'checked':''}
                     onchange="setStageField('${o.seq}','CANDIDATES_IDENTIFIED','onboardingInitiated',this.checked);this.closest('div[style]').querySelector('.sp02-onboard-extra').style.display=this.checked?'block':'none'">
                   <label for="ci_onboard_${o.seq}" style="font-size:12px;color:var(--fg);cursor:pointer">
-                    Trainer onboarding initiated <span style="color:var(--fg3)">(only if new trainer)</span>
+                    New trainer — schedule onboarding sessions
                   </label>
                 </div>
                 <div class="sp02-onboard-extra" style="display:${sd.onboardingInitiated?'block':'none'}">
-                  <div style="font-size:11px;color:var(--fg3);margin-bottom:6px">📅 Google Calendar — Onboarding appointment</div>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-                    <input class="sp02-inline-input" style="flex:1;min-width:160px"
-                      placeholder="Onboarding date/time (e.g. 2026-12-02 10:00)"
-                      value="${sd.onboardingDate||''}"
-                      onchange="setStageField('${o.seq}','CANDIDATES_IDENTIFIED','onboardingDate',this.value)">
-                    <button class="sp02-agent-btn" onclick="alert('Agent: creates Google Calendar event for onboarding — coming soon')">📅 Create Calendar Event</button>
-                  </div>
-                  ${sd.onboardingCalLink ? `<div style="margin-top:6px;font-size:11px"><a href="${sd.onboardingCalLink}" target="_blank" style="color:#a5b4fc">📅 Calendar event created ↗</a></div>` : ''}
-                  <textarea class="sp02-comment" style="margin-top:8px;min-height:44px"
-                    placeholder="Onboarding notes — what needs to be prepared, who is involved…"
+                  <div style="font-size:11px;color:var(--fg3);margin-bottom:6px">📅 Get-together &amp; Onboarding → continue in <strong style="color:#a5b4fc">Recruitment Done</strong> stage</div>
+                  <textarea class="sp02-comment" style="margin-top:4px;min-height:44px"
+                    placeholder="Quick note — initial impression, special requirements, preferred contact channel…"
                     onchange="setStageField('${o.seq}','CANDIDATES_IDENTIFIED','onboardingNotes',this.value)">${sd.onboardingNotes||''}</textarea>
                 </div>
               </div>
@@ -4706,10 +5539,117 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   Push to Next Stage →
                 </button>
                 <div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">
-                  Rate &amp; trainer confirmed → <strong style="color:#a5b4fc">Recruitment Done</strong>
+                  Trainer selected &amp; rate agreed → <strong style="color:#a5b4fc">Recruitment Done</strong>
                 </div>
               </div>`;
 
+          }
+
+          // ── RECRUITMENT_DONE ──────────────────────────────────────────────────
+          if(statusKey === 'RECRUITMENT_DONE'){
+            const rdSd = sd;
+
+            const session1Items = [
+              {key:'s1Intro',    label:'Introduction call held with trainer'},
+              {key:'s1Agenda',   label:'Training topic & scope reviewed together'},
+              {key:'s1Rate',     label:'Rate and payment terms confirmed'},
+              {key:'s1Avail',    label:'Availability for all training dates confirmed'},
+              {key:'s1CommChan', label:'Preferred communication channel agreed (Email / Slack / WhatsApp)'},
+            ];
+
+            const session2Items = [
+              {key:'s2Nda',      label:'NDA signed'},
+              {key:'s2Avv',      label:'AVV (Auftragsverarbeitungsvertrag) signed'},
+              {key:'s2Policy',   label:'NobleProg Code of Conduct accepted'},
+              {key:'s2Complaint',label:'Complaint & escalation procedure explained'},
+              {key:'s2Travel',   label:'Travel & expense policy explained'},
+              {key:'s2Invoice',  label:'Invoice template + expense report template provided'},
+              {key:'s2DaDesktop',label:'DA Desktop intro done (dadesktop.de)'},
+              {key:'s2TestRun',  label:'Test run / trial session completed'},
+              {key:'s2HrPortal', label:'Trainer account created on hr.nobleprog.com'},
+            ];
+
+            const checkItem = (key, label) => {
+              const v = rdSd[key];
+              return `<div style="display:flex;align-items:flex-start;gap:10px;padding:7px 10px;background:rgba(255,255,255,.03);border-radius:5px;border:1px solid ${v?'rgba(34,197,94,.25)':'var(--border)'};margin-bottom:5px">
+                <input type="checkbox" id="rd_${key}_${o.seq}" ${v?'checked':''} style="margin-top:2px;flex-shrink:0"
+                  onchange="setStageField('${o.seq}','RECRUITMENT_DONE','${key}',this.checked)">
+                <label for="rd_${key}_${o.seq}" style="font-size:12px;color:${v?'var(--fg)':'var(--fg2)'};cursor:pointer;${v?'text-decoration:line-through;color:var(--fg3)':''}">${label}</label>
+              </div>`;
+            };
+
+            const s1Done = session1Items.filter(i=>rdSd[i.key]).length;
+            const s2Done = session2Items.filter(i=>rdSd[i.key]).length;
+
+            return `
+              <!-- Session 1: Get-together -->
+              <div style="margin-bottom:16px;padding:14px 16px;background:rgba(99,102,241,.06);border:1px solid rgba(99,102,241,.2);border-radius:8px">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+                  <div style="font-size:11px;font-weight:700;color:#a5b4fc;text-transform:uppercase;letter-spacing:.5px">📞 Session 1 — Get-together Call</div>
+                  <span style="font-size:11px;font-weight:600;color:${s1Done===session1Items.length?'#22c55e':'var(--fg3)'}">${s1Done}/${session1Items.length}</span>
+                </div>
+                <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center">
+                  <input class="sp02-inline-input" style="flex:1" placeholder="Call date/time (e.g. 2026-12-05 11:00)"
+                    value="${rdSd.s1Date||''}"
+                    onchange="setStageField('${o.seq}','RECRUITMENT_DONE','s1Date',this.value)">
+                  <button class="sp02-agent-btn" onclick="alert('Agent: schedule Get-together call — coming soon')">📅 Schedule</button>
+                </div>
+                ${session1Items.map(i=>checkItem(i.key,i.label)).join('')}
+                <textarea class="sp02-comment" style="margin-top:8px;min-height:50px"
+                  placeholder="Get-together notes — impressions, agreements, open questions…"
+                  onchange="setStageField('${o.seq}','RECRUITMENT_DONE','s1Notes',this.value)">${rdSd.s1Notes||''}</textarea>
+              </div>
+
+              <!-- Session 2: Onboarding (new trainers only) -->
+              <div style="margin-bottom:16px;padding:14px 16px;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2);border-radius:8px">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+                  <div style="font-size:11px;font-weight:700;color:#fbbf24;text-transform:uppercase;letter-spacing:.5px">🎓 Session 2 — Onboarding</div>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--fg3);cursor:pointer">
+                      <input type="checkbox" ${rdSd.newTrainer?'checked':''} onchange="setStageField('${o.seq}','RECRUITMENT_DONE','newTrainer',this.checked);this.closest('.sp02-section-body').querySelector('.rd-onboard-body').style.display=this.checked?'block':'none'">
+                      New trainer
+                    </label>
+                    <span style="font-size:11px;font-weight:600;color:${s2Done===session2Items.length?'#22c55e':'var(--fg3)'}">${s2Done}/${session2Items.length}</span>
+                  </div>
+                </div>
+                <div class="rd-onboard-body" style="display:${rdSd.newTrainer?'block':'none'}">
+                  <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center">
+                    <input class="sp02-inline-input" style="flex:1" placeholder="Onboarding date/time"
+                      value="${rdSd.s2Date||''}"
+                      onchange="setStageField('${o.seq}','RECRUITMENT_DONE','s2Date',this.value)">
+                    <button class="sp02-agent-btn" onclick="alert('Agent: schedule Onboarding session — coming soon')">📅 Schedule</button>
+                  </div>
+                  ${session2Items.map(i=>checkItem(i.key,i.label)).join('')}
+                  <textarea class="sp02-comment" style="margin-top:8px;min-height:50px"
+                    placeholder="Onboarding notes — DA Desktop setup, special tools, follow-ups needed…"
+                    onchange="setStageField('${o.seq}','RECRUITMENT_DONE','s2Notes',this.value)">${rdSd.s2Notes||''}</textarea>
+                </div>
+                ${!rdSd.newTrainer?`<div style="font-size:12px;color:var(--fg3);margin-top:4px">Enable "New trainer" to track onboarding steps.</div>`:''}
+              </div>
+
+              <!-- Talent Pool -->
+              <div style="margin-bottom:16px;padding:12px 14px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px">
+                <div style="font-size:11px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">🌐 Talent Pool</div>
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+                  <input type="checkbox" id="rd_talentpool_${o.seq}" ${rdSd.addedToTalentPool?'checked':''}
+                    onchange="setStageField('${o.seq}','RECRUITMENT_DONE','addedToTalentPool',this.checked)">
+                  <label for="rd_talentpool_${o.seq}" style="font-size:12px;cursor:pointer">Trainer profile added / updated in HR Portal (hr.nobleprog.com)</label>
+                </div>
+                <input class="sp02-inline-input" placeholder="Profile link on HR portal…"
+                  value="${rdSd.hrProfileLink||''}"
+                  onchange="setStageField('${o.seq}','RECRUITMENT_DONE','hrProfileLink',this.value)">
+              </div>
+
+              <div class="sp02-decision" style="margin-top:14px">
+                <div class="sp02-decision-label">Decision</div>
+                <button class="sp02-advance-primary" style="width:100%;justify-content:center;display:flex;align-items:center;gap:8px;font-size:14px"
+                  onclick="sp02AdvanceStatus(${oIdx},'${o.seq}','ALIGNMENT_CALL')">
+                  Push to Alignment Call →
+                </button>
+                <div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">
+                  Get-together done + onboarding complete → <strong style="color:#a5b4fc">Alignment Call</strong>
+                </div>
+              </div>`;
           }
 
           // ── ALIGNMENT_CALL ────────────────────────────────────────────────────
@@ -5181,6 +6121,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           renderSlaTimeline(idx);
           renderRibbon(idx);
           renderStammdaten(idx);
+          renderSubStatusTabs(viewingStepIdx);
           renderStepBody(idx, viewingStepIdx);
 
           // Render status bar
@@ -5751,6 +6692,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           document.querySelectorAll('.od-tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
           // costs-open layout flag (Revenue Planning tab)
           document.getElementById('od-layout').classList.toggle('costs-open', tab==='costs');
+          // Sub-status tabs only visible in overview (SP-process) mode
+          const ssWrap = document.getElementById('od-substatus-wrap');
+          if(ssWrap) ssWrap.style.display = tab==='overview' ? '' : 'none';
           // Show/hide all body panels
           const ALL_TABS = ['overview','insights','emails','costs','liquidity','enquiry','activities','comments','files','booking','planning','delivery','recruitment'];
           ALL_TABS.forEach(t=>{
@@ -6943,6 +7887,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             btn.title = 'Admin Mode — reveal edit & permission controls';
           }
           // Show/hide the Board Admin tab on cockpit
+          document.body.classList.toggle('role-mgmt', ['management','admin'].includes(DEV_ROLE));
           const ckAdmTab = document.getElementById('ck-tab-admin');
           if (ckAdmTab) ckAdmTab.style.display = ADMIN_MODE ? '' : 'none';
           // If admin panel is active but mode turned off, switch to overview
@@ -7026,6 +7971,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           DEV_ROLE = ROLE_ACCESS_MAP[r] || r;
           // Store original extended role for board config
           window._devRoleKey = r;
+          document.body.classList.toggle('role-mgmt', ['management','admin'].includes(DEV_ROLE));
           updateRoleUI();
           applyNavAccess();
           // Re-render costs if that tab is currently open
@@ -7043,6 +7989,17 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               b.classList.toggle('active', b.dataset.view === CK_VIEW));
             if(typeof renderDeptSubtabs === 'function') renderDeptSubtabs();
             if(typeof renderBoard === 'function' && typeof CK_LOADED !== 'undefined' && CK_LOADED) renderBoard();
+          }
+          // Update dev role badge in topbar
+          const badge = document.getElementById('dev-role-badge');
+          if(badge){
+            const ROLE_LABEL = {
+              management:'Management', head_of_delivery:'Head of Delivery',
+              coord_manager:'Coord. Manager', coordination:'Coordinator',
+              sales_manager:'Sales Manager', sales:'Sales',
+              finance:'Finance', recruitment:'Recruitment', admin:'Admin', system:'System'
+            };
+            badge.textContent = ROLE_LABEL[r] || r;
           }
         }
 
@@ -10680,6 +11637,7 @@ const CONFIG = {
 async function api(path, opts = {}) {
   const url = CONFIG.apiBase + path;
   const headers = { 'Content-Type': 'application/json', ...(CONFIG.authToken ? { Authorization: `Bearer ${CONFIG.authToken}` } : {}), ...opts.headers };
+  if (opts.body instanceof FormData) delete headers['Content-Type']; // browser sets multipart boundary
   const res = await fetch(url, { ...opts, headers });
   if (res.status === 401) {
     // Token abgelaufen oder ungültig → auto-logout
@@ -10697,6 +11655,7 @@ async function api(path, opts = {}) {
     err.status = res.status;
     throw err;
   }
+  if (opts.raw) return res; // caller handles blobs / empty bodies
   return res.json();
 }
 
@@ -12354,8 +13313,8 @@ async function loadCockpitBoard() {
   const body = document.getElementById('ck-board-body');
   if (body) body.innerHTML = '<div style="color:var(--fg3);padding:32px;text-align:center;font-size:13px">Loading tasks…</div>';
   try {
-    const r = await api('/tasks');
-    CK_TASKS = r?.items || r?.data || (Array.isArray(r) ? r : []);
+    const r = await api('/users/me/tasks?limit=200');
+    CK_TASKS = r?.tasks || r?.items || r?.data || (Array.isArray(r) ? r : []);
     if (!CK_TASKS.length) throw new Error('empty'); // fall through to mock
   } catch {
     CK_TASKS = CK_MOCK_TASKS; // mock until BE endpoint exists
@@ -12374,10 +13333,21 @@ function ckGetGrouped() {
     || (t.assignee||'').toLowerCase().includes(CK_SEARCH)
     || (t.order_id||'').toLowerCase().includes(CK_SEARCH));
 
-  // Mine view: filter to current user (by initials match in assignee)
+  // Mine view: in dev mode show tasks for the simulated role's dept; in prod filter by current user
   if (CK_VIEW === 'mine') {
-    const me = window._currentUser?.full_name?.split(' ').map(s=>s[0]).join('').toUpperCase() || '';
-    tasks = tasks.filter(t => !t.assignee || me.length < 2 || t.assignee.toUpperCase().includes(me));
+    const devKey = window._devRoleKey || '';
+    const devCfg = (typeof ROLE_BOARD_CONFIG !== 'undefined' && devKey) ? ROLE_BOARD_CONFIG[devKey] : null;
+    if (devCfg && devCfg.dept) {
+      // Dev mode: show dept tasks as "mine" (since we have no per-user mock data)
+      tasks = tasks.filter(t => (t.dept || 'General') === devCfg.dept);
+    } else if (devKey === 'coordination' || devKey === 'coord_manager') {
+      // Coordination has no fixed dept filter — show Coordination dept tasks
+      tasks = tasks.filter(t => t.dept === 'Coordination');
+    } else {
+      // Prod: filter by actual logged-in user initials
+      const me = window._currentUser?.full_name?.split(' ').map(s=>s[0]).join('').toUpperCase() || '';
+      tasks = tasks.filter(t => !t.assignee || me.length < 2 || t.assignee.toUpperCase().includes(me));
+    }
   }
 
   // Department filter (from subtabs or auto-set for non-management users)
@@ -16812,6 +17782,28 @@ function fmtDate(d) {
     <div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px">
       <button class="btn btn-sm btn-secondary" onclick="closeNewTaskDialog()">Cancel</button>
       <button class="btn btn-sm btn-primary" onclick="submitNewTask()">Create Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Form Builder popup (management only) ─────────────────────────────── -->
+<div id="ffb-overlay" onclick="if(event.target===this)ffb.close()">
+  <div class="ffb-modal" role="dialog" aria-modal="true" aria-labelledby="ffb-title">
+    <div class="ffb-head">
+      <h3 id="ffb-title">Edit fields</h3>
+      <select id="ffb-sub" onchange="ffb.changeSub(this.value)" title="Sub-status these fields belong to"></select>
+      <button class="ffb-x" type="button" onclick="ffb.close()" title="Close">✕</button>
+    </div>
+    <div class="ffb-body">
+      <div class="ffb-col" id="ffb-palette"></div>
+      <div class="ffb-col" id="ffb-list" ondragover="event.preventDefault()" ondrop="ffb.dropAt(event,-1)"></div>
+      <div class="ffb-col" id="ffb-props"></div>
+    </div>
+    <div class="ffb-foot">
+      <span class="ffb-count" id="ffb-count"></span>
+      <button class="ffb-btn" type="button" id="ffb-prev-btn" onclick="ffb.togglePreview()">Preview</button>
+      <button class="ffb-btn" type="button" onclick="ffb.close()">Cancel</button>
+      <button class="ffb-btn primary" type="button" id="ffb-save-btn" onclick="ffb.save()">Save fields</button>
     </div>
   </div>
 </div>

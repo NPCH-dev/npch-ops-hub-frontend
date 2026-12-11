@@ -53,6 +53,47 @@ API-URL kann in Einstellungen (`#settings`) überschrieben werden (gespeichert i
 | `#settings` | Einstellungen + Profil | Layout ✅ / API ⏳ |
 | `#approvals` | Freigaben | Layout ✅ / API ⏳ |
 
+## Design Guidelines — Orders Modul (`#orders`)
+
+### Layout-Struktur Order-Detail-Panel (verbindlich)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ Order #XXXXX · Kundenname                    [✏️] [🗑] [✕] │
+│ SP-0X · Status Label                                        │
+├─────────────────────────────────────────────────────────────┤
+│ STAMMDATEN                                                   │
+│ Customer | Entity | Region | Key Contact | Trainer          │
+│ Sales Owner | Coordinator | Order Date | Value | …          │
+├─────────────────────────────────────────────────────────────┤
+│ ORDER-NAVIGATION (zwischen Stammdaten und SP-Stepper)       │
+│ Overview | Sales | Coordination | Recruitment | Finance     │
+│                    Activities | Comments | Files | Emails | AI │
+├─────────────────────────────────────────────────────────────┤
+│ SP-STEPPER / RIBBON BAR                                     │
+│ 01·BOOKING ── 02·PLANNING ── 03·CONFIRM ── 04·ORDER        │
+│ ── 05·DELIVERY ── 06·INVOICE ── 07·CLOSEOUT ── 08·COMPLETE │
+├─────────────────────────────────────────────────────────────┤
+│ SUB-STATUS TABS (alle Stati des aktuell aktiven SP-Stages)  │
+│ z.B. SP-01: [Booking Received] [Sales Confirmed] [On Hold]  │
+│ z.B. SP-06: [Training Done] [Invoice Created] [Invoice Sent]│
+│             [Partial Payment] [Full Payment Done]            │
+├─────────────────────────────────────────────────────────────┤
+│ CONTENT des ausgewählten Sub-Status-Tabs                    │
+│ (Felder, Tasks, Gateway-Actions, Checkboxen etc.)           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Regeln:
+- **Sub-Status Tabs zeigen IMMER ALLE möglichen Stati des jeweiligen SP-Stages** — nicht nur die bereits erreichten (Option B)
+- **SP-Stepper-Klick** → wechselt aktiven SP-Stage → Sub-Status Tabs aktualisieren sich auf die Stati dieses Stages
+- **Sub-Status Tab-Klick** → zeigt Content/Felder/Actions des jeweiligen Sub-Status
+- **Aktiver Tab** beim Öffnen: der aktuelle Status des Auftrags (aus `order.status`)
+- **Order-Navigation** (Overview|Sales|…) liegt IMMER zwischen Stammdaten und SP-Stepper — nicht darunter
+- Diese Struktur gilt für alle Ansichten im Orders-Modul
+
+---
+
 ## Orders-Seite (`#orders`) — aktueller Stand (Stand: 2026-11-19)
 
 **Layout:** HubSpot-Style Master-Detail — linke Tabelle (52 Aufträge live), rechtes Panel mit:
