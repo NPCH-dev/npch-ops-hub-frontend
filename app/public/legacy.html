@@ -2551,6 +2551,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .od-step-heading-name { font-size:14px; font-weight:600; color:var(--fg); }
         .od-step-status { font-size:11px; color:var(--fg3); }
         /* ── Form Builder (management only) ───────────────────────────────── */
+        .bk-retrigger { display:none !important; }
+        body.admin-mode.role-mgmt .bk-retrigger { display:inline-block !important; }
         .ffb-gear-btn { display:none !important; align-items:center; gap:4px; font-size:11px; font-weight:600; padding:3px 9px; border-radius:6px; cursor:pointer; color:#a5b4fc; background:rgba(99,102,241,.12); border:1px dashed rgba(99,102,241,.45); font-family:inherit; }
         .ffb-gear-btn:hover { background:rgba(99,102,241,.22); color:#c7d2fe; }
         body.admin-mode.role-mgmt .ffb-gear-btn { display:inline-flex !important; }
@@ -18191,7 +18193,8 @@ async function loadApprovals() {
             <span style="font-size:12px;color:var(--fg3);margin-left:auto">${r.extra.bookingRef || ''}</span>
           </div>
           <div style="color:var(--fg2);font-size:12px;margin-bottom:4px">${r.training_title || ''} · requested by ${r.extra.approval.by || 'sales'} · ${String(r.extra.approval.at || '').slice(0,10)}</div>
-          ${r.extra.amountNum ? `<div style="font-size:13px;font-weight:600;color:var(--accent);margin-bottom:8px">${fmtEur(r.extra.amountNum)}</div>` : ''}
+          ${r.extra.amountNum ? `<div style="font-size:13px;font-weight:600;color:var(--accent);margin-bottom:4px">${fmtEur(r.extra.amountNum)}</div>` : ''}
+          <div style="font-size:12px;color:var(--fg2);margin-bottom:8px;line-height:1.5">${r.extra.offerNumber ? 'Offer ' + r.extra.offerNumber + (r.extra.offerFile ? ' · ' + r.extra.offerFile : '') : 'No offer found yet'}<br>Payment terms: ${r.extra.paymentTerms || '—'}${r.extra.sales ? '<br>Sales owner: ' + r.extra.sales : ''}${r.extra.simulated ? '<br><em>Simulated re-trigger</em>' : ''}<br><span style="color:var(--fg3)">Please confirm offer and payment terms from sales before approving.</span></div>
           <div style="display:flex;gap:8px">
             <button class="btn btn-primary btn-sm" onclick="decideOrderCandidate('${r.id}','approved')">✅ Approve</button>
             <button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red)" onclick="decideOrderCandidate('${r.id}','rejected')">✗ Reject</button>
@@ -18388,7 +18391,7 @@ async function loadBookings(skipSync) {
       const val = b.total_price != null ? Number(b.total_price).toLocaleString('de-DE', { style:'currency', currency: b.currency || 'EUR', maximumFractionDigits:0 }) : '—';
       const owner = b.sales_owner_email ? esc(b.sales_owner_email.split('@')[0].replace('.', ' ')) : '—';
       const ord = byMsg[b.message_id];
-      const action = ord ? '<span class="badge badge-green">Order created</span>' : `<button class="btn-secondary" style="padding:3px 10px;font-size:11px" onclick="createOrderFromBooking('${esc(b.message_id)}')">Create order</button>`;
+      const action = ord ? '<span class="badge badge-green">Order created</span>' : `<button class="btn-secondary" style="padding:3px 10px;font-size:11px" onclick="createOrderFromBooking('${esc(b.message_id)}')">Create order</button>` + `<button class="btn-secondary bk-retrigger" style="padding:3px 10px;font-size:11px;margin-left:6px" title="Admin: run the booking workflow again for this booking (simulation)" onclick="retriggerBooking('${esc(b.message_id)}', this)">↻ Re-trigger</button>`;
       return `<tr>
         <td><strong>${esc(b.booking_ref) || '—'}</strong></td>
         <td>${d ? fmtDate(d) : '—'}</td>
@@ -18408,6 +18411,18 @@ async function loadBookings(skipSync) {
   }
 }
 
+window.retriggerBooking = async function(messageId, btn){
+  const tok = (typeof CONFIG !== 'undefined' && CONFIG.authToken) || '';
+  if(!tok){ showToast('Not signed in'); return; }
+  if(btn){ btn.disabled = true; btn.textContent = '…'; }
+  try {
+    const r = await fetch('https://hel1-n8n.npch-nobleprog.com/webhook/npch-booking-retrigger-7c41e9a2d58b4f03b6a19e2c5d8f7a40', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + tok }, body: JSON.stringify({ force_message_id: messageId }) });
+    if(!r.ok) throw new Error('n8n returned ' + r.status);
+    showToast('Booking workflow triggered, a new order candidate appears under Approvals in about a minute', 'success');
+    setTimeout(() => { try { loadBookings(true); } catch(e){} }, 20000);
+  } catch(e){ showToast('Re-trigger failed: ' + e.message); }
+  finally { if(btn){ btn.disabled = false; btn.textContent = '↻ Re-trigger'; } }
+};
 window.createOrderFromBooking = async function(messageId){
   try { navigate('orders'); } catch(e) {}
   await new Promise(r => setTimeout(r, 400));
