@@ -7682,7 +7682,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const mailMap = new Map();
           (st.list || []).forEach(m => { if(!hidden.has(m.id)) mailMap.set(m.id, m); });
           linked.forEach((m, id) => mailMap.set(id, m));
-          const mails = [...mailMap.values()].map(m => ({ id:'mail:'+m.id, type:'email', _mail:m, ts:m.date, author:m.from }));
+          const thr = new Map();
+          mailMap.forEach(m => { const k = m.threadId || m.id; if(!thr.has(k)) thr.set(k, []); thr.get(k).push(m); });
+          const mails = [...thr.entries()].map(([k, arr]) => { arr.sort((x,y) => x.date - y.date); const last = arr[arr.length-1]; return { id:'thr:'+k, type:'email', _thread:{ key:k, msgs:arr }, ts:last.date, author:last.from }; });
           if(!ftype || ftype === 'email') list = list.concat(mails);
           list.sort((a,b) => a.ts - b.ts);
 
@@ -7691,7 +7693,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
           const feedHtml = Object.entries(groups).reverse().map(([month, entries]) => `
             <div class="od-act-month">${month}</div>
-            ${entries.reverse().map(e => e._mail ? renderMailEntry(e._mail, oIdx, linked.has(e._mail.id), st) : renderActEntry(e, o.seq)).join('')}
+            ${entries.reverse().map(e => e._thread ? renderThreadEntry(e._thread, oIdx, linked, st) : renderActEntry(e, o.seq)).join('')}
           `).join('') || '<div style="text-align:center;color:var(--fg3);font-size:12px;padding:32px">No activities yet.</div>';
 
           const em = actMailTerms(o, false)[0] || '';
@@ -7707,7 +7709,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <button class="od-act-compose-btn" onclick="actMailSearch(${oIdx})">Search</button>
             </div>
             ${st.searching ? '<div style="font-size:11px;color:var(--fg3);padding:4px 2px">searching…</div>' : ''}
-            ${st.results ? '<div style="max-height:180px;overflow:auto;border:1px solid var(--border);border-radius:6px;margin-bottom:6px">' + (st.results.length ? st.results.map(m => `<div style="display:flex;gap:8px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--border);font-size:11px"><div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${smEsc(m.subject)}</b></div><div style="color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${smEsc(m.from)} · ${new Date(m.date).toLocaleDateString('en-GB')}</div></div><button class="od-act-compose-btn" onclick="actMailLink(${oIdx},'${m.id}')">Link</button></div>`).join('') : '<div style="padding:8px;font-size:11px;color:var(--fg3)">Nothing found.</div>') + '</div>' : ''}
+            ${st.results ? '<div style="max-height:180px;overflow:auto;border:1px solid var(--border);border-radius:6px;margin-bottom:6px">' + (st.results.length ? st.results.map(m => `<div title="${smEsc((m.snippet||'').slice(0,300))}" style="display:flex;gap:8px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--border);font-size:11px"><div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${smEsc(m.subject)}</b></div><div style="color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${smEsc(m.from)} · ${new Date(m.date).toLocaleDateString('en-GB')}</div></div><button class="od-act-compose-btn" onclick="actMailLink(${oIdx},'${m.id}')">Link</button></div>`).join('') : '<div style="padding:8px;font-size:11px;color:var(--fg3)">Nothing found.</div>') + '</div>' : ''}
             ${st.showHidden && hiddenCount ? '<div style="font-size:11px;padding:4px 2px;color:var(--fg3)">Removed mails: ' + [...hidden].map(id => `<a href="javascript:void(0)" onclick="actMailLink(${oIdx},'${id}')" style="color:var(--accent)">${id.slice(0,6)}… restore</a>`).join(' · ') + '</div>' : ''}`;
 
           el.innerHTML = `
@@ -7740,6 +7742,42 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
           const feed = document.getElementById('od-act-feed');
           if(feed) feed.scrollTop = feed.scrollHeight;
+        }
+
+        window.actThreadToggle = function(oIdx, key){ const o = MOCK[oIdx]; const st = window._actMails[o.seq]; st.openThread = st.openThread === key ? null : key; renderActivities(oIdx); };
+        window.actThreadUnlink = function(oIdx, key){
+          const o = MOCK[oIdx]; const st = window._actMails[o.seq] || {};
+          const ids = (st.list || []).concat(o.emailLinks || []).filter(m => (m.threadId || m.id) === key).map(m => m.id);
+          const hid = new Set(o.emailHidden || []); ids.forEach(i => hid.add(i));
+          smFieldChange(oIdx, 'emailLinks', (o.emailLinks || []).filter(m => (m.threadId || m.id) !== key));
+          smFieldChange(oIdx, 'emailHidden', [...hid]);
+          renderActivities(oIdx); showToast('Conversation removed from this order');
+        };
+        function renderThreadEntry(t, oIdx, linked, st){
+          const msgs = t.msgs; const last = msgs[msgs.length-1]; const first = msgs[0];
+          const open = st.openThread === t.key; const anyLinked = msgs.some(m => linked.has(m.id));
+          const fmt = d => new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+          const inner = open ? `<div style="margin:6px 0 0 6px;padding-left:8px;border-left:2px solid var(--border)">` + msgs.map(m => {
+              const op = st.open === m.id; const b = (st.bodies || {})[m.id];
+              return `<div style="padding:4px 0" title="${smEsc((m.snippet||'').slice(0,300))}">
+                <a href="javascript:void(0)" onclick="actMailOpen(${oIdx},'${m.id}')" style="font-size:12px;color:inherit"><b>${smEsc(m.from.replace(/<.*>/,'').trim()||m.from)}</b> · ${fmt(m.date)}</a>
+                <div style="font-size:11px;color:var(--fg3)">${smEsc((m.snippet||'').slice(0,120))}</div>
+                ${op ? `<div style="white-space:pre-wrap;font-size:12px;margin-top:4px;padding:8px;background:var(--bg2);border-radius:6px;max-height:300px;overflow:auto">${b ? smEsc(b.body||'') + ((b.attachments||[]).length ? '\n\n📎 ' + smEsc(b.attachments.join(', ')) : '') : 'loading…'}</div>` : ''}
+              </div>`; }).join('') + `</div>` : '';
+          return `<div class="od-act-entry">
+            <div class="od-act-entry-head">
+              <div class="od-act-type-icon" style="background:${ACT_TYPE_META.email.bg};color:${ACT_TYPE_META.email.color}">✉️</div>
+              <span class="od-act-type-label">Email conversation${anyLinked?' · linked':''}</span>
+              <span style="font-size:11px;color:var(--fg3);margin-left:4px">· ${msgs.length} message${msgs.length>1?'s':''}</span>
+              <span class="od-act-time">${fmt(first.date)}${msgs.length>1 ? ' – ' + fmt(last.date) : ''}</span>
+            </div>
+            <div class="od-act-body" title="${smEsc((last.snippet||'').slice(0,300))}">
+              <a href="javascript:void(0)" onclick="actThreadToggle(${oIdx},'${t.key}')" style="font-weight:600;color:inherit">${open?'▾':'▸'} ${smEsc(first.subject)}</a>
+              <div style="color:var(--fg3);font-size:11px">${smEsc((last.snippet||'').slice(0,160))}</div>
+              ${inner}
+              ${canEdit() ? `<a href="javascript:void(0)" onclick="actThreadUnlink(${oIdx},'${t.key}')" style="font-size:10px;color:#ef4444">remove from this order</a>` : ''}
+            </div>
+          </div>`;
         }
 
         function renderMailEntry(m, oIdx, isLinked, st){
