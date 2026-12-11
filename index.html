@@ -10514,6 +10514,61 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
         function fileIcon(type){ return FILE_ICONS[type] || FILE_ICONS.default; }
 
+        // ── Files tab: files live in the database (field-files), the list is kept in order.extra.files ──
+        function flFmtSize(n){ n = Number(n)||0; return n > 1048576 ? (n/1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n/1024)) + ' KB'; }
+        function flList(o, folder){
+          const out = (o.files || []).filter(f => f.folder === folder).map(f => ({ id:f.id, name:f.name, size:flFmtSize(f.size), modified:String(f.at||'').slice(0,10), owner:f.by||'', type:(String(f.name).split('.').pop()||'').toLowerCase() }));
+          if(folder === 'offers' && o.offerFileId && !(o.files||[]).some(f => f.id === o.offerFileId)){
+            out.unshift({ id:o.offerFileId, name:o.offerFile||'Offer.pdf', size:'', modified:'', owner:'Offer', type:'pdf', virtual:true });
+          }
+          return out;
+        }
+        window.flPick = function(oIdx){
+          const o = MOCK[oIdx]; if(!o) return;
+          if(!o._filesFolder || o._filesFolder === 'root'){ showToast('Choose a folder first'); return; }
+          const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true;
+          inp.onchange = () => flUpload(oIdx, inp.files); inp.click();
+        };
+        window.flUpload = async function(oIdx, fileList){
+          const o = MOCK[oIdx]; if(!o || !o.id || !fileList || !fileList.length) return;
+          const folder = o._filesFolder; if(!folder || folder === 'root'){ showToast('Choose a folder first'); return; }
+          const u = window._currentUser || {};
+          for(const f of Array.from(fileList)){
+            if(f.size > 25*1024*1024){ showToast(f.name + ' is larger than 25 MB'); continue; }
+            try {
+              const fd = new FormData(); fd.append('file', f); fd.append('field_key', 'file:' + folder);
+              const r = await api('/orders/' + encodeURIComponent(o.id) + '/field-files', { method:'POST', body: fd });
+              const list = (o.files || []).concat([{ id:r.id, name:r.filename || f.name, size:r.size || f.size, folder:folder, at:new Date().toISOString(), by:u.name || u.email || '' }]);
+              smFieldChange(oIdx, 'files', list);
+              if(folder === 'offers' && /\.pdf$/i.test(f.name) && !o.offerFileId){ o.offerFile = f.name; smFieldChange(oIdx, 'offerFileId', r.id); }
+            } catch(e){ showToast('Upload failed: ' + e.message); }
+          }
+          renderFiles(oIdx);
+        };
+        async function flBlob(o, id){
+          const res = await api('/orders/' + encodeURIComponent(o.id) + '/field-files/' + encodeURIComponent(id), { raw:true });
+          return res.blob();
+        }
+        window.flOpen = async function(oIdx, id){
+          const o = MOCK[oIdx]; if(!o) return;
+          const f = (o.files||[]).find(x => x.id === id); const name = f ? f.name : (o.offerFile || 'file');
+          if(/\.pdf$/i.test(name)) return smPdfModal(name, async () => new Blob([await flBlob(o, id)], { type:'application/pdf' }));
+          return flDownload(oIdx, id);
+        };
+        window.flDownload = async function(oIdx, id){
+          const o = MOCK[oIdx]; if(!o) return;
+          const f = (o.files||[]).find(x => x.id === id); const name = f ? f.name : (o.offerFile || 'file');
+          try { const b = await flBlob(o, id); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
+          catch(e){ showToast('Download failed: ' + e.message); }
+        };
+        window.flDelete = async function(oIdx, id){
+          const o = MOCK[oIdx]; if(!o || !confirm('Delete this file?')) return;
+          try { await api('/orders/' + encodeURIComponent(o.id) + '/field-files/' + encodeURIComponent(id), { method:'DELETE' }); }
+          catch(e){ showToast('Delete failed: ' + e.message); return; }
+          smFieldChange(oIdx, 'files', (o.files||[]).filter(x => x.id !== id));
+          if(o.offerFileId === id){ o.offerFileId = null; smFieldChange(oIdx, 'offerFileId', null); }
+          renderFiles(oIdx);
+        };
         function renderFiles(oIdx){
           const o = MOCK[oIdx];
           if(!o) return;
@@ -10528,11 +10583,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             { key:'agenda',    label:'Agenda',            icon:'📋' },
             { key:'materials', label:'Training Materials', icon:'📚' },
             { key:'contracts', label:'Contracts',          icon:'📃' },
+            { key:'offers',    label:'Contracts / Offer & PO', icon:'📑' },
             { key:'invoices',  label:'Invoices',           icon:'🧾' },
             { key:'misc',      label:'Miscellaneous',      icon:'📂' },
           ];
 
-          const mockDriveConnected = !!o._driveLinked;
+          const mockDriveConnected = !!o.driveFolderId;
 
           // Sidebar nav
           const sidebarHtml = folders.map(f=>`
@@ -10540,11 +10596,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                  onclick="filesSetFolder(${oIdx},'${f.key}')">
               <span class="fl-nav-icon">${f.icon}</span>
               <span>${f.label}</span>
-              <span class="fl-nav-count">${(FILES_MOCK[f.key]||[]).length}</span>
+              <span class="fl-nav-count">${flList(o, f.key).length}</span>
             </div>`).join('');
 
           // File list
-          const files = curFolder === 'root' ? [] : (FILES_MOCK[curFolder] || []);
+          const files = curFolder === 'root' ? [] : flList(o, curFolder);
           const folderLabel = curFolder === 'root' ? orderRef : (folders.find(f=>f.key===curFolder)||{}).label || curFolder;
 
           let filesHtml;
@@ -10552,7 +10608,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             filesHtml = `<div class="fl-empty">
               <div class="fl-empty-icon">📂</div>
               <div class="fl-empty-text">No files here yet</div>
-              <div class="fl-empty-sub">Upload files or drop them here</div>
+              <div class="fl-empty-sub">${curFolder==='root' ? 'Choose a folder on the left' : 'Upload files or drop them here'}</div>
             </div>`;
           } else {
             filesHtml = `<div class="fl-file-list">
@@ -10561,13 +10617,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               </div>
               ${files.map(f=>`
                 <div class="fl-file-row">
-                  <span class="fl-file-name"><span class="fl-file-ico">${fileIcon(f.type)}</span>${f.name}</span>
-                  <span class="fl-file-meta">${f.modified}</span>
-                  <span class="fl-file-meta">${f.size}</span>
-                  <span class="fl-file-meta">${f.owner}</span>
+                  <span class="fl-file-name"><span class="fl-file-ico">${fileIcon(f.type)}</span>${smEsc(f.name)}</span>
+                  <span class="fl-file-meta">${smEsc(f.modified)}</span>
+                  <span class="fl-file-meta">${smEsc(f.size)}</span>
+                  <span class="fl-file-meta">${smEsc(f.owner)}</span>
                   <span class="fl-file-actions">
-                    <button class="fl-btn-sm" onclick="showToast('Opening in Drive… (mock)')">Open</button>
-                    <button class="fl-btn-sm" onclick="showToast('Download started… (mock)')">↓</button>
+                    <button class="fl-btn-sm" onclick="flOpen(${oIdx},'${f.id}')">Open</button>
+                    <button class="fl-btn-sm" onclick="flDownload(${oIdx},'${f.id}')">↓</button>
+                    ${f.virtual ? '' : `<button class="fl-btn-sm" onclick="flDelete(${oIdx},'${f.id}')">✕</button>`}
                   </span>
                 </div>`).join('')}
             </div>`;
@@ -10587,16 +10644,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                   Link Existing Folder
                 </button>
-                <button class="fl-btn-outline" onclick="fileCreateDrive(${oIdx}, '${orderRef}')">
-                  <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-                  Create New Folder
-                </button>
+
               </div>
             </div>` : `
             <div class="fl-linked-bar">
               <svg width="14" height="14" fill="none" stroke="#10b981" stroke-width="2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-              <span>Linked to <strong>${orderRef}</strong> in Training Coordination Drive</span>
-              <a href="${driveRoot}" target="_blank" class="fl-open-drive">Open in Drive ↗</a>
+              <span>Linked to a Google Drive folder</span>
+              <a href="https://drive.google.com/drive/folders/${encodeURIComponent(o.driveFolderId||'')}" target="_blank" class="fl-open-drive">Open in Drive ↗</a>
               <button class="fl-unlink-btn" onclick="fileUnlinkDrive(${oIdx})">Unlink</button>
             </div>`;
 
@@ -10662,18 +10716,18 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                     <div class="fl-breadcrumb"><span onclick="filesSetFolder(${oIdx},'root')">${orderRef}</span>${curFolder!=='root'?' / '+folderLabel:''}</div>
                     <div class="fl-toolbar-title">${folderLabel}</div>
                   </div>
-                  <button class="fl-upload-btn" onclick="showToast('Upload dialog — coming once Drive is connected')">
+                  <button class="fl-upload-btn" onclick="flPick(${oIdx})">
                     <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                     Upload
                   </button>
-                  <button class="fl-btn-sm" onclick="showToast('New folder — coming once Drive is connected')">+ Folder</button>
+                  
                 </div>
                 <div class="fl-content">
                   ${filesHtml}
-                  <div class="fl-drop-zone" onclick="showToast('Upload dialog — coming once Drive is connected')">
+                  <div class="fl-drop-zone" onclick="flPick(${oIdx})" ondragover="event.preventDefault()" ondrop="event.preventDefault();flUpload(${oIdx}, event.dataTransfer.files)">
                     <div style="font-size:22px;margin-bottom:8px">⬆️</div>
                     <div class="fl-drop-label">Drop files here or <strong>click to upload</strong></div>
-                    <div style="font-size:11px;color:var(--fg3);margin-top:4px">Supports all file types · Max 100 MB per file</div>
+                    <div style="font-size:11px;color:var(--fg3);margin-top:4px">Stored in the database · Max 25 MB per file</div>
                   </div>
                 </div>
               </div>
@@ -10690,7 +10744,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         window.fileLinkDrive = function(oIdx){
           const url = prompt('Paste the Google Drive folder URL or ID:');
           if(!url || !url.trim()) return;
-          MOCK[oIdx]._driveLinked = url.trim();
+          const m = url.trim().match(/folders\/([\w-]+)/) || url.trim().match(/^([\w-]{15,})$/);
+          if(!m){ showToast('Could not read a folder ID from that link'); return; }
+          smFieldChange(oIdx, 'driveFolderId', m[1]);
           renderFiles(oIdx);
           showToast('Drive folder linked ✓');
         };
@@ -10707,7 +10763,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
         window.fileUnlinkDrive = function(oIdx){
           if(!confirm('Unlink this Drive folder? Files in Drive are not deleted.')) return;
-          MOCK[oIdx]._driveLinked = null;
+          smFieldChange(oIdx, 'driveFolderId', null);
           renderFiles(oIdx);
           showToast('Drive folder unlinked');
         };
