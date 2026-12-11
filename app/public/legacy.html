@@ -4050,7 +4050,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               if(!fields.length) return;
               const data = getStageData(o.seq, s.key);
               fields.forEach(f => {
-                const val = data[f.key] || '';
+                const val = data[f.key] || smMasterVal(o, f.key) || '';
                 const dot = f.mandatory && !val ? '<span style="color:#ef4444;margin-left:2px">*</span>' : '';
                 const fkey = `${o.seq}::${s.key}::${f.key}`;
                 const hasCmt = window.FC_STORE && (window.FC_STORE[fkey]||[]).length > 0;
@@ -8290,7 +8290,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               const data   = getStageData(o.seq, s.key);
 
               const fieldHtml = (isCur || isDone) && fields.length ? fields.map(f => {
-                const val = data[f.key] || '';
+                const val = data[f.key] || smMasterVal(o, f.key) || '';
                 const dot = f.mandatory && !val ? '<span style="color:#ef4444;margin-left:2px">*</span>' : '';
                 const fkey = `${o.seq}::${s.key}::${f.key}`;
                 const hasCmt = window.FC_STORE && (window.FC_STORE[fkey]||[]).length > 0;
