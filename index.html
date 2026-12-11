@@ -1614,8 +1614,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
   </div>
   <span id="hdr-greeting" style="font-size:13px;color:var(--fg2);white-space:nowrap;flex-shrink:0;"></span>
   <!-- Dev Role Switcher — prototype testing only -->
-  <div class="dev-role-switcher" title="Dev mode: switch role perspective for testing">
-    <span class="dev-role-label">👤 Role</span>
+  <div class="dev-role-switcher" id="dev-role-switcher" style="display:none" title="Test mode: view the app as another role (only visible to admin and management)">
+    <span class="dev-role-label">👤 View as</span>
     <select id="dev-role-select" onchange="onDevRoleChange(this.value)">
       <option value="management">Management</option>
       <option value="head_of_delivery">Head of Delivery</option>
@@ -2259,18 +2259,6 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           </select>
           <span id="ob-count" style="font-size:12px;color:var(--fg3);white-space:nowrap"></span>
           <div style="flex:1;min-width:12px"></div>
-          <div class="ob-dev-role" title="Dev mode: simulated role">
-            <span class="ob-dev-label">DEV</span>
-            <select id="ob-role-select" onchange="setDevRole(this.value)">
-              <option value="management">management</option>
-              <option value="coordination" selected>coordination</option>
-              <option value="finance">finance</option>
-              <option value="sales">sales</option>
-              <option value="recruitment">recruitment</option>
-              <option value="system">system</option>
-              <option value="admin">admin</option>
-            </select>
-          </div>
           <div id="ob-bulk-actions" style="display:none;gap:6px;align-items:center;flex-shrink:0">
             <span id="ob-sel-count" style="font-size:11px;color:var(--fg3)"></span>
             <span id="ob-sel-sum" style="display:none;font-size:11px;font-weight:600;color:var(--accent);background:rgba(99,102,241,.12);padding:2px 8px;border-radius:4px;"></span>
@@ -4273,7 +4261,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         // ═══════════════════════════════════════════════════════════════════════
         // Form Builder — dynamic process fields per SP stage / sub-status
         // Backend: BE-039/BE-040 (tables), BE-049 (schema + values endpoints), BE-050 (document upload endpoints)
-        // Editor is a popup, visible only for role management/admin + Admin mode.
+        // Editor is a popup, visible only for role management/admin (server enforces it on save).
         // ═══════════════════════════════════════════════════════════════════════
         const FFB_TYPES = [
           { type:'heading',   icon:'H',  label:'Heading',    grp:'Layout' },
@@ -4307,7 +4295,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function ffbGearBtn(si){
           return `<button class="ffb-gear-btn" type="button" title="Edit form fields of this step" onclick="openFieldEditor(${si})">⚙ Fields</button>`;
         }
-        function ffbAllowed(){ return ['management','admin'].includes(DEV_ROLE) && !!window.ADMIN_MODE; }
+        function ffbAllowed(){ return ['management','admin'].includes(DEV_ROLE); }
         function ffbOrderId(o){ return o.id || o.order_id || o.seq; }
 
         async function ffbFetchSchema(stage, sub){
@@ -8003,19 +7991,50 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
         }
 
+        // ── Role model ─────────────────────────────────────────────────────────
+        // The real role comes from the login (user.role, comma separated, e.g. "admin,management").
+        // Only admin/management may use the "View as" switcher to preview another role.
+        // The switcher never changes the real role (the server always checks the real one).
+        const ROLE_PRIORITY = ['admin','management','coordination','finance','sales','recruitment','system'];
+        function realRoleList(){ return (window._realRoles || []); }
+        function realBaseRole(){
+          const rr = realRoleList();
+          for(const r of ROLE_PRIORITY){ if(rr.includes(r)) return r; }
+          return rr[0] || 'coordination';
+        }
+        function canSwitchRole(){ const rr = realRoleList(); return rr.includes('admin') || rr.includes('management'); }
+
         function onDevRoleChange(r){
+          if(!canSwitchRole()) return;
           localStorage.setItem('npch_dev_role', r);
           setDevRole(r);
-          // Update greeting / badge
           const sel = document.getElementById('dev-role-select');
           if(sel) sel.value = r;
         }
 
-        function initDevRole(){
-          const saved = localStorage.getItem('npch_dev_role') || 'management';
+        // Called once the real user is known (loadUser) and at startup (cached role).
+        function applyRealRole(roles){
+          window._realRoles = roles || [];
+          try { localStorage.setItem('npch_real_roles', window._realRoles.join(',')); } catch(e){}
+          const sw = document.getElementById('dev-role-switcher');
           const sel = document.getElementById('dev-role-select');
-          if(sel) sel.value = saved;
-          setDevRole(saved);
+          let role = realBaseRole();
+          if(canSwitchRole()){
+            const saved = localStorage.getItem('npch_dev_role');
+            if(saved) role = saved;
+            if(sw) sw.style.display = '';
+            if(sel) sel.value = role;
+          } else {
+            if(sw) sw.style.display = 'none';
+          }
+          setDevRole(role);
+        }
+
+        function initDevRole(){
+          // Before /auth/me answers, use the last known real role (least privilege if unknown).
+          let cached = [];
+          try { cached = (localStorage.getItem('npch_real_roles') || '').split(',').map(x => x.trim()).filter(Boolean); } catch(e){}
+          applyRealRole(cached);
         }
         function canEdit(){ return ['coordination','admin','management'].includes(DEV_ROLE); }
 
@@ -10750,6 +10769,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             <option value="sales">sales</option>
             <option value="recruitment">recruitment</option>
             <option value="system">system</option>
+            <option value="admin">admin</option>
           </select>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -12188,6 +12208,7 @@ async function loadUser() {
     const user = await api('/auth/me');
     // Store for settings page
     window._currentUser = user;
+    applyRealRole((user.role || '').split(',').map(r => r.trim()).filter(Boolean));
 
     // Re-render dept subtabs now that we know the user's role
     if (typeof renderDeptSubtabs === 'function') renderDeptSubtabs();
