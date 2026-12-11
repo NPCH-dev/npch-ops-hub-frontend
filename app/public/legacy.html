@@ -13333,9 +13333,15 @@ async function api(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(CONFIG.authToken ? { Authorization: `Bearer ${CONFIG.authToken}` } : {}), ...opts.headers };
   if (opts.body instanceof FormData) delete headers['Content-Type']; // browser sets multipart boundary
   const res = await fetch(url, { ...opts, headers });
+  if (res.status === 401 && path.indexOf('/auth/me') !== 0) {
+    // 401 on a data endpoint: report it, but do not throw the login away (only /auth/me decides about the session)
+    console.warn('API 401 on', path);
+    throw new Error('Not authorized for ' + path.split('?')[0]);
+  }
   if (res.status === 401) {
     // Token abgelaufen oder ungültig → auto-logout
     console.warn('API 401 auf', path, '— Token abgelaufen, logout');
+    try { setTimeout(() => { if (typeof showLoginError === 'function') showLoginError('Session rejected by the server (' + path + '). Please sign in again.'); }, 100); } catch {}
     CONFIG.authToken = '';
     try { localStorage.removeItem('npch_token'); sessionStorage.removeItem('npch_token'); } catch {}
     const loginEl = document.getElementById('login-screen');
