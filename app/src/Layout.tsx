@@ -44,7 +44,7 @@ export default function Layout() {
     const sb = document.getElementById('sidebar'); if (!sb) return
     sb.querySelectorAll<HTMLElement>('.sb-nav-section').forEach(sec => {
       const label = (sec.querySelector('.sb-nav-label')?.textContent || '').trim().toLowerCase()
-      const devSection = label.startsWith('development') || label.startsWith('entwicklung')
+      const devSection = label.startsWith('development') || label.startsWith('entwicklung') || label.startsWith('personal')
       let any = false
       sec.querySelectorAll<HTMLElement>('.nav-item').forEach(a => {
         const ok = show || devSection || a.getAttribute('data-page') === 'orders'
@@ -52,7 +52,7 @@ export default function Layout() {
       })
       sec.style.display = any ? '' : 'none'
     })
-    sb.querySelectorAll<HTMLElement>(':scope > div > .nav-item[data-page]').forEach(a => { a.style.display = show ? '' : 'none' })
+    sb.querySelectorAll<HTMLElement>(':scope > div > .nav-item[data-page]').forEach(a => { a.style.display = show || a.getAttribute('data-page') === 'cockpit' ? '' : 'none' })
   }, [adminOn, user])
 
   function onClick(e: React.MouseEvent) {
