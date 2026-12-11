@@ -1568,7 +1568,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
   body.admin-mode .ob-archived-toggle{display:flex}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style>
-<style>html.embed #topbar,html.embed #topnav,html.embed #sidebar,html.embed #overlay,html.embed #ai-panel,html.embed #ai-handle,html.embed #sidebar-handle{display:none!important}html.embed{--header-h:0px;--topnav-h:0px}html.embed .app-body{top:0!important}html.embed #content:has(#page-orders.active){max-width:none!important}</style><script>if(location.search.indexOf("embed=1")>-1)document.documentElement.classList.add("embed");</script><style id="readability-overrides">
+<style>html.embed #topbar,html.embed #topnav,html.embed #sidebar,html.embed #overlay,html.embed #ai-panel,html.embed #ai-handle,html.embed #sidebar-handle{display:none!important}html.embed{--header-h:0px;--topnav-h:0px}html.embed .app-body{top:0!important}html.embed #content:has(#page-orders.active){max-width:none!important}</style><script>if(window.top===window&&location.hash==="#calcimport"){location.replace("/#/approvals")}</script><script>if(location.search.indexOf("embed=1")>-1)document.documentElement.classList.add("embed");</script><style id="readability-overrides">
 /* readability: process ribbon, status bar, sub-status tabs */
 #od-sla-timeline{padding:14px 20px 12px!important}
 .sla-tl-dot{width:28px!important;height:28px!important;font-size:11px!important;border-width:3px!important}
@@ -19071,10 +19071,13 @@ window.calcSummaryHtml = function(c) {
     <div style="color:var(--fg3);font-size:10px;margin-top:3px">Imported ${String(c.at || '').slice(0, 16).replace('T', ' ')} by ${escHtml(c.by || '')}</div></div>`;
 };
 window.addEventListener('message', function(e) {
-  if (e.origin !== CALC_ORIGIN || !e.data || e.data.type !== 'npch-calc') return;
-  try { e.source.postMessage({ type: 'npch-calc-ack' }, e.origin); } catch (err) {}
+  if (!e.data) return;
+  let data = null;
+  if (e.origin === CALC_ORIGIN && e.data.type === 'npch-calc') { data = e.data; try { e.source.postMessage({ type: 'npch-calc-ack' }, e.origin); } catch (err) {} }
+  else if (e.origin === location.origin && e.data.type === 'npch-calc-fwd') { data = e.data.data; try { e.source.postMessage({ type: 'npch-calc-got' }, e.origin); } catch (err) {} }
+  if (!data) return;
   if (window._calcPending) return;
-  window._calcPending = e.data;
+  window._calcPending = data;
   calcImportOpen(0);
 });
 async function calcImportOpen(tries) {

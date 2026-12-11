@@ -19,3 +19,19 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+
+// Calculation import: the bookmarklet on the NobleProg backend posts here; forward it into the embedded legacy page.
+window.addEventListener('message', (e) => {
+  if (e.origin === location.origin && e.data && e.data.type === 'npch-calc-got') { (window as any).__calcDone = true; return }
+  if (e.origin !== 'https://sube.nobleprog.com' || !e.data || e.data.type !== 'npch-calc') return
+  try { (e.source as Window).postMessage({ type: 'npch-calc-ack' }, e.origin) } catch { /* ignore */ }
+  ;(window as any).__calcDone = false
+  let n = 0
+  const t = setInterval(() => {
+    n++
+    const f = document.querySelector('iframe') as HTMLIFrameElement | null
+    if (f && f.contentWindow) f.contentWindow.postMessage({ type: 'npch-calc-fwd', data: e.data }, location.origin)
+    if (n > 600) clearInterval(t)
+    if ((window as any).__calcDone) clearInterval(t)
+  }, 1000)
+})
