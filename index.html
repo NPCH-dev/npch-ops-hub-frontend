@@ -9819,6 +9819,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           showToast(action==='approved'?'Sales Confirmed ✓':'Order placed on hold');
         };
 
+        // Role model must be reachable from the other <script> blocks (loadUser) and inline handlers
+        window.applyRealRole = applyRealRole;
+        window.initDevRole = initDevRole;
+        window.onDevRoleChange = onDevRoleChange;
         window._ordersInit = function(){ render(MOCK); updateKPIs(); applyNavAccess(); };
         window._ordersInit();
       })();
