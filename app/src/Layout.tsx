@@ -31,6 +31,9 @@ export default function Layout() {
     document.body.classList.toggle('admin-mode', isAdmin && localStorage.getItem('npch_admin_mode') === '1')
     document.getElementById('admin-mode-btn')?.classList.toggle('admin-on', isAdmin && localStorage.getItem('npch_admin_mode') === '1')
     const av = document.getElementById('user-avatar'); if (av) av.textContent = initials
+    const un = document.getElementById('user-name'); if (un) un.textContent = user?.full_name || user?.email || ''
+    const ur = document.getElementById('user-role'); if (ur) ur.textContent = user?.role || ''
+    const sa = document.getElementById('sidebar-user-avatar'); if (sa) sa.textContent = initials
     const g = document.getElementById('hdr-greeting'); if (g) g.textContent = 'Hello, ' + (user?.full_name || '').split(' ')[0]
   }, [user, initials])
 
