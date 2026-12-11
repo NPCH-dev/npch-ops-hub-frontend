@@ -2769,6 +2769,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
         /* Stammdaten */
         .od-sm-tabs { display:flex; gap:4px; margin-bottom:10px; border-bottom:1px solid var(--border); }
+        .od-sm-hide, body.admin-mode.role-mgmt .od-sm-tools .od-sm-wf.od-sm-hide { display:none !important; }
+        .od-sm-tools { margin-left:auto; display:flex; gap:6px; align-items:center; padding-bottom:4px; }
         .od-sm-tab { background:none; border:none; border-bottom:2px solid transparent; padding:6px 12px; font-size:12px; font-weight:600; color:var(--fg3); cursor:pointer; margin-bottom:-1px; }
         .od-sm-tab:hover { color:var(--fg); }
         .od-sm-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
@@ -4985,7 +4987,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           let opsDone = false;
           body.querySelectorAll('.plb-stagehdr').forEach(h => {
             const stage = h.dataset.stage, lay = plbGet(stage, '_header');
-            const gear = `<div style="text-align:right;margin:4px 0"><button class="ffb-gear-btn" type="button" title="Edit the operations data of this stage" onclick="openStageHeaderEditor('${stage}')">⚙ Layout (operations)</button></div>`;
+            const gear = '';
+            if(!opsDone) window._opsStage = stage;
             if(lay){
               const html = plbRender(lay, oIdx, o.seq, '_header') + gear;
               body.querySelectorAll('.plb-hdr-old').forEach(n => { n.style.display = 'none'; });
@@ -5010,14 +5013,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           await plb.load();
         };
         function plbZoneGear(kind){
-          return `<div style="text-align:right;margin-top:6px"><button class="ffb-gear-btn" type="button" title="Edit the layout of the master-data zones" onclick="openZoneEditor('${kind}')">⚙ Layout</button></div>`;
+          return '';
         }
         // Scoped editors: zones (customer / order / training) and department tabs
         {
           const _rsb = renderStepBody;
           renderStepBody = function(oIdx, si){ const r = _rsb.apply(this, arguments); try { window.plbApplyStageHeaders(oIdx); } catch(e){ console.warn(e); } return r; };
         }
-        window.openZoneEditor = async function(kind){
+        window.openZoneEditor = async function(kind, startKey){
           if(!ffbAllowed()){ showToast('Only management can edit layouts'); return; }
           plbEnsureDom();
           const isDept = kind === 'dept';
@@ -5026,7 +5029,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           PLB.stmap = isDept
             ? [{key:'overview',label:'Overview (process)'},{key:'sales',label:'Sales'},{key:'coordination',label:'Coordination'},{key:'recruitment',label:'Recruitment'},{key:'finance',label:'Finance'}]
             : [{key:'customer',label:'Customer master data'},{key:'order',label:'Order master data'},{key:'training',label:'Training data'}];
-          PLB.status = PLB.stmap[0].key;
+          PLB.status = (startKey && PLB.stmap.some(x => x.key === startKey)) ? startKey : PLB.stmap[0].key;
           document.getElementById('plb-title').textContent = isDept ? 'Layout — department tabs' : 'Layout — master-data zones';
           document.getElementById('plb-overlay').classList.add('open');
           plb.fillStatusSelect();
@@ -8498,13 +8501,24 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const opsHtml = '<div id="od-ops-body"></div>';
           const t = window._smTab || 'customer';
           const tab = (k, label) => `<button type="button" class="od-sm-tab${t===k?' active':''}" data-smtab="${k}" onclick="smSetTab('${k}')">${label}</button>`;
-          return `<div class="od-sm-tabs">${tab('customer','Customer master data')}${tab('order','Order master data')}${tab('ops','Operations data')}</div>
+          return `<div class="od-sm-tabs">${tab('customer','Customer master data')}${tab('order','Order master data')}${tab('ops','Operations data')}
+            <span class="od-sm-tools"><button class="ffb-gear-btn" type="button" title="Edit the fields of this tab" onclick="smEditTab()">✏️ Edit fields</button><button class="ffb-gear-btn od-sm-wf${t==='ops'?'':' od-sm-hide'}" type="button" title="Administer the workflow of the process statuses" onclick="smEditWorkflow()">⚙ Workflow</button></span></div>
             <div class="od-sm-pane" data-smpane="customer" style="display:${t==='customer'?'block':'none'}">${custHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No customer fields configured.</div>'}</div>
             <div class="od-sm-pane" data-smpane="order" style="display:${t==='order'?'block':'none'}">${ordHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No order fields configured.</div>'}</div>
             <div class="od-sm-pane" data-smpane="ops" style="display:${t==='ops'?'block':'none'}">${opsHtml}</div>`;
         }
+        window.smEditTab = function(){
+          const k = window._smTab || 'customer';
+          if(k === 'ops') openStageHeaderEditor(window._opsStage || 'SP-01');
+          else openZoneEditor('zone', k);
+        };
+        window.smEditWorkflow = function(){
+          const si = (typeof viewingStepIdx !== 'undefined' && viewingStepIdx >= 0) ? viewingStepIdx : 0;
+          openLayoutEditor(si);
+        };
         window.smSetTab = function(k){
           window._smTab = k;
+          document.querySelectorAll('#od-stammdaten .od-sm-wf').forEach(b => { b.classList.toggle('od-sm-hide', k !== 'ops'); });
           document.querySelectorAll('#od-stammdaten [data-smtab]').forEach(b => b.classList.toggle('active', b.dataset.smtab === k));
           document.querySelectorAll('#od-stammdaten [data-smpane]').forEach(p => p.style.display = p.dataset.smpane === k ? 'block' : 'none');
         };
