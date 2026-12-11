@@ -9389,6 +9389,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   : (offPick.type === 'booking' && offPick.b && offPick.b.offer_message_id && offPick.b.offer_filename
                       ? smPdfBlobFromMail(offPick.b.offer_message_id, offPick.b.offer_filename).then(bl => new File([bl], offPick.b.offer_filename, { type:'application/pdf' })) : Promise.resolve(null));
                 return getFile.then(file => { if(!file) return; const fd = new FormData(); fd.append('file', file); fd.append('field_key', 'offer_pdf');
+                fields._offerFileObj = file;
                 return api('/orders/' + fields.id + '/field-files', { method:'POST', body: fd }).then(rr => {
                   fields.offerFileId = rr.id; fields.offerFile = rr.filename || offPick.file.name;
                   const snap = {}; Object.keys(fields).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof fields[k] !== 'function') snap[k] = fields[k]; });
@@ -9404,7 +9405,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                     if(!d.folderId) return;
                     fields.driveFolderId = d.folderId; fields.driveFolders = d.folders || {};
                     const snap = {}; Object.keys(fields).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof fields[k] !== 'function') snap[k] = fields[k]; });
-                    return api('/orders/' + fields.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) });
+                    return api('/orders/' + fields.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) })
+                      .then(() => fields._offerFileObj ? smDriveMirror(fields, 'offers', fields._offerFileObj) : null);
                   })
                   .catch(e => showToast('Drive folder not created: ' + e.message + ' — use Create New Folder in the Files tab'));
               })
@@ -10536,6 +10538,29 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
           return out;
         }
+        const SM_FILE_HOOK = 'https://hel1-n8n.npch-nobleprog.com/webhook/npch-order-file-5d2a8e1c7b3f4a6d9e0c1b8a2f4d6e3c';
+        const SM_RENAME_HOOK = 'https://hel1-n8n.npch-nobleprog.com/webhook/npch-order-folder-rename-8e4b2d7a1c9f4e3b86a0d5c7f1e2b4a9';
+        // Copy a stored file into the matching Drive subfolder (best effort, never blocks the upload)
+        window.smDriveMirror = async function(o, folder, file){
+          const fid = o && o.driveFolders && o.driveFolders[folder];
+          if(!fid || !file) return false;
+          try {
+            const fd = new FormData(); fd.append('folderId', fid); fd.append('file', file, file.name);
+            const r = await fetch(SM_FILE_HOOK, { method:'POST', headers:{ Authorization:'Bearer ' + CONFIG.authToken }, body: fd });
+            return r.ok;
+          } catch(e){ return false; }
+        };
+        window.fileRenameDrive = async function(oIdx){
+          const o = MOCK[oIdx]; if(!o || !o.driveFolderId) return;
+          const def = [o.seq && !/^B[0-9A-Z]{4,}$/.test(o.seq) ? o.seq : (o.bookingRef || o.seq), o.customer, o.training].filter(Boolean).join(' - ');
+          const name = prompt('New name of the Drive project folder:', def);
+          if(!name || !name.trim()) return;
+          try {
+            const r = await fetch(SM_RENAME_HOOK, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + CONFIG.authToken }, body: JSON.stringify({ folderId:o.driveFolderId, name:name.trim() }) });
+            if(!r.ok) throw new Error('n8n returned ' + r.status);
+            showToast('Drive folder renamed ✓');
+          } catch(e){ showToast('Rename failed: ' + e.message); }
+        };
         window.flPick = function(oIdx){
           const o = MOCK[oIdx]; if(!o) return;
           if(!o._filesFolder || o._filesFolder === 'root'){ showToast('Choose a folder first'); return; }
@@ -10553,6 +10578,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               const r = await api('/orders/' + encodeURIComponent(o.id) + '/field-files', { method:'POST', body: fd });
               const list = (o.files || []).concat([{ id:r.id, name:r.filename || f.name, size:r.size || f.size, folder:folder, at:new Date().toISOString(), by:u.name || u.email || '' }]);
               smFieldChange(oIdx, 'files', list);
+              smDriveMirror(o, folder, f).then(ok => { if(o.driveFolders && o.driveFolders[folder] && !ok) showToast(f.name + ': not copied to Drive'); });
               if(folder === 'offers' && /\.pdf$/i.test(f.name) && !o.offerFileId){ o.offerFile = f.name; smFieldChange(oIdx, 'offerFileId', r.id); }
             } catch(e){ showToast('Upload failed: ' + e.message); }
           }
@@ -10668,6 +10694,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <svg width="14" height="14" fill="none" stroke="#10b981" stroke-width="2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
               <span>Linked to a Google Drive folder</span>
               <a href="https://drive.google.com/drive/folders/${encodeURIComponent(o.driveFolderId||'')}" target="_blank" class="fl-open-drive">Open in Drive ↗</a>
+              <button class="fl-unlink-btn" onclick="fileRenameDrive(${oIdx})">Rename</button>
               <button class="fl-unlink-btn" onclick="fileUnlinkDrive(${oIdx})">Unlink</button>
             </div>`;
 
@@ -10784,6 +10811,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             smFieldChange(oIdx, 'driveFolderId', d.folderId);
             smFieldChange(oIdx, 'driveFolders', o.driveFolders);
             showToast('Drive folder created and linked ✓');
+            // copy what is already stored on the order into the new folder
+            const todo = (o.files || []).map(x => ({ id:x.id, name:x.name, folder:x.folder }));
+            if(o.offerFileId && !todo.some(x => x.id === o.offerFileId)) todo.push({ id:o.offerFileId, name:o.offerFile || 'Offer.pdf', folder:'offers' });
+            for(const x of todo){ try { const b = await flBlob(o, x.id); await smDriveMirror(o, x.folder, new File([b], x.name, { type:b.type })); } catch(e){} }
           } catch(e){ showToast('Could not create folder: ' + e.message); }
           finally { o._folderBusy = false; renderFiles(oIdx); }
         };
