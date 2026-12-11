@@ -8871,17 +8871,23 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const wrap = document.getElementById('no-booking-wrap');
           if(wrap) wrap.style.display = isNew ? '' : 'none';
           if(!isNew) return;
-          try{
-            const r = await api('/booking-imports?limit=50');
-            _noBookings = (Array.isArray(r)?r:[]).filter(b=>b.company || b.course_name);
-            const sel = document.getElementById('no-f-booking');
-            if(sel){
-              sel.innerHTML = '<option value="">— select a booking to pre-fill —</option>' + _noBookings.map((b,i)=>{
-                const d = (b.received_at||b.created_at||'').slice(0,10);
-                return `<option value="${i}">${(b.company||'?')} — ${(b.course_name||'?')} (${b.booking_ref||''})</option>`;
-              }).join('');
-            }
-          }catch(e){ showToast('Bookings could not be loaded: ' + e.message); }
+          const loadList = async ()=>{
+            try{
+              const r = await api('/booking-imports?limit=50');
+              _noBookings = (Array.isArray(r)?r:[]).filter(b=>b.company || b.course_name);
+              const sel = document.getElementById('no-f-booking');
+              if(sel){
+                const cur = sel.value;
+                sel.innerHTML = '<option value="">— select a booking to pre-fill —</option>' + _noBookings.map((b,i)=>{
+                  return `<option value="${i}">${(b.company||'?')} — ${(b.course_name||'?')} (${b.booking_ref||''})</option>`;
+                }).join('');
+                if(cur && !window._noPickedBooking) sel.value = cur;
+              }
+            }catch(e){ showToast('Bookings could not be loaded: ' + e.message); }
+          };
+          await loadList();
+          // one-time refresh from the mailbox when the dialog opens; new bookings appear a few seconds later
+          api('/booking-imports/sync', { method:'POST' }).then(r => { if(r && r.triggered) setTimeout(loadList, 8000); }).catch(()=>{});
         }
         window.noPickBooking = function(idx){
           const b = _noBookings[parseInt(idx)]; if(!b) return;
