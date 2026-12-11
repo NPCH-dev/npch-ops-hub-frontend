@@ -4899,6 +4899,27 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             try { el.innerHTML = plbMailHtml(JSON.parse(el.dataset.b), seq, status, +el.dataset.oidx); } catch(e){}
           });
         }
+        const PLB_MAIL_HOOK = 'https://hel1-n8n.npch-nobleprog.com/webhook/npch-handover-mail-5e2b8d7c1a9f4630b4d27e8a6c3f1950';
+        window.plbSaveMail = function(oIdx){
+          const o = MOCK[oIdx]; if(!o) return;
+          const subj = (document.getElementById('gm-subj-' + oIdx) || {}).value || '', body = (document.getElementById('gm-body-' + oIdx) || {}).value || '';
+          o.handoverDraft = Object.assign({}, o.handoverDraft, { status:'prepared', subject: subj, body: body });
+          if(o.id) smFieldChange(oIdx, 'handoverDraft', o.handoverDraft);
+        };
+        window.plbGenMail = async function(oIdx, seq, status){
+          const o = MOCK[oIdx]; if(!o) return; const st = document.getElementById('gm-st-' + oIdx); const btn = document.getElementById('gm-btn-' + oIdx);
+          if(btn) btn.disabled = true; if(st) st.textContent = 'Generating…';
+          try {
+            const summary = plbVal(seq, status, 'summaryLine') || '';
+            const r = await fetch(PLB_MAIL_HOOK, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + CONFIG.authToken }, body: JSON.stringify({ summary, order:{ customer:o.customer, training:o.training, delivery:o.delivery, participants:o.participants, amount:o.amount, offerNumber:o.offerNumber, paymentTerms:o.paymentTerms, sales:o.sales, bookingRef:o.bookingRef } }) });
+            if(!r.ok) throw new Error('Service returned ' + r.status);
+            const j = await r.json(); if(!j.body) throw new Error('Empty answer');
+            const bd = document.getElementById('gm-body-' + oIdx); if(bd) bd.value = j.body;
+            const sj = document.getElementById('gm-subj-' + oIdx); if(sj && !sj.value) sj.value = 'Handover to Coordination: ' + [o.customer, o.training].filter(Boolean).join(' — ');
+            plbSaveMail(oIdx); if(st) st.textContent = 'Draft ready — edit as needed. Not sent.';
+          } catch(e){ if(st) st.textContent = 'Could not generate: ' + e.message; }
+          if(btn) btn.disabled = false;
+        };
         function plbBlockHtml(b, seq, status, oIdx){
           if(!plbCond(b.show_if, seq, status)) return '';
           const q = s => String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
@@ -4928,6 +4949,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             else if(fmt === 'link') out = raw ? `<a href="${plbEsc(raw)}" target="_blank" rel="noopener" class="od-sm-link">🔗 Open</a>` : '—';
             else out = raw ? plbEsc(raw) : '—';
             return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value">${out}</div></div>`;
+          }
+          if(b.type === 'genmail'){
+            const o = MOCK[oIdx] || {}; const hd = o.handoverDraft || {};
+            return `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${plbEsc(b.label || 'Handover email')}</div>
+              <div style="display:flex;gap:8px;align-items:center;margin:4px 0"><button class="btn btn-primary btn-sm" id="gm-btn-${oIdx}" onclick="plbGenMail(${oIdx},'${q(seq)}','${q(status)}')">✨ Generate email</button><span id="gm-st-${oIdx}" style="font-size:11px;color:var(--fg3)"></span></div>
+              <div style="font-size:11px;color:var(--fg3);margin-bottom:2px">Subject</div><input id="gm-subj-${oIdx}" class="sp02-inline-input" style="width:100%;margin-bottom:6px" value="${plbEsc(hd.subject || '')}" onchange="plbSaveMail(${oIdx})">
+              <textarea id="gm-body-${oIdx}" rows="12" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:8px;font-size:12px" placeholder="Click “Generate email” to draft the text from the summary and the order data. You can edit it before sending." onchange="plbSaveMail(${oIdx})">${plbEsc(hd.body || '')}</textarea></div>`;
           }
           if(b.type === 'offerpdf'){
             const o = MOCK[oIdx] || {}; const eid = 'plb-offer-' + oIdx + '-' + Math.random().toString(36).slice(2,7);
