@@ -5077,6 +5077,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               return;
             }
           }
+          if(status === 'HANDOVER_TO_COORDINATION'){
+            const path = plbVal(seq, status, 'nextPath');
+            const map = { contract:['CONTRACT_SIGNED','Contract Signed'], po:['PO_RECEIVED','PO Received'], complete:['ORDER_COMPLETED','Order Completed'] };
+            if(!map[path]){ showToast('Please choose how the order continues (contract, PO or complete).'); return; }
+            const t = map[path];
+            sp02Modal('Advance to ' + t[1] + '?', 'Move this order to <strong>' + t[1] + '</strong>.', [ { label:'→ Advance to ' + t[1], primary:true, action:()=> advanceOrderStatus(oIdx, t[0]) }, { label:'Cancel', primary:false, action:null } ]);
+            return;
+          }
           if(status === 'DELIVERY_CONFIRMED' && window.sp02FinishDeliveryConfirmed) return window.sp02FinishDeliveryConfirmed(oIdx, seq);
           if(window.sp02FinishGeneric) return window.sp02FinishGeneric(oIdx, status);
         };
