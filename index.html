@@ -2343,6 +2343,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <button class="od-dh-action od-dh-action-danger" id="btn-delete-order" onclick="confirmDeleteCurrent()" title="Delete order (admin mode)">
                 <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
               </button>
+              <button class="od-dh-action od-dh-action-danger" id="btn-hard-delete-order" onclick="confirmHardDeleteCurrent()" title="Delete permanently (admin mode)" style="font-size:10px;font-weight:700;width:auto;padding:0 6px">DEL&#8734;</button>
             </div>
             <button class="od-close" onclick="closeOrderDetail()" title="Close (Esc)">
               <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -3129,8 +3130,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .od-dh-actions { display:flex; align-items:center; gap:5px; margin-right:8px; }
         .od-dh-action { background:none; border:1px solid var(--border); color:var(--fg3); cursor:pointer; padding:5px 7px; border-radius:5px; display:inline-flex; align-items:center; }
         .od-dh-action:hover { background:var(--bg2); color:var(--fg); }
-        #btn-delete-order { display:none !important; }
-        body.admin-mode.role-mgmt #btn-delete-order { display:inline-flex !important; }
+        #btn-delete-order, #btn-hard-delete-order { display:none !important; }
+        body.admin-mode.role-mgmt #btn-delete-order, body.admin-mode.role-mgmt #btn-hard-delete-order { display:inline-flex !important; }
         .od-dh-action-danger:hover { background:rgba(239,68,68,.1); color:#f87171; border-color:rgba(239,68,68,.3); }
 
         /* ── Field admin mode ──────────────────────────────────────────────── */
@@ -8668,6 +8669,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ${f('Entity', o.entity)}
             ${f('Region', o.region)}
             ${f('Key Contact', o.keyContact||o.contact)}
+            ${(()=>{ const bc=o.bookingContact||{}; const em=bc.email||o.enqEmail||o.contactEmail||''; return em ? f('Contact Email', em, 'mailto:'+em) : f('Contact Email','—'); })()}
+            ${(()=>{ const bc=o.bookingContact||{}; const ph=bc.phone||o.enqPhone||o.contactPhone||''; return ph ? f('Contact Phone', ph, 'tel:'+ph.replace(/[^+\d]/g,'')) : f('Contact Phone','—'); })()}
             ${o.xeroLink    ? f('Xero Customer',  '🔗 Open', o.xeroLink)    : f('Xero Customer',  '—')}
           </div>`;
           const ordHtml = `<div class="od-sm-grid">
@@ -9088,7 +9091,17 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           document.getElementById('confirm-dialog').classList.add('open');
         };
 
+        window.confirmHardDeleteCurrent = function(){
+          if(currentOrderIdx<0 || !window.ADMIN_MODE){ showToast('Turn on Admin mode first.'); return; }
+          _pendingDeleteIdxs = [currentOrderIdx]; window._hardDelete = true;
+          const o = MOCK[currentOrderIdx];
+          document.getElementById('confirm-title-text').textContent = `Permanently delete #${o.seq}`;
+          document.getElementById('confirm-msg-text').textContent = `Permanently delete order #${o.seq} — ${o.customer}? It is removed from the database and cannot be restored.`;
+          document.getElementById('confirm-dialog').classList.add('open');
+        };
+
         window.cancelConfirmDelete = function(){
+          window._hardDelete = false;
           document.getElementById('confirm-dialog').classList.remove('open');
           _pendingDeleteIdxs = null;
         };
@@ -9100,9 +9113,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           toRemove.forEach(idx=>{
             const o = MOCK[idx];
             if(o && o.id){
+              if(window._hardDelete){
+                api('/orders/' + o.id + '/permanent', { method:'DELETE', raw:true }).then(r => { showToast(r.ok || r.status === 204 ? 'Order permanently deleted' : 'Permanent delete failed (' + r.status + ')'); }).catch(e => showToast('Permanent delete failed: ' + e.message));
+              } else {
               const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
               snap.archived = true; snap.deletedAt = new Date().toISOString();
               api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }).catch(e => showToast('Delete not saved: ' + e.message));
+              }
             }
             MOCK.splice(idx,1);
           });
@@ -9113,7 +9130,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const removedBelow = toRemove.filter(i=>i<currentOrderIdx).length;
             currentOrderIdx -= removedBelow;
           }
-          _pendingDeleteIdxs = null;
+          _pendingDeleteIdxs = null; window._hardDelete = false;
           document.getElementById('confirm-dialog').classList.remove('open');
           document.getElementById('ob-select-all').checked = false;
           updateBulkBar();
@@ -9205,7 +9222,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           set('no-f-contact', b.contact_name);
           noSetSel('no-f-region', cc);
           set('no-f-entity', cc==='AT' ? 'NP AT' : cc==='CH' ? 'NP CH' : 'NP GER');
-          const owner = _noSales.find(u=>u.email===b.sales_owner_email);
+          const owner = _noSales.find(u=>String(u.email).toLowerCase()===String(b.sales_owner_email||'').toLowerCase()) || (_noSales.length===1 ? _noSales[0] : null);
           noSetSel('no-f-sales', owner ? owner.full_name : '');
           set('no-f-training', b.course_name);
           const hrs = parseFloat(b.duration_hours)||0;
@@ -9214,12 +9231,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           set('no-f-delivery', b.start_date || '');
           noSetSel('no-f-location', (b.location_type||'').toLowerCase()==='online' ? 'Online' : 'Inhouse');
           set('no-f-amount', b.total_price);
-          { const pt = String(b.payment_terms || '');
-            const dm = pt.match(/(\d{1,3})\s*(?:tage|tagen|days)/i);
-            if(dm) noSetSel('no-f-terms', dm[1] + ' days net');
-            const dp = pt.match(/(\d{1,2})\s*%\s*(?:anzahlung|down)/i) || pt.match(/(?:anzahlung|down\s*payment)[^\d]{0,20}(\d{1,2})\s*%/i);
-            noSetSel('no-f-paymodel', /vorkasse|vorauszahlung|prepay/i.test(pt) ? 'prepay' : dp ? 'down' : 'after');
-            const dpEl = document.getElementById('no-f-downpct'); if(dpEl) dpEl.value = dp ? dp[1] : '';
+          { const r = noParsePay(b.payment_terms, b.payment_method);
+            if(r.days) noSetSel('no-f-terms', r.days + ' days net');
+            noSetSel('no-f-paymodel', r.model);
+            const dpEl = document.getElementById('no-f-downpct'); if(dpEl) dpEl.value = r.pct || '';
             noPayModelChanged(); }
           set('no-f-link', b.backend_link);
           const info = document.getElementById('no-booking-info');
@@ -9231,6 +9246,16 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
         // ── New Order: offer selection (detected in mailbox / same customer / upload) ──
         window._noOffer = null;
+        window.noParsePay = function(terms, method){
+          const t = String(terms || '').replace(/\s+/g,' ');
+          let days = null, model = 'after', pct = null;
+          let m = t.match(/(\d{1,3})\s*(?:tage|tagen|days)/i) || t.match(/zahlungsziel\D{0,12}(\d{1,3})/i);
+          if(m) days = parseInt(m[1]);
+          const part = t.match(/(?<!\d)(\d{1,3})\s*%\s*(?:anzahlung|down|bei\s*bestellung)/i) || t.match(/(?:anzahlung|down\s*payment)[^\d]{0,20}(\d{1,3})\s*%/i);
+          if(/100\s*%\s*(?:vorkasse|vorauszahlung|vorab|upon\s*order|bei\s*bestellung|prepay)|vorkasse|vorauszahlung|prepay/i.test(t) && !(part && parseInt(part[1]) < 100)) model = 'prepay';
+          else if(part && parseInt(part[1]) < 100){ model = 'down'; pct = parseInt(part[1]); }
+          return { days, model, pct };
+        };
         window.noPayModelChanged = function(){
           const m = (document.getElementById('no-f-paymodel')||{}).value;
           const w = document.getElementById('no-f-downwrap'); if(w) w.style.display = m === 'down' ? '' : 'none';
