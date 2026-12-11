@@ -5173,18 +5173,19 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             this.render();
           },
           async load(){
-            PLB.sel = null; PLB.dirty = false;
+            PLB.sel = null; PLB.loadFailed = false; PLB.dirty = false;
             document.getElementById('plb-body').innerHTML = '<div style="padding:20px;color:var(--fg3)">Loading…</div>';
             try {
-              const r = await api(`/process/layout?stage=${encodeURIComponent(PLB.stage)}&status_key=${encodeURIComponent(PLB.status)}&state=draft`);
+              const _u = `/process/layout?stage=${encodeURIComponent(PLB.stage)}&status_key=${encodeURIComponent(PLB.status)}&state=draft`;
+              let r; try { r = await api(_u); } catch(e1){ await new Promise(z => setTimeout(z, 1200)); r = await api(_u); }
               PLB.layout = (r && r.layout && r.layout.sections) ? r.layout : { schema:1, sections:[], actions:[] };
               PLB.version = (r && r.version) || 0; PLB.vstate = (r && r.state) || 'none';
             } catch(e){
-              PLB.layout = { schema:1, sections:[], actions:[] }; PLB.version = 0; PLB.vstate = 'none';
+              PLB.layout = { schema:1, sections:[], actions:[] }; PLB.version = 0; PLB.vstate = 'none'; PLB.loadFailed = true;
               this.msg('Could not load layout: ' + ((e && e.message) || 'backend not available yet'));
             }
             if(!PLB.layout.actions) PLB.layout.actions = [];
-            if(PLB.vstate === 'none' && !PLB.layout.sections.length && PLB.stage.charAt(0) !== '_'){
+            if(PLB.vstate === 'none' && !PLB.loadFailed && !PLB.layout.sections.length && PLB.stage.charAt(0) !== '_'){
               const seeded = plbDefaultLayout(PLB.stage, PLB.status);
               if(seeded){ PLB.layout = seeded; PLB.dirty = true; }
             }
