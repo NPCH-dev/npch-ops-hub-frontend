@@ -1,0 +1,42 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { api, clearToken, getToken, login as apiLogin, setToken, setUnauthorizedHandler } from './lib/api'
+import type { User } from './lib/types'
+
+type Ctx = {
+  user: User | null
+  loading: boolean
+  signIn: (username: string, password: string, remember: boolean) => Promise<void>
+  signOut: () => void
+  hasRole: (...roles: string[]) => boolean
+}
+const AuthContext = createContext<Ctx | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null)
+  const [loading, setLoading] = useState(!!getToken())
+
+  const signOut = useCallback(() => { clearToken(); setUser(null) }, [])
+  useEffect(() => { setUnauthorizedHandler(() => setUser(null)) }, [])
+  useEffect(() => {
+    if (!getToken()) return
+    api<User>('/auth/me').then(setUser).catch(() => setUser(null)).finally(() => setLoading(false))
+  }, [])
+
+  const signIn = useCallback(async (username: string, password: string, remember: boolean) => {
+    setToken(await apiLogin(username, password), remember)
+    setUser(await api<User>('/auth/me'))
+  }, [])
+
+  const value = useMemo<Ctx>(() => ({
+    user, loading, signIn, signOut,
+    hasRole: (...roles) => !!user && (user.role === 'admin' || roles.includes(user.role) || (user.roles ?? []).some(r => roles.includes(r))),
+  }), [user, loading, signIn, signOut])
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth(): Ctx {
+  const c = useContext(AuthContext)
+  if (!c) throw new Error('useAuth outside AuthProvider')
+  return c
+}
