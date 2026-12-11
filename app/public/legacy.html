@@ -7587,6 +7587,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(MOCK[oIdx].id) smFieldChange(oIdx, 'activities', arr);
         }
 
+        window.TASK_TEMPLATES = TASK_TEMPLATES;
         // Auto-create tasks when order status changes
         function createTasksForStatus(seq, status){
           const templates = TASK_TEMPLATES[status] || [];
