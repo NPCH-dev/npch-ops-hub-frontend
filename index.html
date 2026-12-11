@@ -4733,10 +4733,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { type:'number',   grp:'Input',  label:'# Number' },
           { type:'chips',    grp:'Input',  label:'◉ Chip choice' },
           { type:'info',     grp:'Layout', label:'ℹ Info box' },
+          { type:'orderfield', grp:'Order data', label:'▤ Order field' },
           { type:'signoff',  grp:'Other',  label:'✅ Sign-off' },
           { type:'action',   grp:'Other',  label:'▶ Action button' },
         ];
-        const PLB_ICON = { date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶' };
+        const PLB_ICON = { orderfield:'▤', date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶' };
         const PLB = { stage:'', status:'', tab:'layout', layout:null, sel:null, dirty:false, version:0, vstate:'none', statuses:[], stmap:[], drag:null, stDirty:false };
         const plbEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -4748,7 +4749,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             api('/process/layout?stage=' + encodeURIComponent(stage) + '&status_key=' + encodeURIComponent(status) + '&state=published')
               .then(r => {
                 PLB_CACHE[ck] = (r && r.layout && r.layout.sections) ? r.layout : null;
-                if(PLB_CACHE[ck] && typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0 && viewingStepIdx >= 0 && window.viewStep) window.viewStep(viewingStepIdx);
+                if(PLB_CACHE[ck] && stage === '_zone' && typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0) renderStammdaten(currentOrderIdx);
+                else if(PLB_CACHE[ck] && typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0 && viewingStepIdx >= 0 && window.viewStep) window.viewStep(viewingStepIdx);
               })
               .catch(() => { PLB_CACHE[ck] = null; });
           }
@@ -4781,6 +4783,19 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const cur = v == null ? (b.default || '') : v;
             return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">${(b.options||[]).map(o=>`<span class="plb-chip${String(cur)===String(o.value)?' active':''}" onclick="plbSet('${q(seq)}','${q(status)}','${q(b.key)}','${q(o.value)}',true)">${plbEsc((o.icon?o.icon+' ':'')+o.label)}</span>`).join('')}</div>`;
           }
+          if(b.type === 'orderfield'){
+            const o = MOCK[oIdx] || {};
+            const src = String(b.source || '').split('|');
+            let raw; for(const k of src){ if(o[k] != null && o[k] !== '') { raw = o[k]; break; } }
+            const fmt = b.format || 'text';
+            let out;
+            if(fmt === 'date_input') return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value"><input type="date" class="od-sm-date-inp" value="${plbEsc(raw||'')}" onchange="smFieldChange(${oIdx},'${q(src[0])}',this.value)"></div></div>`;
+            if(fmt === 'currency') out = raw ? ((o.region==='CH'?'CHF':'€') + ' ' + Number(raw).toLocaleString('de-DE',{maximumFractionDigits:0})) : '—';
+            else if(fmt === 'bool') out = raw ? '✅ Yes' : 'No';
+            else if(fmt === 'link') out = raw ? `<a href="${plbEsc(raw)}" target="_blank" rel="noopener" class="od-sm-link">🔗 Open</a>` : '—';
+            else out = raw ? plbEsc(raw) : '—';
+            return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value">${out}</div></div>`;
+          }
           if(b.type === 'info') return `<div style="margin:6px 0;padding:8px 12px;border-radius:6px;font-size:12px;${b.tone==='warning'?'background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fca5a5':'background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--fg2)'}">${plbEsc(b.text)}</div>`;
           if(b.type === 'signoff'){
             const ps = b.parties || [];
@@ -4795,7 +4810,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const secs = (layout.sections || []).map(s => {
             const inner = (s.blocks || []).map(b => plbBlockHtml(b, seq, status, oIdx)).join('');
             if(!inner) return '';
-            return `<div class="plb-form-sec tone-${plbEsc(s.tone||'default')}"><div class="plb-form-title">${plbEsc((s.icon?s.icon+' ':'')+(s.title||''))}</div>${inner}</div>`;
+            const cols = +s.columns > 1 ? +s.columns : 1;
+            const body = cols > 1 ? `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px 16px">${inner}</div>` : inner;
+            return `<div class="plb-form-sec tone-${plbEsc(s.tone||'default')}"><div class="plb-form-title">${plbEsc((s.icon?s.icon+' ':'')+(s.title||''))}</div>${body}</div>`;
           }).join('');
           const acts = (layout.actions || []).map(a => `
             <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
@@ -4851,7 +4868,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!ffbAllowed()){ showToast('Only management can edit layouts'); return; }
           const sp = PROCESS_STEPS[si]; if(!sp) return;
           plbEnsureDom();
-          PLB.stage = sp.id; window._plbStage = sp.id; PLB.tab = 'layout'; PLB.sel = null; PLB.dirty = false; PLB.stDirty = false;
+          PLB.stage = sp.id; window._plbStage = sp.id; PLB.scoped = false; PLB.tab = 'layout'; PLB.sel = null; PLB.dirty = false; PLB.stDirty = false;
           document.getElementById('plb-title').textContent = `Layout — ${sp.id} · ${sp.label}`;
           document.getElementById('plb-overlay').classList.add('open');
           try {
@@ -4864,6 +4881,30 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             PLB.stmap = (grp ? grp.statuses : []).map((s, i) => ({ key:s.key, label:s.label, is_optional:!!s.optional, owner_role:null, path:'', is_active:true, sort_order:(i+1)*10 }));
           }
           PLB.status = (PLB.stmap.some(s => s.key === window._activeSubStatus) ? window._activeSubStatus : (PLB.stmap[0] || {}).key) || '';
+          plb.fillStatusSelect();
+          await plb.load();
+        };
+        function plbRefreshView(){
+          if(typeof currentOrderIdx === 'undefined' || currentOrderIdx < 0) return;
+          if(PLB.stage === '_zone') renderStammdaten(currentOrderIdx);
+          else if(viewingStepIdx >= 0 && window.viewStep) window.viewStep(viewingStepIdx);
+        }
+        function plbZoneGear(kind){
+          return `<div style="text-align:right;margin-top:6px"><button class="ffb-gear-btn" type="button" title="Edit the layout of the master-data zones" onclick="openZoneEditor('${kind}')">⚙ Layout</button></div>`;
+        }
+        // Scoped editors: zones (customer / order / training) and department tabs
+        window.openZoneEditor = async function(kind){
+          if(!ffbAllowed()){ showToast('Only management can edit layouts'); return; }
+          plbEnsureDom();
+          const isDept = kind === 'dept';
+          PLB.stage = isDept ? '_dept' : '_zone'; window._plbStage = PLB.stage; PLB.scoped = true;
+          PLB.tab = 'layout'; PLB.sel = null; PLB.dirty = false; PLB.stDirty = false;
+          PLB.stmap = isDept
+            ? [{key:'overview',label:'Overview (process)'},{key:'sales',label:'Sales'},{key:'coordination',label:'Coordination'},{key:'recruitment',label:'Recruitment'},{key:'finance',label:'Finance'}]
+            : [{key:'customer',label:'Customer master data'},{key:'order',label:'Order master data'},{key:'training',label:'Training data'}];
+          PLB.status = PLB.stmap[0].key;
+          document.getElementById('plb-title').textContent = isDept ? 'Layout — department tabs' : 'Layout — master-data zones';
+          document.getElementById('plb-overlay').classList.add('open');
           plb.fillStatusSelect();
           await plb.load();
         };
@@ -4883,6 +4924,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           },
           setTab(t){
             PLB.tab = t;
+            document.getElementById('plb-tab-tabs').style.display = PLB.scoped ? 'none' : '';
             document.getElementById('plb-tab-layout').classList.toggle('active', t === 'layout');
             document.getElementById('plb-tab-tabs').classList.toggle('active', t === 'tabs');
             document.getElementById('plb-status').style.display = t === 'layout' ? '' : 'none';
@@ -4962,13 +5004,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const inp = (f, v, ph) => `<input value="${plbEsc(v||'')}" placeholder="${plbEsc(ph||'')}" oninput="plb.set('${f}',this.value)">`;
             let h = '';
             if(PLB.sel.kind === 'section'){
-              h += F('Title', inp('title', o.title)) + F('Icon (emoji)', inp('icon', o.icon)) +
+              h += F('Title', inp('title', o.title)) + F('Icon (emoji)', inp('icon', o.icon)) + F('Columns', `<select onchange="plb.set('columns',+this.value)">${[1,2,3,4,5].map(n=>`<option ${+o.columns===n?'selected':''}>${n}</option>`).join('')}</select>`) +
                 F('Style', `<select onchange="plb.set('tone',this.value)">${['default','indigo','green'].map(t=>`<option ${o.tone===t?'selected':''}>${t}</option>`).join('')}</select>`);
             } else if(PLB.sel.kind === 'action'){
               h += F('Button label', inp('label', o.label)) + F('Target status', `<select onchange="plb.set('target_status',this.value)">${PLB.stmap.map(s=>`<option value="${plbEsc(s.key)}" ${o.target_status===s.key?'selected':''}>${plbEsc(s.label)}</option>`).join('')}</select>`) + F('Hint text', inp('hint', o.hint));
             } else {
               const t = o.type;
               if(t !== 'signoff' && t !== 'info') h += F('Label', inp('label', o.label));
+              if(t === 'orderfield') h += F('Order attribute (a|b = first non-empty)', inp('source', o.source)) + F('Format', `<select onchange="plb.set('format',this.value)">${['text','currency','date_input','bool','link'].map(f=>`<option ${o.format===f?'selected':''}>${f}</option>`).join('')}</select>`);
               if(['checkbox','text','textarea','chips','date','number'].includes(t)) h += F('Key (stored with the order)', inp('key', o.key));
               if(['text','textarea','date','number'].includes(t)) h += F('Required (shown with *)', `<select onchange="plb.set('required',this.value==='1')"><option value="0">no</option><option value="1" ${o.required?'selected':''}>yes</option></select>`);
               if(t === 'text' || t === 'textarea') h += F('Placeholder', inp('placeholder', o.placeholder));
@@ -5005,6 +5048,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(type === 'checkbox') return { type, key:k, label:'New checkbox' };
             if(type === 'text') return { type, key:k, label:'New text field', placeholder:'' };
             if(type === 'textarea') return { type, key:k, label:'Notes', placeholder:'' };
+            if(type === 'orderfield') return { type, label:'New field', source:'customer', format:'text' };
             if(type === 'date') return { type, key:k, label:'New date' };
             if(type === 'number') return { type, key:k, label:'New number' };
             if(type === 'chips') return { type, key:k, label:'Choice', default:'a', options:[{value:'a',label:'Option A',icon:''},{value:'b',label:'Option B',icon:''}] };
@@ -5081,7 +5125,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               const r = await api(`/process/layout/publish?stage=${encodeURIComponent(PLB.stage)}&status_key=${encodeURIComponent(PLB.status)}`, { method:'POST' });
               PLB.version = r.version; PLB.vstate = 'published'; delete PLB_CACHE[PLB.stage + '/' + PLB.status];
               this.render(); this.msg('Published v' + r.version); showToast('Layout published');
-              if(typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0 && viewingStepIdx >= 0 && window.viewStep) window.viewStep(viewingStepIdx);
+              plbRefreshView();
             } catch(e){ showToast('Publish failed: ' + ((e && e.message) || e)); }
           },
           async showVersions(){
@@ -5096,7 +5140,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             try {
               await api(`/process/layout/rollback?stage=${encodeURIComponent(PLB.stage)}&status_key=${encodeURIComponent(PLB.status)}`, { method:'POST', body: JSON.stringify({ version:v }) });
               delete PLB_CACHE[PLB.stage + '/' + PLB.status]; showToast('Version restored'); await this.load();
-              if(typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0 && viewingStepIdx >= 0 && window.viewStep) window.viewStep(viewingStepIdx);
+              plbRefreshView();
             } catch(e){ showToast('Restore failed: ' + ((e && e.message) || e)); }
           },
           // Status & Tabs manager
@@ -8215,6 +8259,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const el = document.getElementById('od-stammdaten');
           if(!el) return;
           const o = MOCK[oIdx];
+          // Admin-defined zones (customer / order / training) replace the hand-built grid once published
+          const zones = ['customer','order','training'].map(k => plbGet('_zone', k)).filter(Boolean);
+          if(zones.length){
+            el.innerHTML = ['customer','order','training'].map(k => { const l = plbGet('_zone', k); return l ? plbRender(l, oIdx, o.seq, k) : ''; }).join('') + plbZoneGear('zone');
+            return;
+          }
           const fmtAmt = v => v ? v.toLocaleString('de-DE',{maximumFractionDigits:0}) : '—';
           const currency = o.region==='CH' ? 'CHF' : '€';
           const f = (label, value, href) => {
@@ -8251,7 +8301,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ${o.bookingLink ? f('HubSpot Booking', '🔗 Open', o.bookingLink) : f('HubSpot Booking','—')}
             ${o.enquiryLink ? f('Enquiry',         '🔗 Open', o.enquiryLink) : f('Enquiry',        '—')}
             ${o.link        ? f('NP Backend',      '🔗 Open', o.link)        : f('NP Backend',     '—')}
-          </div>`;
+          </div>${plbZoneGear('zone')}`;
         }
 
         function renderInsightsInto(targetId, oIdx){
@@ -10075,9 +10125,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const bar = document.getElementById('od-status-bar');
           if(!bar) return;
           const info = STATUS_NEXT[o.status] || { label: o.status||'—', next:'', owner:'' };
+          const si = STATUS_SEQUENCE.indexOf(o.status);
+          const lab = k => (STATUS_META[k] && STATUS_META[k].label) || k;
+          const prev = si > 0 ? lab(STATUS_SEQUENCE[si-1]) : '';
+          const next = si >= 0 && si < STATUS_SEQUENCE.length-1 ? lab(STATUS_SEQUENCE[si+1]) : (info.next || '');
+          bar.style.justifyContent = 'center';
           bar.innerHTML = `
+            <span class="od-sb-next" style="flex:1;text-align:right;opacity:.7">${prev ? '‹ ' + prev : ''}</span>
             <span class="od-sb-stage">${info.label}</span>
-            ${info.next ? `<span class="od-sb-sep">›</span><span class="od-sb-next">Next: <strong>${info.next}</strong></span>` : ''}
+            <span class="od-sb-next" style="flex:1;text-align:left;opacity:.7">${next ? next + ' ›' : ''}</span>
             ${info.owner ? `<span class="od-sb-owner">${info.owner}</span>` : ''}
           `;
         }
