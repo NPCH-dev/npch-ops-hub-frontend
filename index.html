@@ -8681,6 +8681,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ${reqDateField}
             ${f('Confirmed Del.', o.confirmedDelivery||'—')}
             ${f('Value', o.amountNum ? currency+' '+fmtAmt(o.amountNum) : '—')}
+            ${f('Participants', o.participants)}
+            ${f('Max Participants', o.maxParticipants||'—')}
+            ${f('Add. Participant Price', o.addPaxPrice ? currency+' '+fmtAmt(o.addPaxPrice) : '—')}
             ${f('Payment Terms', o.paymentTerms)}
             ${f('Payment Status', o.paymentStatus||'—')}
             ${f('Prepayment', o.prepayment ? '✅ Yes' : 'No')}
@@ -9228,6 +9231,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const hrs = parseFloat(b.duration_hours)||0;
           set('no-f-days', hrs ? Math.max(1, Math.round(hrs/7)) : '');
           set('no-f-participants', b.delegates);
+          { const txt = String(b.comments||'') + ' ' + String(b.payment_terms||'');
+            const mp = txt.match(/(?:max(?:imal(?:e)?|imum)?\.?\s*(?:teilnehmer(?:zahl)?|participants|pax)|bis\s*zu)\D{0,12}(\d{1,3})/i);
+            const ap = txt.match(/(?:zus(?:ä|ae)tzliche[rn]?\s*teilnehmer|weitere[rn]?\s*teilnehmer|additional\s*(?:participant|delegate|attendee)s?|je\s*weitere[rn]?\s*teilnehmer)\D{0,25}?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?)/i);
+            set('no-f-maxpart', mp ? mp[1] : '');
+            set('no-f-addpax', ap ? String(ap[1]).replace(/\.(?=\d{3})/g,'').replace(',','.') : ''); }
           set('no-f-delivery', b.start_date || '');
           noSetSel('no-f-location', (b.location_type||'').toLowerCase()==='online' ? 'Online' : 'Inhouse');
           set('no-f-amount', b.total_price);
@@ -9385,6 +9393,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             training,
             days,
             participants: parts,
+            maxParticipants: parseInt(val('no-f-maxpart')) || null,
+            addPaxPrice: parseFloat(val('no-f-addpax')) || null,
+            simpleCosts: { participants: parts, maxParticipants: parseInt(val('no-f-maxpart')) || parts, pricePerAddPax: parseFloat(val('no-f-addpax')) || 0 },
             delivery:     val('no-f-delivery'),
             confirmedDelivery: val('no-f-delivery'),
             amountNum:    amount,
@@ -18789,6 +18800,14 @@ function fmtDate(d) {
         <div class="no-field">
           <label>Participants</label>
           <input id="no-f-participants" type="number" min="1" placeholder="1">
+        </div>
+        <div class="no-field">
+          <label>Max Participants</label>
+          <input id="no-f-maxpart" type="number" min="1" placeholder="same as ordered">
+        </div>
+        <div class="no-field">
+          <label>Price per additional participant</label>
+          <input id="no-f-addpax" type="number" min="0" step="0.01" placeholder="from offer, if stated">
         </div>
       </div>
 
