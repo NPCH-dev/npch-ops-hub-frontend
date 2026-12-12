@@ -19142,7 +19142,9 @@ async function calcImportOpen(tries) {
     <div style="font-size:16px;font-weight:600;margin-bottom:8px">Import sales calculation</div>
     <div style="font-size:12px;color:var(--fg3);margin-bottom:10px">${hit ? 'Matched to the order below.' : 'No order matched this booking automatically. Please choose the order.'}</div>
     <input id="calc-search" type="search" placeholder="Search customer or training (2 letters are enough)…" autocomplete="off" style="width:100%;height:32px;box-sizing:border-box;margin-bottom:6px;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px">
-    <select id="calc-order" size="5" style="width:100%;margin-bottom:10px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px">${opts}</select>
+    <div id="calc-picked" style="font-size:12px;margin-bottom:6px;color:var(--fg3)">Type at least 2 letters of the customer or training.</div>
+    <input type="hidden" id="calc-order" value="${hit ? hit.id : ''}">
+    <div id="calc-list" style="display:none;max-height:190px;overflow:auto;margin-bottom:10px;border:1px solid var(--border);border-radius:6px"></div>
     <table class="table" style="width:100%;font-size:12px"><thead><tr><th>Item</th><th style="text-align:right">Unit</th><th style="text-align:right">Total</th></tr></thead><tbody>${items.map(i => `<tr><td>${escHtml(i.name)}</td><td style="text-align:right">${escHtml(String(i.unit))}</td><td style="text-align:right">${calcFmt(i.total)}</td></tr>`).join('')}</tbody></table>
     <div style="margin:10px 0;font-size:13px">Costs total <strong>${calcFmt(costTotal)}</strong></div>
     <label style="font-size:11px;color:var(--fg3)">Quote net (EUR)</label>
@@ -19151,11 +19153,19 @@ async function calcImportOpen(tries) {
   document.body.appendChild(m);
   const close = () => { document.body.removeChild(m); window._calcPending = null; };
   m.querySelector('#calc-cancel').onclick = close;
-  { const sel = m.querySelector('#calc-order'), inp = m.querySelector('#calc-search'); const all = Array.from(sel.options).map(op => ({ v: op.value, t: op.textContent, s: op.selected }));
-    inp.oninput = () => { const q = inp.value.trim().toLowerCase(); const keep = all.filter(x => !q || x.t.toLowerCase().indexOf(q) >= 0); sel.innerHTML = keep.map(x => `<option value="${x.v}">${escHtml(x.t)}</option>`).join(''); if (q.length >= 2 && sel.options.length) sel.selectedIndex = 0; };
-    const hs = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null; if (hs) hs.scrollIntoView({ block: 'nearest' }); if (!hit) inp.focus(); }
+  { const hid = m.querySelector('#calc-order'), inp = m.querySelector('#calc-search'), list = m.querySelector('#calc-list'), pk = m.querySelector('#calc-picked');
+    const lab = o => (o.customer_name || '') + ' · ' + (o.training_title || '') + ' · ' + (o.status || '');
+    const setPick = o => { hid.value = o ? o.id : ''; pk.innerHTML = o ? '✅ <strong>' + escHtml(lab(o)) + '</strong>' : 'Type at least 2 letters of the customer or training.'; pk.style.color = o ? 'var(--fg)' : 'var(--fg3)'; };
+    if (hit) setPick(hit);
+    inp.oninput = () => { const q = inp.value.trim().toLowerCase(); if (q.length < 2) { list.style.display = 'none'; return; }
+      const keep = orders.filter(o => lab(o).toLowerCase().split(/[\s·\-_\/(),]+/).some(w => w.indexOf(q) === 0)).slice(0, 30);
+      list.style.display = ''; list.innerHTML = keep.length ? keep.map(o => `<div data-id="${o.id}" style="padding:7px 10px;cursor:pointer;font-size:12px;border-bottom:1px solid var(--border)">${escHtml(lab(o))}</div>`).join('') : '<div style="padding:8px 10px;font-size:12px;color:var(--fg3)">No order found.</div>';
+      if (keep.length === 1) setPick(keep[0]); };
+    list.onclick = e => { const el = e.target.closest('[data-id]'); if (!el) return; const o = orders.find(z => z.id === el.dataset.id); setPick(o); list.style.display = 'none'; inp.value = ''; };
+    list.onmouseover = e => { const el = e.target.closest('[data-id]'); Array.from(list.children).forEach(c => c.style.background = c === el ? 'rgba(59,130,246,.25)' : ''); };
+    if (!hit) inp.focus(); }
   m.querySelector('#calc-save').onclick = async () => {
-    const id = m.querySelector('#calc-order').value; const o = orders.find(z => z.id === id); if (!o) return;
+    const id = m.querySelector('#calc-order').value; const o = orders.find(z => z.id === id); if (!o) { showToast('Please pick an order first.'); return; }
     const qn = parseFloat(m.querySelector('#calc-quote').value) || 0; const u = window._currentUser || {};
     const calc = { items, costTotal, quoteNet: qn, margin: qn - costTotal, marginPct: qn ? (qn - costTotal) / qn * 100 : 0, source: 'sube', bookingUuid: d.bookingUuid || '', at: new Date().toISOString(), by: u.name || u.email || '' };
     const sc = Object.assign({}, (o.extra || {}).simpleCosts || {}); const find = re => items.filter(i => re.test(i.name))[0] || {};
