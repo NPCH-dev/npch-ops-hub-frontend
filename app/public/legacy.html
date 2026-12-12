@@ -2805,7 +2805,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .od-sm-role:hover { color:var(--fg); border-color:var(--border); }
         .od-sm-role.active { color:var(--accent); border-color:var(--accent); }
         #od-detail.od-nonops #od-sla-timeline, #od-detail.od-nonops #od-ribbon, #od-detail.od-nonops #od-status-bar, #od-detail.od-nonops #od-substatus-wrap, #od-detail.od-nonops #od-step-body, #od-detail.od-nonops #od-tabs, #od-detail.od-nonops .od-ops-extra { display:none !important; }
-        .od-groups .od-group { display:none; }
+        .od-groups .od-group, #od-nav-wrap .od-groups { display:none; }
+        .od-dh-actions .od-util-tab { border:1px solid var(--border) !important; border-radius:8px; margin:0 !important; padding:6px 8px !important; background:var(--bg); }
+        .od-dh-actions .od-util-tab:hover { color:var(--accent); border-color:var(--accent) !important; }
+        .od-dh-actions .od-util-tab.active { color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,var(--bg)); border-color:var(--accent) !important; }
+        .od-dh-actions .od-util-tab svg { width:14px; height:14px; }
         .od-util-tab { font-size:0 !important; gap:0 !important; padding:7px 9px 6px !important; }
         .od-sm-hide, body.admin-mode.role-mgmt .od-sm-tools .od-sm-wf.od-sm-hide { display:none !important; }
         .od-sm-tools { margin-left:auto; display:flex; gap:6px; align-items:center; padding-bottom:4px; }
@@ -9078,8 +9082,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           .cu-ai-l{font-size:10px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.05em;display:flex;gap:5px;align-items:center;margin-bottom:6px}
           .cu-tags{display:flex;gap:5px;flex-wrap:wrap} .cu-empty{font-size:12px;color:var(--fg3);padding:6px 2px}
           .cu-notes{width:100%;min-height:84px;resize:vertical;font-family:inherit}
+          .cu-card .od-sm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+          .cu-card .od-sm-field{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px 11px;min-width:0}
+          .cu-card .od-sm-label{font-size:10px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+          .cu-card .od-sm-value{font-size:13px;font-weight:600;color:var(--fg);overflow:hidden;text-overflow:ellipsis}
         </style>`;
-        function customerCrmHtml(oIdx){
+        function customerCrmHtml(oIdx, custHtml){
           const o = MOCK[oIdx] || {};
           const list = custOrders(o);
           const cur = o.region === 'CH' ? 'CHF' : '€';
@@ -9123,8 +9131,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <div class="cu-ai-box" style="grid-column:1/-1"><div class="cu-ai-l">${ci('trend', 12)}Signals</div>
                 <div class="cu-row-s">• Job posting: automation specialist · source: company website</div><div class="cu-row-s">• Press: digitalisation programme announced · source: press release</div></div>
             </div><div style="display:flex;gap:8px;margin-top:12px"><button class="cu-btn" type="button" disabled style="opacity:.6">${ci('spark', 12)}Scan now (planned)</button><span class="cu-row-s" style="align-self:center">Last scan: never</span></div></div>`;
+          const master = `<div class="cu-card"><div class="cu-h">${ci('building')}Master data<span class="cu-sp"></span><span class="cu-row-s">Fields can be changed with “Edit fields”</span></div>${custHtml || '<div class="cu-empty">No customer fields configured.</div>'}</div>`;
           setTimeout(() => custLoadActivities(oIdx), 0);
-          return CUST_CSS + `<div class="cu">${head}<div class="cu-grid"><div class="cu-col">${orders}${contacts}${notes}</div><div class="cu-col">${ai}${act}</div></div></div>`;
+          return CUST_CSS + `<div class="cu">${head}${master}<div class="cu-grid"><div class="cu-col">${orders}${contacts}${notes}</div><div class="cu-col">${ai}${act}</div></div></div>`;
         }
         window.custAddContact = function(oIdx){
           const v = id => (document.getElementById(id) || {}).value || '';
@@ -9161,7 +9170,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const tab = (k, label) => `<button type="button" class="od-sm-tab${t===k?' active':''}" data-smtab="${k}" onclick="smSetTab('${k}')">${label}</button>`;
           return `<div class="od-sm-tabs">${tab('customer','Customer')}${tab('order','Order')}${tab('ops','Operations')}${tab('subject','Subject')}
             <span class="od-sm-tools"><span class="od-sm-roles">${[['sales','Sales'],['coordination','Coordination'],['recruitment','Recruitment'],['finance','Finance']].map(r => `<button type="button" class="od-sm-role" data-role="${r[0]}" onclick="smRole('${r[0]}')">${r[1]}</button>`).join('')}</span><button class="ffb-gear-btn od-sm-edit" type="button" title="Edit the fields of this tab" onclick="smEditTab()">✏️ Edit fields</button><button class="ffb-gear-btn od-sm-wf${t==='ops'?'':' od-sm-hide'}" type="button" title="Administer the workflow of the process statuses" onclick="smEditWorkflow()">⚙ Workflow</button></span></div>
-            <div class="od-sm-pane" data-smpane="customer" style="display:${t==='customer'?'block':'none'}">${custHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No customer fields configured.</div>'}${customerCrmHtml(oIdx)}</div>
+            <div class="od-sm-pane" data-smpane="customer" style="display:${t==='customer'?'block':'none'}">${customerCrmHtml(oIdx, custHtml)}</div>
             <div class="od-sm-pane" data-smpane="order" style="display:${t==='order'?'block':'none'}">${ordHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No order fields configured.</div>'}</div>
             <div class="od-sm-pane" data-smpane="ops" style="display:${t==='ops'?'block':'none'}">${opsHtml}</div>
             <div class="od-sm-pane" data-smpane="subject" style="display:${t==='subject'?'block':'none'}">${subjectContextHtml(oIdx)}</div>`;
@@ -9179,7 +9188,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const k = window._smTab || 'customer';
           const det = document.getElementById('od-detail');
           if(det) det.classList.toggle('od-nonops', k !== 'ops');
-          document.querySelectorAll('.od-util-tab').forEach(b => { if(!b.title) b.title = b.textContent.trim(); });
+          const _acts = document.getElementById('od-dh-actions');
+          Array.from(document.querySelectorAll('.od-util-tab')).reverse().forEach(b => { if(!b.title) b.title = b.textContent.trim(); if(_acts && b.parentNode !== _acts) _acts.insertBefore(b, _acts.firstChild); });
           document.querySelectorAll('#od-stammdaten .od-sm-wf').forEach(b => { b.classList.toggle('od-sm-hide', k !== 'ops'); });
           document.querySelectorAll('#od-stammdaten .od-sm-edit').forEach(b => { b.classList.toggle('od-sm-hide', k === 'subject'); });
           document.querySelectorAll('#od-stammdaten [data-smtab]').forEach(b => b.classList.toggle('active', b.dataset.smtab === k));
