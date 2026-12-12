@@ -9023,6 +9023,62 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           });
           return out;
         }
+        const CI = {
+          building:'<path d="M3 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M15 9h4a2 2 0 0 1 2 2v10"/><path d="M7 7h4M7 11h4M7 15h4M3 21h18"/>',
+          mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+          phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+          user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+          plus:'<path d="M12 5v14M5 12h14"/>',
+          x:'<path d="M18 6 6 18M6 6l12 12"/>',
+          cal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
+          coins:'<circle cx="9" cy="9" r="6"/><path d="M15 9.3A6 6 0 1 1 9.3 15"/>',
+          list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+          pulse:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+          note:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+          spark:'<path d="m12 3 1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 17v4M17 19h4"/>',
+          link:'<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1 1"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1-1"/>',
+          chip:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+          users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><path d="M17 4.5a3.5 3.5 0 0 1 0 7M22 20a7 7 0 0 0-4-6.3"/>',
+          trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+          arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>'
+        };
+        const ci = (n, sz) => `<svg width="${sz || 14}" height="${sz || 14}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${CI[n] || ''}</svg>`;
+        const CUST_CSS = `<style>
+          .cu{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+          .cu-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+          .cu-h{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--fg2);margin-bottom:10px;letter-spacing:.02em}
+          .cu-h svg{color:var(--accent)} .cu-h .cu-sp{flex:1} .cu-count{background:var(--border);color:var(--fg2);border-radius:10px;padding:0 7px;font-size:10px;font-weight:700}
+          .cu-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+          .cu-av{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex-shrink:0}
+          .cu-name{font-size:17px;font-weight:800;color:var(--fg);line-height:1.2} .cu-sub{font-size:11px;color:var(--fg3);margin-top:3px;display:flex;gap:6px;flex-wrap:wrap}
+          .cu-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:14px}
+          .cu-kpi{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+          .cu-kpi-l{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.05em}
+          .cu-kpi-v{font-size:16px;font-weight:800;color:var(--fg);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          .cu-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px} @media (max-width:1100px){.cu-grid{grid-template-columns:1fr}}
+          .cu-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+          .cu-chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:700;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);white-space:nowrap}
+          .cu-chip.g{background:rgba(16,185,129,.15);color:#10b981} .cu-chip.a{background:rgba(245,158,11,.16);color:#f59e0b} .cu-chip.n{background:var(--border);color:var(--fg2)} .cu-chip.r{background:rgba(239,68,68,.15);color:#ef4444}
+          .cu-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;border:1px solid transparent;cursor:pointer} .cu-row:hover{background:var(--bg);border-color:var(--border)}
+          .cu-row+.cu-row{margin-top:2px} .cu-row-t{font-size:12.5px;font-weight:600;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .cu-row-s{font-size:11px;color:var(--fg3);margin-top:1px}
+          .cu-grow{flex:1;min-width:0} .cu-val{font-weight:700;font-size:12.5px;color:var(--fg);white-space:nowrap}
+          .cu-pc{display:flex;align-items:center;gap:11px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg)} .cu-pc+.cu-pc{margin-top:8px}
+          .cu-pav{width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,var(--bg2));color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex-shrink:0}
+          .cu-ico{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--fg2);text-decoration:none} .cu-ico:hover{color:var(--accent)}
+          .cu-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);background:var(--bg);color:var(--fg2);border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer} .cu-btn:hover{color:var(--accent);border-color:var(--accent)}
+          .cu-btn.p{background:var(--accent);color:#fff;border-color:var(--accent)} .cu-x{border:none;background:none;color:var(--fg3);cursor:pointer;padding:3px;border-radius:6px} .cu-x:hover{color:#ef4444;background:rgba(239,68,68,.1)}
+          .cu-form{display:none;gap:6px;flex-wrap:wrap;margin-top:10px;padding:10px;border:1px dashed var(--border);border-radius:10px} .cu-form.open{display:flex}
+          .cu-in{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px 9px;font-size:12px;color:var(--fg);font-family:inherit} .cu-in:focus{outline:none;border-color:var(--accent)}
+          .cu-tl{position:relative;padding-left:22px} .cu-tl:before{content:"";position:absolute;left:8px;top:4px;bottom:4px;width:2px;background:var(--border)}
+          .cu-ev{position:relative;padding:2px 0 12px} .cu-ev-dot{position:absolute;left:-22px;top:2px;width:18px;height:18px;border-radius:50%;background:var(--bg2);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--accent)}
+          .cu-ev-t{font-size:12px;font-weight:600;color:var(--fg)} .cu-ev-m{font-size:10.5px;color:var(--fg3);margin-top:1px} .cu-ev-b{font-size:11.5px;color:var(--fg2);margin-top:3px}
+          .cu-ai{border-color:color-mix(in srgb,var(--accent) 35%,var(--border));background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 6%,var(--bg2)),var(--bg2))}
+          .cu-ai-note{font-size:10.5px;color:var(--fg3);margin-bottom:10px;display:flex;gap:6px;align-items:center}
+          .cu-ai-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px} .cu-ai-box{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+          .cu-ai-l{font-size:10px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.05em;display:flex;gap:5px;align-items:center;margin-bottom:6px}
+          .cu-tags{display:flex;gap:5px;flex-wrap:wrap} .cu-empty{font-size:12px;color:var(--fg3);padding:6px 2px}
+          .cu-notes{width:100%;min-height:84px;resize:vertical;font-family:inherit}
+        </style>`;
         function customerCrmHtml(oIdx){
           const o = MOCK[oIdx] || {};
           const list = custOrders(o);
@@ -9034,23 +9090,41 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const total = list.reduce((a, r) => a + (Number(r.x.amountNum) || 0), 0);
           const owners = [...new Set(list.map(r => r.x.sales).filter(Boolean))].join(', ') || '—';
           const terms = [...new Set(list.map(r => r.x.paymentTerms).filter(Boolean))].join(', ') || '—';
-          const kpi = (l, v) => `<div class="od-sm-field"><div class="od-sm-label">${l}</div><div class="od-sm-value">${escHtml(String(v))}</div></div>`;
-          const rel = `<div class="od-sm-grid">${kpi('Customer since', since)}${kpi('Orders', list.length)}${kpi('Total value', total ? cur + ' ' + fmt(total) : '—')}${kpi('Last order', last)}${kpi('Account owner', owners)}${kpi('Payment terms', terms)}</div>`;
-          const ordRows = list.map(r => `<tr style="cursor:pointer" onclick="showDetail(${r.i})"><td style="padding:4px 8px">${escHtml(r.x.seq || r.x.id || '')}</td><td style="padding:4px 8px">${escHtml(r.x.training || '')}</td><td style="padding:4px 8px">${escHtml(String(r.x.status || '').replace(/_/g, ' '))}</td><td style="padding:4px 8px">${escHtml(r.x.orderDate || '')}</td><td style="padding:4px 8px;text-align:right">${r.x.amountNum ? cur + ' ' + fmt(r.x.amountNum) : '—'}</td></tr>`).join('');
-          const orders = `<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="color:var(--fg3);text-align:left"><th style="padding:4px 8px">Order</th><th style="padding:4px 8px">Training</th><th style="padding:4px 8px">Status</th><th style="padding:4px 8px">Date</th><th style="padding:4px 8px;text-align:right">Value</th></tr></thead><tbody>${ordRows || '<tr><td colspan="5" style="padding:8px;color:var(--fg3)">No orders.</td></tr>'}</tbody></table>`;
-          const ctRows = custContacts(list).map(c => `<tr><td style="padding:4px 8px">${escHtml(c.name || '—')}</td><td style="padding:4px 8px">${escHtml(c.role || '')}</td><td style="padding:4px 8px">${c.email ? `<a class="od-sm-link" href="mailto:${escHtml(c.email)}">${escHtml(c.email)}</a>` : '—'}</td><td style="padding:4px 8px">${escHtml(c.phone || '—')}</td><td style="padding:4px 8px">${c.manual ? `<button class="ffb-gear-btn" type="button" title="Remove contact" onclick="custDelContact(${oIdx},${c.srcIdx},'${escHtml(c.email || c.name).replace(/'/g, '')}')">✕</button>` : ''}</td></tr>`).join('');
+          const initials = s2 => String(s2 || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+          const kpi = (ic, l, v) => `<div class="cu-kpi"><div class="cu-kpi-l">${ci(ic, 12)}${l}</div><div class="cu-kpi-v" title="${escHtml(String(v))}">${escHtml(String(v))}</div></div>`;
+          const stChip = st => { const t = String(st || ''); const c = /COMPLETE|PAID|CLOSED/.test(t) ? 'g' : /HOLD|CANCEL/.test(t) ? 'r' : /HANDOVER|TRAINER|DELIVER|INVOICE/.test(t) ? 'a' : ''; return `<span class="cu-chip ${c}">${escHtml(t.replace(/_/g, ' ').toLowerCase().replace(/^./, m => m.toUpperCase()))}</span>`; };
+          const head = `<div class="cu-card"><div class="cu-head"><div class="cu-av">${escHtml(initials(o.customer))}</div>
+            <div class="cu-grow"><div class="cu-name">${escHtml(o.customer || '—')}</div><div class="cu-sub"><span class="cu-chip n">${ci('building', 11)} ${escHtml(o.entity || 'NP GER')}</span><span class="cu-chip n">${escHtml(o.region || '')}</span>${list.length > 1 ? '<span class="cu-chip g">Returning customer</span>' : '<span class="cu-chip">New customer</span>'}</div></div></div>
+            <div class="cu-kpis">${kpi('cal', 'Customer since', since)}${kpi('list', 'Orders', list.length)}${kpi('coins', 'Total value', total ? cur + ' ' + fmt(total) : '—')}${kpi('trend', 'Last order', last)}${kpi('user', 'Account owner', owners)}${kpi('coins', 'Payment terms', terms)}</div></div>`;
+          const ordRows = list.map(r => `<div class="cu-row" onclick="showDetail(${r.i})"><div class="cu-grow"><div class="cu-row-t">${escHtml(r.x.training || r.x.seq || '')}</div><div class="cu-row-s">${escHtml(r.x.seq || '')} · ${escHtml(r.x.orderDate || '')}</div></div>${stChip(r.x.status)}<div class="cu-val">${r.x.amountNum ? cur + ' ' + fmt(r.x.amountNum) : '—'}</div><span style="color:var(--fg3)">${ci('arrow', 13)}</span></div>`).join('');
+          const orders = `<div class="cu-card"><div class="cu-h">${ci('list')}Orders <span class="cu-count">${list.length}</span></div>${ordRows || '<div class="cu-empty">No orders yet.</div>'}</div>`;
           const roleOpts = ['Decision maker', 'Budget owner', 'Invoicing', 'Participant', 'HR / L&D', 'IT', 'Other'].map(r => `<option>${r}</option>`).join('');
-          const contacts = `<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="color:var(--fg3);text-align:left"><th style="padding:4px 8px">Name</th><th style="padding:4px 8px">Role</th><th style="padding:4px 8px">Email</th><th style="padding:4px 8px">Phone</th><th></th></tr></thead><tbody>${ctRows || '<tr><td colspan="5" style="padding:8px;color:var(--fg3)">No contacts yet.</td></tr>'}</tbody></table>
-            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-              <input id="cc-name" class="od-sm-date-inp" placeholder="Name" style="width:150px"><select id="cc-role" class="od-sm-date-inp">${roleOpts}</select>
-              <input id="cc-email" class="od-sm-date-inp" placeholder="Email" style="width:190px"><input id="cc-phone" class="od-sm-date-inp" placeholder="Phone" style="width:130px">
-              <button class="ffb-gear-btn" type="button" onclick="custAddContact(${oIdx})">+ Add contact</button></div>`;
+          const cts = custContacts(list);
+          const roleChip = r => r ? `<span class="cu-chip ${/decision|budget/i.test(r) ? 'a' : ''}">${escHtml(r)}</span>` : '';
+          const ctRows = cts.map(c => `<div class="cu-pc"><div class="cu-pav">${escHtml(initials(c.name || c.email))}</div><div class="cu-grow"><div class="cu-row-t">${escHtml(c.name || c.email)} ${roleChip(c.role)}</div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:4px">${c.email ? `<a class="cu-ico" href="mailto:${escHtml(c.email)}">${ci('mail', 12)}${escHtml(c.email)}</a>` : ''}${c.phone ? `<a class="cu-ico" href="tel:${escHtml(c.phone.replace(/[^+\d]/g, ''))}">${ci('phone', 12)}${escHtml(c.phone)}</a>` : ''}<span class="cu-ico" style="opacity:.5" title="Filled by the account scan (planned)">${ci('link', 12)}LinkedIn</span></div></div>
+            ${c.manual ? `<button class="cu-x" type="button" title="Remove contact" onclick="custDelContact(${oIdx},${c.srcIdx},'${escHtml(c.email || c.name).replace(/'/g, '')}')">${ci('x', 14)}</button>` : ''}</div>`).join('');
+          const contacts = `<div class="cu-card"><div class="cu-h">${ci('users')}Contacts <span class="cu-count">${cts.length}</span><span class="cu-sp"></span><button class="cu-btn p" type="button" onclick="document.getElementById('cc-form').classList.toggle('open')">${ci('plus', 12)}Add contact</button></div>
+            ${ctRows || '<div class="cu-empty">No contacts yet.</div>'}
+            <div class="cu-form" id="cc-form"><input id="cc-name" class="cu-in" placeholder="Name" style="width:150px"><select id="cc-role" class="cu-in">${roleOpts}</select><input id="cc-email" class="cu-in" placeholder="Email" style="width:190px"><input id="cc-phone" class="cu-in" placeholder="Phone" style="width:130px"><button class="cu-btn p" type="button" onclick="custAddContact(${oIdx})">Save</button></div></div>`;
           const note = (o.customerNotes != null && o.customerNotes !== '') ? o.customerNotes : ((list.map(r => r.x.customerNotes).filter(Boolean)[0]) || '');
-          const sec = (title, body) => `<div style="margin-top:14px"><div style="font-size:11px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">${title}</div>${body}</div>`;
+          const notes = `<div class="cu-card"><div class="cu-h">${ci('note')}Notes</div><textarea class="cu-in cu-notes" placeholder="Remarks on the business relationship, framework contract, ordering process…" onchange="custSetNote(${oIdx},this.value)">${escHtml(note)}</textarea></div>`;
+          const act = `<div class="cu-card"><div class="cu-h">${ci('pulse')}Activities<span class="cu-sp"></span><span class="cu-chip n">Emails · calls · notes · tasks</span></div><div id="cust-activities" class="cu-tl"><div class="cu-empty">Loading…</div></div></div>`;
+          const tag = t => `<span class="cu-chip n">${escHtml(t)}</span>`;
+          const ai = `<div class="cu-card cu-ai"><div class="cu-h">${ci('spark')}Account intelligence<span class="cu-sp"></span><span class="cu-chip a">Preview · sample data</span></div>
+            <div class="cu-ai-note">${ci('spark', 12)}Design preview with sample values. The real scan will fill this with sources and dates.</div>
+            <div class="cu-ai-g">
+              <div class="cu-ai-box"><div class="cu-ai-l">${ci('building', 12)}Industry</div><span class="cu-chip">Finance</span> <span class="cu-chip n">confidence: medium</span></div>
+              <div class="cu-ai-box"><div class="cu-ai-l">${ci('users', 12)}Size</div><div class="cu-row-t">1,000 – 5,000 employees</div><div class="cu-row-s">Revenue: not found</div></div>
+              <div class="cu-ai-box"><div class="cu-ai-l">${ci('chip', 12)}Technologies</div><div class="cu-tags">${['Cloud', 'Data platform', 'Process automation'].map(tag).join('')}</div></div>
+              <div class="cu-ai-box"><div class="cu-ai-l">${ci('user', 12)}Budget owners · HR</div><div class="cu-row-t">Head of Learning &amp; Development</div><div class="cu-row-s">to be confirmed by sales</div></div>
+              <div class="cu-ai-box"><div class="cu-ai-l">${ci('trend', 12)}Company development</div><div class="cu-tags"><span class="cu-chip g">Revenue: growing</span><span class="cu-chip n">Headcount: stable</span></div><div class="cu-row-s" style="margin-top:6px">Last 3 years from annual reports, with source and year</div></div>
+              <div class="cu-ai-box"><div class="cu-ai-l">${ci('building', 12)}Industry outlook</div><div class="cu-tags"><span class="cu-chip a">Market: slowing</span><span class="cu-chip n">Regulation: high</span></div><div class="cu-row-s" style="margin-top:6px">Trends, challenges and investment areas of the sector</div></div>
+              <div class="cu-ai-box" style="grid-column:1/-1"><div class="cu-ai-l">${ci('trend', 12)}Signals</div>
+                <div class="cu-row-s">• Job posting: automation specialist · source: company website</div><div class="cu-row-s">• Press: digitalisation programme announced · source: press release</div></div>
+            </div><div style="display:flex;gap:8px;margin-top:12px"><button class="cu-btn" type="button" disabled style="opacity:.6">${ci('spark', 12)}Scan now (planned)</button><span class="cu-row-s" style="align-self:center">Last scan: never</span></div></div>`;
           setTimeout(() => custLoadActivities(oIdx), 0);
-          return sec('Relationship', rel) + sec('Orders (' + list.length + ')', orders) + sec('Contacts', contacts) + sec('Activities', '<div id="cust-activities" style="font-size:12px;color:var(--fg3)">Loading…</div>')
-            + sec('Notes', `<textarea class="od-sm-date-inp" style="width:100%;min-height:70px;resize:vertical;font-family:inherit" placeholder="Remarks on the business relationship, framework contract, ordering process…" onchange="custSetNote(${oIdx},this.value)">${escHtml(note)}</textarea>`)
-            + `<div style="margin-top:14px;padding:8px 10px;border:1px dashed var(--border);border-radius:6px;opacity:.7"><div style="font-size:12px;font-weight:600;color:var(--fg2)">Account intelligence · planned</div><div style="font-size:11px;color:var(--fg3);margin-top:3px">Company profile, industry, technologies, HR department, budget owners, processes, LinkedIn summaries per contact</div></div>`;
+          return CUST_CSS + `<div class="cu">${head}<div class="cu-grid"><div class="cu-col">${orders}${contacts}${notes}</div><div class="cu-col">${ai}${act}</div></div></div>`;
         }
         window.custAddContact = function(oIdx){
           const v = id => (document.getElementById(id) || {}).value || '';
@@ -9072,13 +9146,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const list = custOrders(MOCK[oIdx] || {});
           const res = await Promise.all(list.map(r => api('/orders/' + encodeURIComponent(r.x.seq) + '/emails').then(d => (Array.isArray(d) ? d : (d.emails || d.items || [])).map(m => Object.assign({ _o: r.x }, m))).catch(() => null)));
           const el2 = document.getElementById('cust-activities'); if(!el2) return;
-          if(res.every(r => r === null)){ el2.innerHTML = '<span style="color:var(--fg3)">Email history is not available right now.</span>'; return; }
+          if(res.every(r => r === null)){ el2.innerHTML = '<div class="cu-empty">Email history is not available yet. It appears here as soon as the mail endpoint is live.</div>'; return; }
           const rows = [].concat(...res.filter(Boolean)).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 40);
-          if(!rows.length){ el2.innerHTML = '<span style="color:var(--fg3)">No emails found for the orders of this customer.</span>'; return; }
+          if(!rows.length){ el2.innerHTML = '<div class="cu-empty">No emails found for the orders of this customer.</div>'; return; }
           el2.innerHTML = rows.map(m => {
             const d = m.date ? new Date(m.date).toLocaleDateString('en-DE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
             const sn = String(m.snippet || m.body_preview || m.body || '').substring(0, 160);
-            return `<div style="border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:6px"><div style="display:flex;justify-content:space-between;gap:8px"><div style="font-weight:600;color:var(--fg)">${m.direction === 'inbound' ? '📩' : '📤'} ${escHtml(m.subject || '(no subject)')}</div><div style="color:var(--fg3);white-space:nowrap">${escHtml(d)}</div></div><div style="color:var(--fg3);margin-top:2px">${escHtml(m.from || '')} → ${escHtml(m.to || '')} · ${escHtml(m._o.seq || '')}</div><div style="color:var(--fg2);margin-top:3px">${escHtml(sn)}</div></div>`;
+            return `<div class="cu-ev"><div class="cu-ev-dot">${ci('mail', 10)}</div><div class="cu-ev-t">${escHtml(m.subject || '(no subject)')}</div><div class="cu-ev-m">${m.direction === 'inbound' ? 'Received' : 'Sent'} · ${escHtml(d)} · ${escHtml(m._o.seq || '')}</div><div class="cu-ev-m">${escHtml(m.from || '')} → ${escHtml(m.to || '')}</div>${sn ? `<div class="cu-ev-b">${escHtml(sn)}</div>` : ''}</div>`;
           }).join('');
         }
         function smTabsHtml(custHtml, ordHtml, oIdx){
