@@ -19183,7 +19183,7 @@ async function calcImportOpen(tries) {
     if (li.total) { sc.softFlat = li.total; sc.softPerPax = 0; }
     const cl = find(/^classroom$/i);
     if (cl.total) sc.classroomRental = cl.total;
-    { const lt = String(d.locationType || '').toLowerCase(); if (/online/.test(lt)) sc.deliveryFormat = 'online'; else if (/classroom/.test(lt)) sc.deliveryFormat = 'classroom'; else if (/client|premises|site/.test(lt)) sc.deliveryFormat = 'onsite'; if (Number(d.days) > 0) sc.days = Number(d.days); if (Number(d.participants) > 0) sc.participants = Number(d.participants); }
+    { const lt = String(d.locationType || '').toLowerCase(); if (/online|remote/.test(lt)) sc.deliveryFormat = 'online'; else if (/classroom/.test(lt)) sc.deliveryFormat = 'classroom'; else if (/client|premises|site/.test(lt)) sc.deliveryFormat = 'onsite'; if (Number(d.days) > 0) sc.days = Number(d.days); if (Number(d.participants) > 0) sc.participants = Number(d.participants); }
     if (ca.unit) sc.cateringPerPaxDay = ca.unit;
     if (rd.unit) sc.daDesktopRate = rd.unit;
     sc.costCurrency = 'EUR'; sc.revCurrency = 'EUR'; if (qn) sc.revenueOverride = qn;
