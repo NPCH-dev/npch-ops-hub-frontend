@@ -2806,6 +2806,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .od-sm-role.active { color:var(--accent); border-color:var(--accent); }
         #od-detail.od-nonops #od-sla-timeline, #od-detail.od-nonops #od-ribbon, #od-detail.od-nonops #od-status-bar, #od-detail.od-nonops #od-substatus-wrap, #od-detail.od-nonops #od-step-body, #od-detail.od-nonops #od-tabs, #od-detail.od-nonops .od-ops-extra { display:none !important; }
         .od-groups .od-group, #od-nav-wrap .od-groups { display:none; }
+        #od-detail.od-util-open .od-sm-pane, #od-detail.od-util-open #od-sla-timeline, #od-detail.od-util-open #od-ribbon, #od-detail.od-util-open #od-status-bar, #od-detail.od-util-open #od-substatus-wrap, #od-detail.od-util-open #od-step-body, #od-detail.od-util-open #od-tabs { display:none !important; }
+        #od-detail.od-util-open .od-sm-tab.active { color:var(--fg3); border-bottom-color:transparent; }
         .od-dh-actions .od-util-tab { border:1px solid var(--border) !important; border-radius:8px; margin:0 !important; padding:6px 8px !important; background:var(--bg); }
         .od-dh-actions .od-util-tab:hover { color:var(--accent); border-color:var(--accent) !important; }
         .od-dh-actions .od-util-tab.active { color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,var(--bg)); border-color:var(--accent) !important; }
@@ -7510,8 +7512,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
         // ── Tab switching ─────────────────────────────────────────────────────
         window.switchDetailTab = function(tab){
+          const _det = document.getElementById('od-detail');
+          // clicking the open utility icon again closes the panel and shows the data again
+          if(UTIL_TABS.includes(tab) && _activeTab === tab && _det && _det.classList.contains('od-util-open')){
+            if(typeof window.smSetTab === 'function'){ window.smSetTab(window._smTab || 'customer'); return; }
+          }
           _activeTab = tab;
           const isUtil = UTIL_TABS.includes(tab);
+          if(_det) _det.classList.toggle('od-util-open', isUtil);
           // Group button states
           if(!isUtil){
             const grp = TAB_TO_GROUP[tab] || 'overview';
