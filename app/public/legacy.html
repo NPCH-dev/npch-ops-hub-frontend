@@ -19169,10 +19169,10 @@ async function calcImportOpen(tries) {
     if (pr.unit) { sc.prepRate = pr.unit; sc.prepHours = pr.total ? Math.round(pr.total / pr.unit * 2) / 2 : sc.prepHours; }
     if (sk.total) { sc.skillAssessFlat = sk.total; sc.skillAssessPerPax = 0; }
     if (fu.unit) sc.followupRate = fu.unit;
-    if (ma.total) sc.softFlat = ma.total;
+    { const ot = find(/^other$/i); if (ot.total) { sc.softFlat = ot.total; sc.softPerPax = 0; } }
     if (li.total) { sc.softFlat = li.total; sc.softPerPax = 0; }
     const cl = find(/^classroom$/i);
-    if (cl.total) sc.classroomRental = cl.total; else if (hw.total) sc.classroomRental = hw.total;
+    if (cl.total) sc.classroomRental = cl.total;
     { const lt = String(d.locationType || '').toLowerCase(); if (/online/.test(lt)) sc.deliveryFormat = 'online'; else if (/classroom/.test(lt)) sc.deliveryFormat = 'classroom'; else if (/client|premises|site/.test(lt)) sc.deliveryFormat = 'onsite'; if (Number(d.days) > 0) sc.days = Number(d.days); if (Number(d.participants) > 0) sc.participants = Number(d.participants); }
     if (ca.unit) sc.cateringPerPaxDay = ca.unit;
     if (rd.unit) sc.daDesktopRate = rd.unit;
