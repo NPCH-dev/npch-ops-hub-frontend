@@ -4866,7 +4866,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 if(PLB_CACHE[ck] && stage === '_zone' && typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0) renderStammdaten(currentOrderIdx);
                 else if(PLB_CACHE[ck] && typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0 && viewingStepIdx >= 0 && window.viewStep) window.viewStep(viewingStepIdx);
               })
-              .catch(() => { PLB_CACHE[ck] = null; });
+              .catch(() => { delete PLB_CACHE[ck]; });
           }
           return PLB_CACHE[ck] && PLB_CACHE[ck] !== 'loading' ? PLB_CACHE[ck] : null;
         }
