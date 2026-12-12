@@ -8998,13 +8998,29 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         }
 
         // Master-data tabs: Customer data | Order data (above the process ribbon)
+        // Mock of planned CRM sections for the Customer tab (not wired yet)
+        function customerPlannedHtml(){
+          const cards = [
+            ['Relationship','Customer since · number of orders · total revenue · last order · account owner'],
+            ['Orders','All orders of this customer with status, course, date and value'],
+            ['Contacts','Name, role (decision maker, invoicing, participant), email, phone · LinkedIn link and summary'],
+            ['Activities','Emails, calls, notes, tasks and meetings across all orders'],
+            ['Account intelligence','Company profile, industry, technologies, HR department, budget owners, processes and buying routes'],
+            ['Notes','Remarks on the business relationship, framework contract, ordering process']
+          ];
+          return `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--border);opacity:.7">
+            <div style="font-size:11px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px">Planned · coming soon</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px">
+              ${cards.map(c => `<div style="border:1px dashed var(--border);border-radius:6px;padding:8px 10px"><div style="font-size:12px;font-weight:600;color:var(--fg2)">${c[0]}</div><div style="font-size:11px;color:var(--fg3);margin-top:3px">${c[1]}</div></div>`).join('')}
+            </div></div>`;
+        }
         function smTabsHtml(custHtml, ordHtml, oIdx){
           const opsHtml = '<div id="od-ops-body"></div>';
           const t = window._smTab || 'customer';
           const tab = (k, label) => `<button type="button" class="od-sm-tab${t===k?' active':''}" data-smtab="${k}" onclick="smSetTab('${k}')">${label}</button>`;
           return `<div class="od-sm-tabs">${tab('customer','Customer')}${tab('order','Order')}${tab('ops','Operations')}${tab('subject','Subject')}
             <span class="od-sm-tools"><span class="od-sm-roles">${[['sales','Sales'],['coordination','Coordination'],['recruitment','Recruitment'],['finance','Finance']].map(r => `<button type="button" class="od-sm-role" data-role="${r[0]}" onclick="smRole('${r[0]}')">${r[1]}</button>`).join('')}</span><button class="ffb-gear-btn od-sm-edit" type="button" title="Edit the fields of this tab" onclick="smEditTab()">✏️ Edit fields</button><button class="ffb-gear-btn od-sm-wf${t==='ops'?'':' od-sm-hide'}" type="button" title="Administer the workflow of the process statuses" onclick="smEditWorkflow()">⚙ Workflow</button></span></div>
-            <div class="od-sm-pane" data-smpane="customer" style="display:${t==='customer'?'block':'none'}">${custHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No customer fields configured.</div>'}</div>
+            <div class="od-sm-pane" data-smpane="customer" style="display:${t==='customer'?'block':'none'}">${custHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No customer fields configured.</div>'}${customerPlannedHtml()}</div>
             <div class="od-sm-pane" data-smpane="order" style="display:${t==='order'?'block':'none'}">${ordHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No order fields configured.</div>'}</div>
             <div class="od-sm-pane" data-smpane="ops" style="display:${t==='ops'?'block':'none'}">${opsHtml}</div>
             <div class="od-sm-pane" data-smpane="subject" style="display:${t==='subject'?'block':'none'}">${subjectContextHtml(oIdx)}</div>`;
