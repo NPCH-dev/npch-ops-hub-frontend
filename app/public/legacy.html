@@ -4987,9 +4987,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const body = cols > 1 ? `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px 16px">${inner}</div>` : inner;
             return `<div class="plb-form-sec tone-${plbEsc(s.tone||'default')}"><div class="plb-form-title">${plbEsc((s.icon?s.icon+' ':'')+(s.title||''))}</div>${body}</div>`;
           }).join('');
+          const _cur = STATUS_SEQUENCE.indexOf((MOCK[oIdx] || {}).status), _me = STATUS_SEQUENCE.indexOf(status);
+          const _past = _cur >= 0 && _me >= 0 && _cur > _me;
           const acts = (layout.actions || []).map(a => `
             <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
-              <button class="sp02-advance-primary" style="width:100%;justify-content:center;display:flex;align-items:center;gap:8px;font-size:14px" onclick="plbAdvance(${oIdx},'${seq}','${status}')">${plbEsc(a.label||'Push to Next Stage →')}</button>
+              <button class="sp02-advance-primary" ${_past ? 'disabled title="This status was already passed"' : ''} style="width:100%;justify-content:center;display:flex;align-items:center;gap:8px;font-size:14px;${_past ? 'opacity:.45;cursor:not-allowed' : ''}" onclick="plbAdvance(${oIdx},'${seq}','${status}')">${plbEsc(a.label||'Push to Next Stage →')}</button>
               ${a.hint?`<div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">${plbEsc(a.hint)}</div>`:''}
             </div>`).join('');
           return `<div class="plb-host" data-oidx="${oIdx}" data-seq="${seq}" data-status="${status}">${secs}${acts}</div>`;
@@ -5063,6 +5065,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           });
         };
         window.plbAdvance = function(oIdx, seq, status){
+          { const c = STATUS_SEQUENCE.indexOf((MOCK[oIdx] || {}).status), m = STATUS_SEQUENCE.indexOf(status); if(c >= 0 && m >= 0 && c > m){ showToast('This status was already passed.'); return; } }
           if(!document.body.classList.contains('admin-mode')){
             const gi = STATUS_SP_IDX[status];
             const lay = PLB_CACHE['SP-0' + (gi + 1) + '/' + status] || PLB_CACHE[(window._plbStage || 'SP-02') + '/' + status];
