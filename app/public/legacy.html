@@ -19112,6 +19112,7 @@ window.calcSummaryHtml = function(c) {
     <div style="font-weight:600;margin-bottom:4px">Sales calculation · margin ${calcFmt(c.margin)} (${(c.marginPct || 0).toFixed(1)} %)</div>
     <div style="color:var(--fg2)">Quote net ${calcFmt(c.quoteNet)} · costs ${calcFmt(c.costTotal)}</div>
     <div style="color:var(--fg3);margin-top:3px">${c.items.filter(i => i.total).map(i => escHtml(i.name) + ' ' + calcFmt(i.total)).join(' · ')}</div>
+    ${c.meta ? `<div style="color:var(--fg2);margin-top:4px;font-size:11px">${[['Course', (c.meta.courseCode ? c.meta.courseCode + ' · ' : '') + (c.meta.courseName || '')], ['Type', c.meta.courseType], ['Location', c.meta.locationType], ['Language', c.meta.language], ['Dates', [c.meta.startDate, c.meta.endDate].filter(Boolean).join(' → ')], ['Days', c.meta.days], ['Hours', c.meta.durationHours + (c.meta.dailyHours ? ' (' + c.meta.dailyHours + '/day)' : '')], ['Participants', c.meta.participants + (c.meta.maxParticipants ? ' (max ' + c.meta.maxParticipants + ')' : '')], ['Currency', c.meta.currency], ['Target margin', c.meta.targetMargin ? c.meta.targetMargin + ' %' : ''], ['Tax', c.meta.taxRate ? c.meta.taxRate + ' %' : ''], ['Franchise fee', c.meta.franchiseFee], ['Venue', c.meta.venue]].filter(x => x[1] && String(x[1]).replace(/[\s·()→]/g, '')).map(x => '<b>' + x[0] + ':</b> ' + escHtml(String(x[1]))).join(' · ')}</div>` : ''}
     <div style="color:var(--fg3);font-size:10px;margin-top:3px">Imported ${String(c.at || '').slice(0, 16).replace('T', ' ')} by ${escHtml(c.by || '')}</div></div>`;
 };
 window.addEventListener('message', function(e) {
@@ -19167,7 +19168,7 @@ async function calcImportOpen(tries) {
   m.querySelector('#calc-save').onclick = async () => {
     const id = m.querySelector('#calc-order').value; const o = orders.find(z => z.id === id); if (!o) { showToast('Please pick an order first.'); return; }
     const qn = parseFloat(m.querySelector('#calc-quote').value) || 0; const u = window._currentUser || {};
-    const calc = { items, costTotal, quoteNet: qn, margin: qn - costTotal, marginPct: qn ? (qn - costTotal) / qn * 100 : 0, source: 'sube', bookingUuid: d.bookingUuid || '', at: new Date().toISOString(), by: u.name || u.email || '' };
+    const calc = { items, costTotal, quoteNet: qn, margin: qn - costTotal, marginPct: qn ? (qn - costTotal) / qn * 100 : 0, source: 'sube', meta: d.meta || null, bookingUuid: d.bookingUuid || '', at: new Date().toISOString(), by: u.name || u.email || '' };
     const sc = Object.assign({}, (o.extra || {}).simpleCosts || {}); const find = re => items.filter(i => re.test(i.name))[0] || {};
     const tr = find(/^trainer$/i), tv = find(/travel/i), ho = find(/hotel/i), ma = find(/material/i), ce = find(/certificate/i), hw = find(/hardware/i), ca = find(/catering/i), rd = find(/remote/i);
     const days = tr.unit ? Math.round(tr.total / tr.unit) : 0, pax = ce.unit ? Math.round(ce.total / ce.unit) : 0;
