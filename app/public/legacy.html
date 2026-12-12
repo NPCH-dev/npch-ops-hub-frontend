@@ -4234,6 +4234,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   <div class="sc-sum-row"><span>Course Type</span><strong>${o.bookingCourseType||o.enqCourseType||'—'}</strong></div>
                 </div>
                 ${costHtml}
+                <div style="margin:10px 0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:12px">
+                  <div style="font-weight:700;margin-bottom:6px">Sales calculation</div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+                    ${(o.link || o.backendLink) ? `<a class="btn btn-secondary btn-sm" href="${escHtml(o.link || o.backendLink)}" target="_blank" rel="noopener">↗ Open booking in NobleProg backend</a>` : '<span style="color:var(--fg3)">No NobleProg backend link on this order.</span>'}
+                    <button class="btn btn-secondary btn-sm" onclick="switchDetailTab('costs')">🧮 Open calculator</button>
+                  </div>
+                  <div style="color:var(--fg3)">In the NobleProg backend open the quotation, then click the “Send calculation” bookmark. The calculation lands in the calculator here.</div>
+                </div>
                 <div class="sc-gate-desc">Review the booking details and either approve or place on hold with a note.</div>
                 <textarea id="sc-comment-${oIdx}" class="sc-comment-input" placeholder="Comment (required for Hold)…" rows="2"></textarea>
                 <div class="sc-gate-actions">
