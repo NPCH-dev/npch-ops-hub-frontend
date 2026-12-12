@@ -5084,7 +5084,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const path = plbVal(seq, status, 'nextPath');
             const labels = { contract:'Contract signing follows in parallel', po:'Purchase order follows in parallel', complete:'Sales side is complete (no contract or PO)' };
             if(!labels[path]){ showToast('Please choose how the sales side continues (contract, PO or complete).'); return; }
-            sp02Modal('Hand over to Coordination?', 'The order moves on to <strong>Trainer Selection</strong>. ' + labels[path] + '.', [ { label:'→ Hand over', primary:true, action:()=>{ smFieldChange(oIdx, 'salesTrack', path); advanceOrderStatus(oIdx, 'TRAINER_SELECTION'); } }, { label:'Cancel', primary:false, action:null } ]);
+            (async () => {
+              let dev = true; try { const e = await window.scGet('env', { devMode: true }); dev = !!(e && e.devMode); } catch(_){}
+              const hasMail = !!(((MOCK[oIdx] || {}).handoverDraft || {}).body);
+              const mailLine = !hasMail ? 'There is no email draft yet. Generate it above first if Coordination should be notified.' : (dev ? 'Dev mode: the handover email is <strong>not sent</strong>. The draft stays saved on the order.' : 'The handover email is <strong>sent to Coordination</strong>.');
+              sp02Modal('Do you really want to hand over to Coordination?', 'Do you really want to send the handover email and move the order to <strong>Trainer Selection</strong>? ' + labels[path] + '.<br><br>' + mailLine, [ { label:'→ Yes, hand over', primary:true, action:()=>{ smFieldChange(oIdx, 'salesTrack', path); advanceOrderStatus(oIdx, 'TRAINER_SELECTION'); } }, { label:'Cancel', primary:false, action:null } ]);
+            })();
             return;
           }
           if(status === 'DELIVERY_CONFIRMED' && window.sp02FinishDeliveryConfirmed) return window.sp02FinishDeliveryConfirmed(oIdx, seq);
