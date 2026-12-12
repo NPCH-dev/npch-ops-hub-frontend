@@ -4914,7 +4914,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const o = MOCK[oIdx]; if(!o) return; const st = document.getElementById('gm-st-' + oIdx); const btn = document.getElementById('gm-btn-' + oIdx);
           if(btn) btn.disabled = true; if(st) st.textContent = 'Generating…';
           try {
-            const summary = plbVal(seq, status, 'summaryLine') || ''; const tpl = await window.scLoadTpl('handover');
+            const summary = plbVal(seq, status, 'summaryLine') || ''; const _sel = (document.getElementById('gm-tpl-' + oIdx) || {}).value || 'handover'; let tpl = null; if(_sel !== 'handover'){ const _l = await window.scGet('mailtpls', []); tpl = (_l || []).find(t => t.key === _sel) || null; } if(!tpl) tpl = await window.scLoadTpl('handover');
             const r = await fetch(PLB_MAIL_HOOK, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + CONFIG.authToken }, body: JSON.stringify({ summary, template: tpl, sender: ((window._currentUser||{}).name || ''), order:{ customer:o.customer, training:o.training, delivery:o.delivery, participants:o.participants, amount:o.amount, offerNumber:o.offerNumber, paymentTerms:o.paymentTerms, sales:o.sales, bookingRef:o.bookingRef } }) });
             if(!r.ok) throw new Error('Service returned ' + r.status);
             const j = await r.json(); if(!j.body) throw new Error('Empty answer');
@@ -4958,9 +4958,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(b.type === 'genmail'){
             const o = MOCK[oIdx] || {}; const hd = o.handoverDraft || {};
             return `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${plbEsc(b.label || 'Handover email')}</div>
-              <div style="display:flex;gap:8px;align-items:center;margin:4px 0"><button class="btn btn-primary btn-sm" id="gm-btn-${oIdx}" onclick="plbGenMail(${oIdx},'${q(seq)}','${q(status)}')">✨ Generate email</button><span id="gm-st-${oIdx}" style="font-size:11px;color:var(--fg3)"></span></div>
+              <div style="display:flex;gap:8px;align-items:center;margin:4px 0"><select id="gm-tpl-${oIdx}" class="sp02-inline-input" style="max-width:260px" title="Mail template (System Configuration)"><option value="handover">Handover to Coordination (default)</option></select><button class="btn btn-primary btn-sm" id="gm-btn-${oIdx}" onclick="plbGenMail(${oIdx},'${q(seq)}','${q(status)}')">✨ Generate email</button><span id="gm-st-${oIdx}" style="font-size:11px;color:var(--fg3)"></span></div>
               <div style="font-size:11px;color:var(--fg3);margin-bottom:2px">Subject</div><input id="gm-subj-${oIdx}" class="sp02-inline-input" style="width:100%;margin-bottom:6px" value="${plbEsc(hd.subject || '')}" onchange="plbSaveMail(${oIdx})">
-              <textarea id="gm-body-${oIdx}" rows="12" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:8px;font-size:12px" placeholder="Click “Generate email” to draft the text from the summary and the order data. You can edit it before sending." onchange="plbSaveMail(${oIdx})">${plbEsc(hd.body || '')}</textarea></div>`;
+              <textarea id="gm-body-${oIdx}" rows="12" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:8px;font-size:12px" placeholder="Click “Generate email” to draft the text from the summary and the order data. You can edit it before sending." onchange="plbSaveMail(${oIdx})">${plbEsc(hd.body || '')}</textarea></div>${(() => { setTimeout(async () => { try { const sel = document.getElementById('gm-tpl-' + oIdx); if(sel && sel.options.length < 2){ const list = await window.scGet('mailtpls', []); (list || []).forEach(t => { const op = document.createElement('option'); op.value = t.key; op.textContent = t.name || t.key; sel.appendChild(op); }); } if(!hd.body && !o._gmAuto){ o._gmAuto = true; plbGenMail(oIdx, seq, status); } } catch(e){} }, 400); return ''; })()}`;
           }
           if(b.type === 'offerpdf'){
             const o = MOCK[oIdx] || {}; const eid = 'plb-offer-' + oIdx + '-' + Math.random().toString(36).slice(2,7);
@@ -18973,7 +18973,7 @@ function clearExecFilter() {
 // ── System Configuration (admin): mail templates, message log, notifications ──
 const SC_DEFAULT_TPL = { subject:'Handover to Coordination: {customer} — {training}', body:'Hello Coordination,\n\n{summary}\n\nCustomer: {customer}\nTraining: {training}\nDelivery: {delivery}\nParticipants: {participants}\nOffer: {offerNumber} ({amount})\nPayment: {paymentTerms}\nSales owner: {sales}\n\nBest regards\n{sender}' };
 async function scLoadTpl(key) { try { const r = await api('/process/layout?stage=_mailtpl&status_key=' + key + '&state=published'); if (r && r.layout && r.layout.body) return r.layout; } catch {} return SC_DEFAULT_TPL; }
-window.scLoadTpl = scLoadTpl;
+window.scLoadTpl = scLoadTpl; window.scGet = scGet;
 function loadSysConfig() { scTab('mod'); }
 window.scTabOld = async function(t) {
   ['tpl','log','not'].forEach(k => { const b = document.getElementById('sc-t-' + k); if (b) b.className = 'btn btn-sm ' + (k === t ? 'btn-primary' : 'btn-secondary'); });
