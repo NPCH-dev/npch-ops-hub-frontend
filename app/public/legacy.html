@@ -8998,21 +8998,88 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         }
 
         // Master-data tabs: Customer data | Order data (above the process ribbon)
-        // Mock of planned CRM sections for the Customer tab (not wired yet)
-        function customerPlannedHtml(){
-          const cards = [
-            ['Relationship','Customer since · number of orders · total revenue · last order · account owner'],
-            ['Orders','All orders of this customer with status, course, date and value'],
-            ['Contacts','Name, role (decision maker, invoicing, participant), email, phone · LinkedIn link and summary'],
-            ['Activities','Emails, calls, notes, tasks and meetings across all orders'],
-            ['Account intelligence','Company profile, industry, technologies, HR department, budget owners, processes and buying routes'],
-            ['Notes','Remarks on the business relationship, framework contract, ordering process']
-          ];
-          return `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--border);opacity:.7">
-            <div style="font-size:11px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px">Planned · coming soon</div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px">
-              ${cards.map(c => `<div style="border:1px dashed var(--border);border-radius:6px;padding:8px 10px"><div style="font-size:12px;font-weight:600;color:var(--fg2)">${c[0]}</div><div style="font-size:11px;color:var(--fg3);margin-top:3px">${c[1]}</div></div>`).join('')}
-            </div></div>`;
+        // ── Customer tab (CRM): relationship, orders, contacts, activities, notes ──
+        function custNorm(v){ return String(v || '').trim().toLowerCase(); }
+        function custOrders(o){ const k = custNorm(o.customer); return MOCK.map((x, i) => ({ x, i })).filter(r => k && custNorm(r.x.customer) === k); }
+        function custDate(v){
+          if(!v) return null; const t = String(v).trim();
+          let d = /^\d{4}-\d{2}-\d{2}/.test(t) ? new Date(t) : (/^(\d{1,2})\.(\d{1,2})\.(\d{4})/.test(t) ? new Date(+RegExp.$3, +RegExp.$2 - 1, +RegExp.$1) : new Date(t));
+          return isNaN(d) ? null : d;
+        }
+        function custContacts(list){
+          const seen = {}, out = [];
+          const add = (c, manual, srcIdx) => {
+            const name = (c.name || '').trim(), email = (c.email || '').trim(), phone = (c.phone || '').trim();
+            if(!name && !email) return;
+            const key = custNorm(email || name);
+            if(seen[key]){ if(!seen[key].role && c.role) seen[key].role = c.role; return; }
+            seen[key] = { name, email, phone, role: c.role || '', manual: !!manual, srcIdx };
+            out.push(seen[key]);
+          };
+          list.forEach(r => {
+            const x = r.x, bc = x.bookingContact || {};
+            add({ name: x.keyContact || x.contact || bc.name, email: bc.email || x.enqEmail || x.contactEmail, phone: bc.phone || x.enqPhone || x.contactPhone, role: bc.jobtitle || x.bookingContactJobtitle || '' }, false, r.i);
+            (x.customerContacts || []).forEach(c => add(c, true, r.i));
+          });
+          return out;
+        }
+        function customerCrmHtml(oIdx){
+          const o = MOCK[oIdx] || {};
+          const list = custOrders(o);
+          const cur = o.region === 'CH' ? 'CHF' : '€';
+          const fmt = v => v ? v.toLocaleString('de-DE', { maximumFractionDigits: 0 }) : '—';
+          const dated = list.map(r => ({ r, d: custDate(r.x.orderDate) })).filter(z => z.d).sort((a, b) => a.d - b.d);
+          const since = dated.length ? dated[0].r.x.orderDate : '—';
+          const last = dated.length ? dated[dated.length - 1].r.x.orderDate : '—';
+          const total = list.reduce((a, r) => a + (Number(r.x.amountNum) || 0), 0);
+          const owners = [...new Set(list.map(r => r.x.sales).filter(Boolean))].join(', ') || '—';
+          const terms = [...new Set(list.map(r => r.x.paymentTerms).filter(Boolean))].join(', ') || '—';
+          const kpi = (l, v) => `<div class="od-sm-field"><div class="od-sm-label">${l}</div><div class="od-sm-value">${escHtml(String(v))}</div></div>`;
+          const rel = `<div class="od-sm-grid">${kpi('Customer since', since)}${kpi('Orders', list.length)}${kpi('Total value', total ? cur + ' ' + fmt(total) : '—')}${kpi('Last order', last)}${kpi('Account owner', owners)}${kpi('Payment terms', terms)}</div>`;
+          const ordRows = list.map(r => `<tr style="cursor:pointer" onclick="showDetail(${r.i})"><td style="padding:4px 8px">${escHtml(r.x.seq || r.x.id || '')}</td><td style="padding:4px 8px">${escHtml(r.x.training || '')}</td><td style="padding:4px 8px">${escHtml(String(r.x.status || '').replace(/_/g, ' '))}</td><td style="padding:4px 8px">${escHtml(r.x.orderDate || '')}</td><td style="padding:4px 8px;text-align:right">${r.x.amountNum ? cur + ' ' + fmt(r.x.amountNum) : '—'}</td></tr>`).join('');
+          const orders = `<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="color:var(--fg3);text-align:left"><th style="padding:4px 8px">Order</th><th style="padding:4px 8px">Training</th><th style="padding:4px 8px">Status</th><th style="padding:4px 8px">Date</th><th style="padding:4px 8px;text-align:right">Value</th></tr></thead><tbody>${ordRows || '<tr><td colspan="5" style="padding:8px;color:var(--fg3)">No orders.</td></tr>'}</tbody></table>`;
+          const ctRows = custContacts(list).map(c => `<tr><td style="padding:4px 8px">${escHtml(c.name || '—')}</td><td style="padding:4px 8px">${escHtml(c.role || '')}</td><td style="padding:4px 8px">${c.email ? `<a class="od-sm-link" href="mailto:${escHtml(c.email)}">${escHtml(c.email)}</a>` : '—'}</td><td style="padding:4px 8px">${escHtml(c.phone || '—')}</td><td style="padding:4px 8px">${c.manual ? `<button class="ffb-gear-btn" type="button" title="Remove contact" onclick="custDelContact(${oIdx},${c.srcIdx},'${escHtml(c.email || c.name).replace(/'/g, '')}')">✕</button>` : ''}</td></tr>`).join('');
+          const roleOpts = ['Decision maker', 'Budget owner', 'Invoicing', 'Participant', 'HR / L&D', 'IT', 'Other'].map(r => `<option>${r}</option>`).join('');
+          const contacts = `<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="color:var(--fg3);text-align:left"><th style="padding:4px 8px">Name</th><th style="padding:4px 8px">Role</th><th style="padding:4px 8px">Email</th><th style="padding:4px 8px">Phone</th><th></th></tr></thead><tbody>${ctRows || '<tr><td colspan="5" style="padding:8px;color:var(--fg3)">No contacts yet.</td></tr>'}</tbody></table>
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+              <input id="cc-name" class="od-sm-date-inp" placeholder="Name" style="width:150px"><select id="cc-role" class="od-sm-date-inp">${roleOpts}</select>
+              <input id="cc-email" class="od-sm-date-inp" placeholder="Email" style="width:190px"><input id="cc-phone" class="od-sm-date-inp" placeholder="Phone" style="width:130px">
+              <button class="ffb-gear-btn" type="button" onclick="custAddContact(${oIdx})">+ Add contact</button></div>`;
+          const note = (o.customerNotes != null && o.customerNotes !== '') ? o.customerNotes : ((list.map(r => r.x.customerNotes).filter(Boolean)[0]) || '');
+          const sec = (title, body) => `<div style="margin-top:14px"><div style="font-size:11px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">${title}</div>${body}</div>`;
+          setTimeout(() => custLoadActivities(oIdx), 0);
+          return sec('Relationship', rel) + sec('Orders (' + list.length + ')', orders) + sec('Contacts', contacts) + sec('Activities', '<div id="cust-activities" style="font-size:12px;color:var(--fg3)">Loading…</div>')
+            + sec('Notes', `<textarea class="od-sm-date-inp" style="width:100%;min-height:70px;resize:vertical;font-family:inherit" placeholder="Remarks on the business relationship, framework contract, ordering process…" onchange="custSetNote(${oIdx},this.value)">${escHtml(note)}</textarea>`)
+            + `<div style="margin-top:14px;padding:8px 10px;border:1px dashed var(--border);border-radius:6px;opacity:.7"><div style="font-size:12px;font-weight:600;color:var(--fg2)">Account intelligence · planned</div><div style="font-size:11px;color:var(--fg3);margin-top:3px">Company profile, industry, technologies, HR department, budget owners, processes, LinkedIn summaries per contact</div></div>`;
+        }
+        window.custAddContact = function(oIdx){
+          const v = id => (document.getElementById(id) || {}).value || '';
+          const name = v('cc-name').trim(), email = v('cc-email').trim();
+          if(!name && !email){ showToast('Please enter a name or an email.'); return; }
+          const o = MOCK[oIdx]; const arr = (o.customerContacts || []).slice();
+          arr.push({ name, email, phone: v('cc-phone').trim(), role: v('cc-role') });
+          window.smFieldChange(oIdx, 'customerContacts', arr);
+          renderStammdaten(oIdx); window.smSetTab('customer');
+        };
+        window.custDelContact = function(oIdx, srcIdx, key){
+          const o = MOCK[srcIdx]; if(!o) return;
+          window.smFieldChange(srcIdx, 'customerContacts', (o.customerContacts || []).filter(c => custNorm(c.email || c.name) !== custNorm(key)));
+          renderStammdaten(oIdx); window.smSetTab('customer');
+        };
+        window.custSetNote = function(oIdx, val){ window.smFieldChange(oIdx, 'customerNotes', val); };
+        async function custLoadActivities(oIdx){
+          const el = document.getElementById('cust-activities'); if(!el) return;
+          const list = custOrders(MOCK[oIdx] || {});
+          const res = await Promise.all(list.map(r => api('/orders/' + encodeURIComponent(r.x.seq) + '/emails').then(d => (Array.isArray(d) ? d : (d.emails || d.items || [])).map(m => Object.assign({ _o: r.x }, m))).catch(() => null)));
+          const el2 = document.getElementById('cust-activities'); if(!el2) return;
+          if(res.every(r => r === null)){ el2.innerHTML = '<span style="color:var(--fg3)">Email history is not available right now.</span>'; return; }
+          const rows = [].concat(...res.filter(Boolean)).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 40);
+          if(!rows.length){ el2.innerHTML = '<span style="color:var(--fg3)">No emails found for the orders of this customer.</span>'; return; }
+          el2.innerHTML = rows.map(m => {
+            const d = m.date ? new Date(m.date).toLocaleDateString('en-DE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+            const sn = String(m.snippet || m.body_preview || m.body || '').substring(0, 160);
+            return `<div style="border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:6px"><div style="display:flex;justify-content:space-between;gap:8px"><div style="font-weight:600;color:var(--fg)">${m.direction === 'inbound' ? '📩' : '📤'} ${escHtml(m.subject || '(no subject)')}</div><div style="color:var(--fg3);white-space:nowrap">${escHtml(d)}</div></div><div style="color:var(--fg3);margin-top:2px">${escHtml(m.from || '')} → ${escHtml(m.to || '')} · ${escHtml(m._o.seq || '')}</div><div style="color:var(--fg2);margin-top:3px">${escHtml(sn)}</div></div>`;
+          }).join('');
         }
         function smTabsHtml(custHtml, ordHtml, oIdx){
           const opsHtml = '<div id="od-ops-body"></div>';
@@ -9020,7 +9087,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const tab = (k, label) => `<button type="button" class="od-sm-tab${t===k?' active':''}" data-smtab="${k}" onclick="smSetTab('${k}')">${label}</button>`;
           return `<div class="od-sm-tabs">${tab('customer','Customer')}${tab('order','Order')}${tab('ops','Operations')}${tab('subject','Subject')}
             <span class="od-sm-tools"><span class="od-sm-roles">${[['sales','Sales'],['coordination','Coordination'],['recruitment','Recruitment'],['finance','Finance']].map(r => `<button type="button" class="od-sm-role" data-role="${r[0]}" onclick="smRole('${r[0]}')">${r[1]}</button>`).join('')}</span><button class="ffb-gear-btn od-sm-edit" type="button" title="Edit the fields of this tab" onclick="smEditTab()">✏️ Edit fields</button><button class="ffb-gear-btn od-sm-wf${t==='ops'?'':' od-sm-hide'}" type="button" title="Administer the workflow of the process statuses" onclick="smEditWorkflow()">⚙ Workflow</button></span></div>
-            <div class="od-sm-pane" data-smpane="customer" style="display:${t==='customer'?'block':'none'}">${custHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No customer fields configured.</div>'}${customerPlannedHtml()}</div>
+            <div class="od-sm-pane" data-smpane="customer" style="display:${t==='customer'?'block':'none'}">${custHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No customer fields configured.</div>'}${customerCrmHtml(oIdx)}</div>
             <div class="od-sm-pane" data-smpane="order" style="display:${t==='order'?'block':'none'}">${ordHtml || '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No order fields configured.</div>'}</div>
             <div class="od-sm-pane" data-smpane="ops" style="display:${t==='ops'?'block':'none'}">${opsHtml}</div>
             <div class="od-sm-pane" data-smpane="subject" style="display:${t==='subject'?'block':'none'}">${subjectContextHtml(oIdx)}</div>`;
