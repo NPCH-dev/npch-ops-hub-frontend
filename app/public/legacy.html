@@ -19150,7 +19150,12 @@ async function calcImportOpen(tries) {
     if (tv.total) sc.travelFlat = tv.total;
     if (ho.unit) { sc.accomRatePerNight = ho.unit; sc.accomNights = ho.total && ho.unit ? Math.round(ho.total / ho.unit) : sc.accomNights; }
     if (ce.unit) { sc.certPerPax = ce.unit; if (pax) sc.participants = pax; }
+    const pr = find(/prep/i), sk = find(/skill|assess/i), fu = find(/follow/i), li = find(/licen|software/i);
+    if (pr.unit) { sc.prepRate = pr.unit; sc.prepHours = pr.total ? Math.round(pr.total / pr.unit * 2) / 2 : sc.prepHours; }
+    if (sk.total) { sc.skillAssessFlat = sk.total; sc.skillAssessPerPax = 0; }
+    if (fu.unit) sc.followupRate = fu.unit;
     if (ma.total) sc.softFlat = ma.total;
+    if (li.total) { sc.softFlat = li.total; sc.softPerPax = 0; }
     if (hw.total) sc.classroomRental = hw.total;
     if (ca.unit) sc.cateringPerPaxDay = ca.unit;
     if (rd.unit) sc.daDesktopRate = rd.unit;
