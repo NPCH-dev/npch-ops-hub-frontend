@@ -4241,6 +4241,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                     <button class="btn btn-secondary btn-sm" onclick="switchDetailTab('costs')">🧮 Open calculator</button>
                   </div>
                   <div style="color:var(--fg3)">In the NobleProg backend open the quotation, then click the “Send calculation” bookmark. The calculation lands in the calculator here.</div>
+                  ${window.calcSummaryHtml ? window.calcSummaryHtml(o.calc) : ''}
                 </div>
                 <div class="sc-gate-desc">Review the booking details and either approve or place on hold with a note.</div>
                 <textarea id="sc-comment-${oIdx}" class="sc-comment-input" placeholder="Comment (required for Hold)…" rows="2"></textarea>
