@@ -5041,7 +5041,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           plbHydrate(MOCK[oIdx]);
           const secHtml = s => {
             const cols = +s.columns > 1 ? +s.columns : 1;
-            const inner = (s.blocks || []).map((b, bi) => { const h = plbBlockHtml(b, seq, status, oIdx); if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="grid-column:${full ? '1/-1' : c}">${h}</div>`; }).join('');
+            const inner = (s.blocks || []).map((b, bi) => { const h = plbBlockHtml(b, seq, status, oIdx); if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="grid-column:${full ? '1/-1' : c}">${h}</div>`; }).join('');
             if(!inner) return '';
             const body = cols > 1 ? `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px 16px">${inner}</div>` : inner;
             const sp = [1,2,3].includes(+s.span) ? +s.span : 3;
@@ -5330,7 +5330,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           palHtml(){
             let html = `<div class="plb-pal-grp">Structure</div><div class="plb-pal-item" draggable="true" ondragstart="plb.dragNew('section')" onclick="plb.addSection()">▭ Section</div>`;
             const g = {}; PLB_BLOCKS.forEach(b => (g[b.grp] = g[b.grp] || []).push(b));
-            Object.keys(g).forEach(k => { html += `<div class="plb-pal-grp">${k}</div>` + g[k].map(b => `<div class="plb-pal-item" draggable="true" ondragstart="plb.dragNew('${b.type}')" onclick="plb.addBlock('${b.type}')">${b.label}</div>`).join(''); });
+            Object.keys(g).forEach(k => { html += `<div class="plb-pal-grp">${k}</div>` + g[k].map(b => `<div class="plb-pal-item" draggable="true" ondragstart="plb.dragNew('${b.type}')" onclick="plb.addBlock('${b.type}')">${b.label}</div>`).join('') + (k === 'Customer cards' ? `<div class="plb-pal-item" style="border-style:dashed" onclick="plb.addDefaultCards()">⊞ Insert all cards (default layout)</div>` : ''); });
             return html + `<div style="margin-top:14px;font-size:11px;color:var(--fg3)">Drag blocks onto a section, or click to add to the selected section.</div>`;
           },
           renderCanvas(){
@@ -5437,6 +5437,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             return null;
           },
           newSection(){ return { id:'s_' + Date.now().toString(36), title:'New section', icon:'', tone:'default', columns:1, blocks:[] }; },
+          addDefaultCards(){
+            const L = PLB.layout, mk = (c) => ({ type:'custcard', card:c, label:c });
+            const nm = { head:'Customer header', orders:'Orders', contacts:'Contacts', notes:'Notes', intel:'Account intelligence', activities:'Activities' };
+            const blk = (c, col) => { const b = { type:'custcard', card:c, label:nm[c] }; if(col) b.col = col; return b; };
+            const t = Date.now().toString(36);
+            L.sections.push({ id:'s_h' + t, title:'Customer header', icon:'', tone:'default', columns:1, blocks:[blk('head')] });
+            L.sections.push({ id:'s_c' + t, title:'Customer cards', icon:'', tone:'default', columns:2, blocks:[blk('orders',1), blk('contacts',1), blk('notes',1), blk('intel',2), blk('activities',2)] });
+            this.dirty(); this.render(); showToast('Cards added. Drag them to rearrange, then publish.');
+          },
           addSection(){ PLB.layout.sections.push(this.newSection()); this.dirty(); this.select('section', PLB.layout.sections.length - 1); },
           addBlock(type){
             if(type === 'action') return this.addAction();
