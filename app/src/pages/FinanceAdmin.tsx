@@ -66,11 +66,39 @@ const Head = ({ t, lead, note = 'sample data' }: { t: string; lead: string; note
 const Seg = ({ v, set, all }: { v: string; set: (s: string) => void; all?: boolean }) => <div className="seg">{(all ? ['all', ...KEYS] : KEYS).map(k => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{k === 'all' ? 'All companies' : CO[k].name}</button>)}</div>
 const Table = ({ head, rows, num = [] }: { head: string[]; rows: (string | number | JSX.Element)[][]; num?: number[] }) => <div className="card wide"><div className="tablewrap"><table><thead><tr>{head.map((h, i) => <th key={h} className={num.includes(i) ? 'n' : ''}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={num.includes(j) ? 'n' : ''}>{c}</td>)}</tr>)}</tbody></table></div></div>
 
-const HUB_VIEWS = [['inbox', 'Inbox'], ['payables', 'Payables'], ['liquidity', 'Liquidity'], ['payments', 'Payments'], ['agent', 'Agents'], ['company', 'Company info']] as const
+
+const MAIL_FIELDS: [string, string, string][] = [
+  ['post_mailbox', 'Digital post mailbox', 'address that receives scanned post'],
+  ['post_sender', 'Post sender', 'for example First Office scan service'],
+  ['invoice_mailbox', 'Invoice mailbox', 'address that receives incoming invoices'],
+  ['invoice_senders', 'Known invoice senders', 'domains or addresses, comma separated'],
+]
+const KEY = (k: string) => 'npch_company_setup_' + k
+function loadSetup(k: string): Record<string, string> { try { return JSON.parse(localStorage.getItem(KEY(k)) || '{}') } catch { return {} } }
+
+function Setup({ k }: { k: string }) {
+  const c = CO[k]; const [vals, setVals] = useState<Record<string, string>>(() => loadSetup(k)); const [saved, setSaved] = useState(false)
+  const val = (id: string, def = '') => vals[id] ?? def
+  const set = (id: string, v: string) => { setVals(o => ({ ...o, [id]: v })); setSaved(false) }
+  const save = () => { try { localStorage.setItem(KEY(k), JSON.stringify(vals)); setSaved(true) } catch { /* storage unavailable */ } }
+  const inp = (id: string, label: string, def = '', hint?: string) => <label key={id} style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{label}{hint ? ' · ' + hint : ''}</span>
+    <input id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
+  return <>
+    <div className="grid">
+      <div className="card"><h3>Company data<small>{c.legal}</small></h3><div style={{ display: 'grid', gap: 10 }}>{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}</div></div>
+      <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
+      <div className="card"><h3>Banks and advisors<small>{c.cur}</small></h3><div style={{ display: 'grid', gap: 10 }}>{[...c.banks, ...c.adv].map(r => inp('b_' + r[0], r[0], r[1].startsWith('not set') || r[1].startsWith('Name') ? '' : r[1]))}</div></div>
+    </div>
+    <div className="seg" style={{ marginTop: 14, alignItems: 'center' }}><button className="on" onClick={save}>Save setup</button>
+      <span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{saved ? 'Saved in this browser.' : 'Stored in this browser only until the backend endpoint for company setup exists.'}</span></div>
+  </>
+}
+
+const HUB_VIEWS = [['setup', 'Company setup'], ['inbox', 'Inbox'], ['payables', 'Payables'], ['liquidity', 'Liquidity'], ['payments', 'Payments'], ['agent', 'Agents'], ['company', 'Company info']] as const
 
 function Hub({ k }: { k: string }) {
-  const c = CO[k]; const [v, setV] = useState<string>(k === 'switzerland' ? 'ops' : 'inbox')
-  const views: readonly (readonly [string, string])[] = k === 'switzerland' ? [['ops', 'Mailbox and payables (live)'], ['company', 'Company info']] : HUB_VIEWS
+  const c = CO[k]; const [v, setV] = useState<string>('setup')
+  const views: readonly (readonly [string, string])[] = k === 'switzerland' ? [['setup', 'Company setup'], ['ops', 'Mailbox and payables (live)'], ['company', 'Company info']] : HUB_VIEWS
   const info = <div className="grid">
     <div className="card"><h3>Company profile<small>{c.legal}</small></h3><dl>{c.prof.map(r => <><dt key={r[0] + 't'}>{r[0]}</dt><dd key={r[0] + 'd'}>{r[1]}</dd></>)}</dl></div>
     <Cards t="Bank accounts" rows={c.banks} tag={c.cur} /><Cards t="Advisors and providers" rows={c.adv} /><Cards t="Insurance" rows={c.ins} tag="renewal dates" />
@@ -79,6 +107,7 @@ function Hub({ k }: { k: string }) {
   return <>
     <Head t={'Admin Hub: ' + c.name} lead="Same hub for every company: inbox, payables, liquidity, payments and agents per company, plus the company info cards." note={k === 'switzerland' ? 'live where available' : 'sample data'} />
     <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
+    {v === 'setup' && <Setup k={k} />}
     {v === 'ops' && <SwissAdminHub />}
     {v === 'company' && info}
     {v === 'inbox' && <Table head={['From', 'Subject', 'Category', 'Deadline', 'Action']} rows={(MAILS[k] || []).map(x => [x[0], x[1], <Pill s={x[2] === 'Suspicious' ? 'bad' : x[2] === 'Authority' ? 'warn' : 'ok'} t={x[2]} />, x[3] || '-', x[4] === 'todo' ? <Pill s="warn" t="needs action" /> : <Pill s="ok" t="done" />])} />}
