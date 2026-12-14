@@ -9061,6 +9061,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           .cu-h{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--fg2);margin-bottom:10px;letter-spacing:.02em}
           .cu-h svg{color:var(--accent)} .cu-h .cu-sp{flex:1} .cu-count{background:var(--border);color:var(--fg2);border-radius:10px;padding:0 7px;font-size:10px;font-weight:700}
           .cu-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+          .cu-enrich{margin-left:auto;display:inline-flex;align-items:center;gap:8px;border:none;background:var(--accent);color:#fff;border-radius:10px;padding:11px 22px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)} .cu-enrich:hover{filter:brightness(1.12)} .cu-enrich:disabled{opacity:.65;cursor:wait}
           .cu-av{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex-shrink:0}
           .cu-name{font-size:17px;font-weight:800;color:var(--fg);line-height:1.2} .cu-sub{font-size:11px;color:var(--fg3);margin-top:3px;display:flex;gap:6px;flex-wrap:wrap}
           .cu-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:14px}
@@ -9111,7 +9112,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const kpi = (ic, l, v) => `<div class="cu-kpi"><div class="cu-kpi-l">${ci(ic, 12)}${l}</div><div class="cu-kpi-v" title="${escHtml(String(v))}">${escHtml(String(v))}</div></div>`;
           const stChip = st => { const t = String(st || ''); const c = /COMPLETE|PAID|CLOSED/.test(t) ? 'g' : /HOLD|CANCEL/.test(t) ? 'r' : /HANDOVER|TRAINER|DELIVER|INVOICE/.test(t) ? 'a' : ''; return `<span class="cu-chip ${c}">${escHtml(t.replace(/_/g, ' ').toLowerCase().replace(/^./, m => m.toUpperCase()))}</span>`; };
           const head = `<div class="cu-card"><div class="cu-head"><div class="cu-av">${escHtml(initials(o.customer))}</div>
-            <div class="cu-grow"><div class="cu-name">${escHtml(o.customer || '—')}</div><div class="cu-sub"><span class="cu-chip n">${ci('building', 11)} ${escHtml(o.entity || 'NP GER')}</span><span class="cu-chip n">${escHtml(o.region || '')}</span>${list.length > 1 ? '<span class="cu-chip g">Returning customer</span>' : '<span class="cu-chip">New customer</span>'}</div></div></div>
+            <div class="cu-grow"><div class="cu-name">${escHtml(o.customer || '—')}</div><div class="cu-sub"><span class="cu-chip n">${ci('building', 11)} ${escHtml(o.entity || 'NP GER')}</span><span class="cu-chip n">${escHtml(o.region || '')}</span>${list.length > 1 ? '<span class="cu-chip g">Returning customer</span>' : '<span class="cu-chip">New customer</span>'}</div></div>
+            <button id="cu-enrich-btn" class="cu-enrich" type="button" title="Run the account scan for this company and refresh the intelligence data" onclick="custEnrich(${oIdx})">${ci('spark', 16)}Enrich Data</button></div>
             <div class="cu-kpis">${kpi('cal', 'Customer since', since)}${kpi('list', 'Orders', list.length)}${kpi('coins', 'Total value', total ? cur + ' ' + fmt(total) : '—')}${kpi('trend', 'Last order', last)}${kpi('user', 'Account owner', owners)}${kpi('coins', 'Payment terms', terms)}</div></div>`;
           const ordRows = list.map(r => `<div class="cu-row" onclick="showDetail(${r.i})"><div class="cu-grow"><div class="cu-row-t">${escHtml(r.x.training || r.x.seq || '')}</div><div class="cu-row-s">${escHtml(r.x.seq || '')} · ${escHtml(r.x.orderDate || '')}</div></div>${stChip(r.x.status)}<div class="cu-val">${r.x.amountNum ? cur + ' ' + fmt(r.x.amountNum) : '—'}</div><span style="color:var(--fg3)">${ci('arrow', 13)}</span></div>`).join('');
           const orders = `<div class="cu-card"><div class="cu-h">${ci('list')}Orders <span class="cu-count">${list.length}</span></div>${ordRows || '<div class="cu-empty">No orders yet.</div>'}</div>`;
@@ -9144,6 +9146,20 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           setTimeout(() => custLoadActivities(oIdx), 0);
           return CUST_CSS + `<div class="cu">${head}${master}<div class="cu-grid"><div class="cu-col">${orders}${contacts}${notes}</div><div class="cu-col">${ai}${act}</div></div></div>`;
         }
+        window.custEnrich = async function(oIdx){
+          const o = MOCK[oIdx] || {}; const btn = document.getElementById('cu-enrich-btn');
+          const id = o.companyId || o.company_id || o.customerId || o.customer_id;
+          if(btn){ btn.disabled = true; btn.lastChild.textContent = 'Enriching…'; }
+          try{
+            if(!id) throw new Error('no-company');
+            await api('/crm/companies/' + encodeURIComponent(id) + '/scan', { method: 'POST' });
+            showToast('Enrichment started. The data updates when the scan is finished.');
+          }catch(err){
+            showToast(String(err && err.message) === 'no-company' || /404|not found/i.test(String(err && err.message)) ? 'Enrichment is not available yet: the CRM backend (BE-076 / BE-079) is not live.' : 'Enrichment failed: ' + (err && err.message || err));
+          }finally{
+            if(btn){ btn.disabled = false; btn.lastChild.textContent = 'Enrich Data'; }
+          }
+        };
         window.custAddContact = function(oIdx){
           const v = id => (document.getElementById(id) || {}).value || '';
           const name = v('cc-name').trim(), email = v('cc-email').trim();
