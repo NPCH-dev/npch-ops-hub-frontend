@@ -16613,6 +16613,12 @@ async function confirmNewSprint() {
 
 const AGENTS_DEF = [
   {
+    id: 'gMvgFKlVbUuzu5r0', icon: '🗺️', name: 'Planner Agent',
+    desc: 'Liest das Repository, plant Backend-Tickets (todo → ## PLAN, Status backlog) und gibt sie an den Developer Agent.',
+    trigger: 'Auf Anfrage', model: 'qwen2.5-coder:32b',
+    active: true, lastRun: null, nextRun: null,
+  },
+  {
     id: 'W4nCLRYiml6ImO2e', icon: '🤖', name: 'Developer Agent',
     desc: 'Implementiert Tickets vollautomatisch — lädt nächstes Ticket, generiert Code mit LLM, committed in GitHub.',
     trigger: 'Stündlich 18–24 Uhr', model: 'qwen2.5-coder:32b',
@@ -16909,24 +16915,70 @@ async function loadTimeline() {
   _tlRuns = runs;
   renderTimeline();
 }
+let _tlView = null; // {start, end} in ms; null = whole day
+function _tlRange() {
+  const ds = new Date(); ds.setHours(0,0,0,0);
+  const d0 = ds.getTime(), d1 = d0 + 86400000;
+  if (!_tlView) _tlView = { start: d0, end: d1 };
+  _tlView.start = Math.max(d0, _tlView.start); _tlView.end = Math.min(d1, _tlView.end);
+  if (_tlView.end - _tlView.start < 60000) _tlView.end = _tlView.start + 60000;
+  return { d0, d1, v0: _tlView.start, v1: _tlView.end };
+}
+function _tlZoom(factor, anchor) {
+  const { d0, d1, v0, v1 } = _tlRange();
+  const span = v1 - v0, ns = Math.min(d1 - d0, Math.max(60000, span * factor));
+  let s = anchor - (anchor - v0) / span * ns;
+  s = Math.max(d0, Math.min(d1 - ns, s));
+  _tlView = { start: s, end: s + ns };
+  renderTimeline();
+}
+function _tlBindOnce() {
+  const body = document.getElementById('tl-body'); if (!body || body._tlBound) return;
+  body._tlBound = true;
+  const LBLW = 130;
+  const frac = ev => { const r = body.getBoundingClientRect(); return Math.min(1, Math.max(0, (ev.clientX - r.left - LBLW) / Math.max(1, r.width - LBLW))); };
+  body.addEventListener('wheel', ev => {
+    ev.preventDefault();
+    const { v0, v1 } = _tlRange();
+    _tlZoom(ev.deltaY < 0 ? 0.7 : 1 / 0.7, v0 + frac(ev) * (v1 - v0));
+  }, { passive: false });
+  let drag = null;
+  body.addEventListener('mousedown', ev => { if (ev.button !== 0) return; const r = _tlRange(); drag = { x: ev.clientX, v0: r.v0, v1: r.v1, moved: false }; });
+  window.addEventListener('mouseup', () => { if (drag && drag.moved) { window._tlMoved = true; setTimeout(() => { window._tlMoved = false; }, 50); } drag = null; });
+  window.addEventListener('mousemove', ev => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; if (!drag.moved) return;
+    const w = Math.max(1, body.getBoundingClientRect().width - LBLW), span = drag.v1 - drag.v0;
+    const { d0, d1 } = _tlRange();
+    let s = drag.v0 - dx / w * span; s = Math.max(d0, Math.min(d1 - span, s));
+    _tlView = { start: s, end: s + span }; renderTimeline();
+  });
+  body.addEventListener('dblclick', () => { _tlView = null; renderTimeline(); });
+}
 function renderTimeline() {
   const body = document.getElementById('tl-body'); if (!body) return;
+  _tlBindOnce();
+  const { v0, v1 } = _tlRange();
+  const SPAN = v1 - v0, now = Date.now();
   const dayStart = new Date(); dayStart.setHours(0,0,0,0);
-  const DAY = 86400000, now = Date.now();
-  const pct = t => Math.min(100, Math.max(0, (t - dayStart.getTime()) / DAY * 100));
+  const pctRaw = t => (t - v0) / SPAN * 100;
   const col = { ok:'#22c55e', err:'#ef4444', run:'#3b82f6' };
   const ok = _tlRuns.filter(r => r.status === 'ok').length, err = _tlRuns.filter(r => r.status === 'err').length;
-  document.getElementById('tl-sub').textContent = _tlRuns.length + ' runs · ' + ok + ' ok · ' + err + ' errors · ' + dayStart.toLocaleDateString('de-DE');
-  // hourly histogram
-  const hrs = Array.from({length:24}, () => ({ ok:0, err:0 }));
-  _tlRuns.forEach(r => { const hr = r.start.getHours(); if (r.status === 'err') hrs[hr].err++; else hrs[hr].ok++; });
+  const fmt = t => new Date(t).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' });
+  const zoomed = SPAN < 86400000 - 1000;
+  document.getElementById('tl-sub').textContent = _tlRuns.length + ' runs · ' + ok + ' ok · ' + err + ' errors · ' + dayStart.toLocaleDateString('de-DE') + (zoomed ? ' · ' + fmt(v0) + '–' + fmt(v1) : ' · scroll to zoom, drag to pan, double-click to reset');
+  // histogram of the visible range (24 buckets)
+  const NB = 24, bs = SPAN / NB;
+  const hrs = Array.from({length:NB}, () => ({ ok:0, err:0 }));
+  _tlRuns.forEach(r => { const t = r.start.getTime(); if (t < v0 || t >= v1) return; const i = Math.min(NB - 1, Math.floor((t - v0) / bs)); if (r.status === 'err') hrs[i].err++; else hrs[i].ok++; });
   const mx = Math.max(1, ...hrs.map(x => x.ok + x.err));
   const LBL = 130;
   const hist = '<div style="display:flex;align-items:flex-end;height:44px;margin-left:' + LBL + 'px;margin-bottom:4px">' + hrs.map((x, i) =>
-    '<div title="' + String(i).padStart(2,'0') + ':00 — ' + (x.ok + x.err) + ' runs' + (x.err ? ', ' + x.err + ' errors' : '') + '" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;padding:0 1px">' +
+    '<div title="' + fmt(v0 + i * bs) + ' — ' + (x.ok + x.err) + ' runs' + (x.err ? ', ' + x.err + ' errors' : '') + '" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;padding:0 1px">' +
     '<div style="width:100%;background:#ef4444;height:' + (x.err / mx * 100) + '%;border-radius:2px 2px 0 0"></div>' +
     '<div style="width:100%;background:rgba(34,197,94,.75);height:' + (x.ok / mx * 100) + '%;' + (x.err ? '' : 'border-radius:2px 2px 0 0') + '"></div></div>').join('') + '</div>';
-  const ticks = '<div style="position:relative;height:14px;margin-left:' + LBL + 'px;font-size:10px;color:var(--fg3)">' + [0,3,6,9,12,15,18,21,24].map(hh => '<span style="position:absolute;left:' + (hh/24*100) + '%;transform:translateX(' + (hh===0?'0':hh===24?'-100%':'-50%') + ')">' + String(hh%24 === 0 && hh ? 24 : hh).padStart(2,'0') + ':00</span>').join('') + '</div>';
+  const NT = 8;
+  const ticks = '<div style="position:relative;height:14px;margin-left:' + LBL + 'px;font-size:10px;color:var(--fg3)">' + Array.from({length:NT+1}, (_, i) => i).map(i => '<span style="position:absolute;left:' + (i/NT*100) + '%;transform:translateX(' + (i===0?'0':i===NT?'-100%':'-50%') + ')">' + fmt(v0 + SPAN * i / NT) + '</span>').join('') + '</div>';
   // lanes
   const groups = [['development','Development agents'],['system','System agents']];
   let lanes = '';
@@ -16937,15 +16989,19 @@ function renderTimeline() {
     ags.forEach(a => {
       const rs = _tlRuns.filter(r => r.agent.id === a.id);
       const bars = rs.map(r => {
-        const l = pct(r.start.getTime()), w = Math.max(0.3, ((r.end ? r.end.getTime() : now) - r.start.getTime()) / DAY * 100);
+        const s = r.start.getTime(), en = r.end ? r.end.getTime() : now;
+        if (en < v0 || s > v1) return '';
+        const l = pctRaw(s), w = Math.max(0.3, (en - s) / SPAN * 100);
+        const lc = Math.max(0, l), wc = Math.min(100 - lc, w - (lc - l));
         const dur = r.end ? ((r.end - r.start) / 1000).toFixed(1) + 's' : 'running';
-        return '<div onclick="showTlDetail(\'' + r.id + '\',\'' + (a.name + ' · ' + r.start.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})).replace(/'/g,'') + '\')" title="' + a.name + ' · ' + r.start.toLocaleTimeString('de-DE') + ' · ' + dur + ' · ' + r.status + '" style="position:absolute;top:3px;bottom:3px;left:' + l + '%;width:' + w + '%;min-width:3px;background:' + col[r.status] + ';border-radius:2px;cursor:pointer;opacity:.9"></div>';
+        return '<div onclick="if(!window._tlMoved)showTlDetail(\'' + r.id + '\',\'' + (a.name + ' · ' + r.start.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})).replace(/'/g,'') + '\')" title="' + a.name + ' · ' + r.start.toLocaleTimeString('de-DE') + ' · ' + dur + ' · ' + r.status + '" style="position:absolute;top:3px;bottom:3px;left:' + lc + '%;width:' + Math.max(0.2, wc) + '%;min-width:3px;background:' + col[r.status] + ';border-radius:2px;cursor:pointer;opacity:.9"></div>';
       }).join('');
       lanes += '<div style="display:flex;align-items:center;height:24px"><div style="width:' + LBL + 'px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px">' + a.icon + ' ' + a.name + ' <span style="color:var(--fg3)">(' + rs.length + ')</span></div>' +
-        '<div style="position:relative;flex:1;height:100%;background:rgba(255,255,255,.03);border-radius:3px">' + bars + '</div></div>';
+        '<div style="position:relative;flex:1;height:100%;background:rgba(255,255,255,.03);border-radius:3px;overflow:hidden">' + bars + '</div></div>';
     });
   });
-  const nowLine = '<div style="position:absolute;top:0;bottom:0;left:calc(' + LBL + 'px + (100% - ' + LBL + 'px) * ' + (pct(now)/100) + ');width:1px;background:rgba(255,255,255,.35);pointer-events:none"></div>';
+  const np = pctRaw(now);
+  const nowLine = (np >= 0 && np <= 100) ? '<div style="position:absolute;top:0;bottom:0;left:calc(' + LBL + 'px + (100% - ' + LBL + 'px) * ' + (np/100) + ');width:1px;background:rgba(255,255,255,.35);pointer-events:none"></div>' : '';
   body.innerHTML = hist + ticks + '<div style="position:relative">' + (lanes || '<div style="color:var(--fg3);padding:12px 0;font-size:12px">No runs today yet</div>') + nowLine + '</div>';
 }
 function showTlDetail(id, label) {
