@@ -77,6 +77,7 @@ async function load<T>(path: string, fallback: T): Promise<{ data: T; sample: bo
   catch (e) { if (e instanceof ApiError && e.status !== 401 && e.status !== 403) return { data: fallback, sample: true }; if (!(e instanceof ApiError)) return { data: fallback, sample: true }; throw e }
 }
 
+export const CH_SAMPLE = SAMPLE
 const VIEWS = [['inbox', 'Inbox'], ['payables', 'Payables'], ['liquidity', 'Liquidity'], ['payments', 'Payments'], ['agent', 'Agent']] as const
 type View = typeof VIEWS[number][0]
 

@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import SwissAdminHub from './SwissAdminHub'
+import SwissAdminHub, { CH_SAMPLE } from './SwissAdminHub'
 import './finance-admin.css'
 
 // Sample data from the approved Finance & Admin mockup. Replace with live /crm and /ch endpoints later.
@@ -160,6 +160,74 @@ function Overview({ k }: { k: string }) {
     <Cards t="Licences and registrations" rows={c.lic} /><Cards t="Contracts" rows={c.con} tag="notice periods" /><Cards t="HR and payroll" rows={c.hr} tag="salaries visible to HR only" /><Cards t="Documents" rows={c.docs} tag="register extracts" /></div>
 }
 
+
+type Task = { id: string; t: string; owner: string; due: string; status: 'todo' | 'active' | 'done'; mail: string; manual: boolean }
+type PostItem = { id: string; from: string; subject: string; cat: string; date: string; summary: string; deadline: string }
+const TKEY = (k: string) => 'npch_admin_tasks_' + k
+const todayIso = () => new Date().toISOString().slice(0, 10)
+const de = (d: string) => d ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(2, 4) : '-'
+function postFor(k: string): PostItem[] {
+  if (k === 'switzerland') return CH_SAMPLE.mails.map(m => ({ id: m.id, from: m.from, subject: m.subject, cat: m.cat, date: m.received.slice(0, 10), summary: m.wants, deadline: m.deadline || '' }))
+  return (MAILS[k] || []).map((m, i) => ({ id: k + i, from: m[0], subject: m[1], cat: m[2].toLowerCase(), date: todayIso(), summary: m[1], deadline: m[3] }))
+}
+function seedTasks(k: string): Task[] {
+  if (k === 'switzerland') return CH_SAMPLE.actions.map(a => ({ id: a.id, t: a.t, owner: a.owner, due: a.due, status: a.done ? 'done' : 'todo', mail: a.mail, manual: false }))
+  return (MAILS[k] || []).filter(m => m[4] === 'todo').map((m, i) => ({ id: k + 't' + i, t: 'Handle: ' + m[1], owner: 'Finance', due: m[3] || todayIso(), status: 'todo' as const, mail: k + (MAILS[k] || []).indexOf(m), manual: false }))
+}
+function loadTasks(k: string): Task[] { try { const r = localStorage.getItem(TKEY(k)); if (r) return JSON.parse(r) } catch { /* ignore */ } return seedTasks(k) }
+
+function Dashboard({ k }: { k: string }) {
+  const post = postFor(k); const [tasks, setTasks] = useState<Task[]>(() => loadTasks(k)); const [sel, setSel] = useState(post[0]?.id || '')
+  const [nt, setNt] = useState({ t: '', owner: 'Christian', due: '' })
+  const save = (l: Task[]) => { setTasks(l); try { localStorage.setItem(TKEY(k), JSON.stringify(l)) } catch { /* storage unavailable */ } }
+  const move = (id: string, status: Task['status']) => save(tasks.map(x => x.id === id ? { ...x, status } : x))
+  const add = () => { if (!nt.t.trim()) return; save([{ id: 'n' + Date.now(), t: nt.t.trim(), owner: nt.owner.trim() || 'Christian', due: nt.due, status: 'todo', mail: '', manual: true }, ...tasks]); setNt({ t: '', owner: nt.owner, due: '' }) }
+  const cur = post.find(x => x.id === sel)
+  const cols: [Task['status'], string, string][] = [['todo', 'To do', 'warn'], ['active', 'Active', ''], ['done', 'Done', 'ok']]
+  const st = { font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' } as const
+  const btn = { font: 'inherit', fontSize: 12, padding: '2px 8px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' } as const
+  return <>
+    <div className="kpis">
+      <div className="kpi"><b>{post.length}</b><span>post received</span></div>
+      {cols.map(c => <div className="kpi" key={c[0]}><b className={c[2]}>{tasks.filter(x => x.status === c[0]).length}</b><span>tasks {c[1].toLowerCase()}</span></div>)}
+    </div>
+    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', alignItems: 'start' }}>
+      <div className="card"><h3>Post received<small>{post.length} items</small></h3>
+        {post.length === 0 && <div className="row"><span>No post yet</span><span /></div>}
+        {post.map(m => <button key={m.id} onClick={() => setSel(m.id)} style={{ all: 'unset', display: 'block', width: '100%', boxSizing: 'border-box', cursor: 'pointer', padding: '8px 6px', borderTop: '1px solid var(--f-line)', background: m.id === sel ? 'var(--f-soft)' : 'none' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b>{m.from}</b><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{de(m.date)}</span></div>
+          <div style={{ color: 'var(--f-muted)', fontSize: 13 }}>{m.subject}</div>
+          <div style={{ marginTop: 4 }}><Pill s={m.cat === 'suspicious' || m.cat === 'likely scam' ? 'bad' : m.cat === 'invoice' ? 'ok' : 'warn'} t={m.cat} /></div></button>)}
+        {cur && <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--f-line)' }}><div style={{ color: 'var(--f-muted)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '.05em' }}>Agent summary</div>
+          <div>{cur.summary}</div><div style={{ color: 'var(--f-muted)', marginTop: 4 }}>Deadline: {de(cur.deadline)}</div>
+          <div style={{ marginTop: 8 }}>{tasks.filter(x => x.mail === cur.id).map(x => <div key={x.id} className="row"><span>{x.t}</span><span>{x.status}</span></div>)}</div></div>}
+      </div>
+      <div className="card" style={{ gridColumn: 'span 2' }}><h3>Admin tasks<small>from post and from meetings</small></h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto', gap: 8, marginBottom: 12 }}>
+          <input id={'nt-t-' + k} placeholder="New task, for example Compare accident insurance offers" value={nt.t} onChange={e => setNt({ ...nt, t: e.target.value })} onKeyDown={e => e.key === 'Enter' && add()} style={st} />
+          <input id={'nt-o-' + k} list="fad-owners" placeholder="Owner" value={nt.owner} onChange={e => setNt({ ...nt, owner: e.target.value })} style={st} />
+          <input id={'nt-d-' + k} type="date" value={nt.due} onChange={e => setNt({ ...nt, due: e.target.value })} style={st} />
+          <button className="on" onClick={add} style={{ ...st, background: 'var(--f-accent)', color: '#fff', borderColor: 'var(--f-accent)', cursor: 'pointer' }}>Add task</button>
+          <datalist id="fad-owners"><option value="Christian" /><option value="Finance" /><option value="Admin assistant" /><option value="HR" /></datalist></div>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
+          {cols.map(c => <div key={c[0]} style={{ background: 'var(--f-bg)', border: '1px solid var(--f-line)', borderRadius: 8, padding: 10, minWidth: 0 }}>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>{c[1]} <span style={{ color: 'var(--f-muted)', fontWeight: 400 }}>{tasks.filter(x => x.status === c[0]).length}</span></div>
+            {tasks.filter(x => x.status === c[0]).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).map(x => <div key={x.id} style={{ background: 'var(--f-surface)', border: '1px solid var(--f-line)', borderRadius: 6, padding: 8, marginBottom: 8 }}>
+              <div style={{ overflowWrap: 'anywhere' }}>{x.t}</div>
+              <div style={{ color: 'var(--f-muted)', fontSize: 12, margin: '4px 0' }}>{x.owner} · {de(x.due)}{x.manual ? ' · added by hand' : ''}</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {x.status !== 'todo' && <button style={btn} onClick={() => move(x.id, x.status === 'done' ? 'active' : 'todo')}>Back</button>}
+                {x.status !== 'done' && <button style={btn} onClick={() => move(x.id, x.status === 'todo' ? 'active' : 'done')}>{x.status === 'todo' ? 'Start' : 'Done'}</button>}
+                {x.manual && <button style={btn} onClick={() => save(tasks.filter(y => y.id !== x.id))}>Delete</button>}</div></div>)}
+          </div>)}
+        </div>
+      </div>
+    </div>
+    <h3 style={{ margin: '24px 0 10px', fontSize: 15 }}>Company profile</h3>
+    <Overview k={k} />
+  </>
+}
+
 function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => void }) {
   const c = CO[k]
   const views = k === 'switzerland' ? [...ENT_VIEWS.slice(0, 2), ['ops', 'Mailbox and payables (live)'] as [string, string], ...ENT_VIEWS.slice(2)] : ENT_VIEWS
@@ -167,7 +235,7 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
   return <>
     <Head t={c.name} lead={'Legal entity ' + c.legal + '. Everything on these tabs belongs to this company only.'} note={k === 'switzerland' ? 'live where available' : 'sample data'} />
     <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
-    {v === 'overview' && <Overview k={k} />}
+    {v === 'overview' && <Dashboard k={k} />}
     {v === 'setup' && <><Setup k={k} /><h3 style={{ margin: '24px 0 10px', fontSize: 15 }}>Agents</h3>
       <div className="grid">{(AG[k] || []).map(a => <div className="card" key={a[0]}><h3>{a[0]}<small><Pill s={a[2] === 'on' ? 'ok' : 'warn'} t={a[2]} /></small></h3><dl><dt>Task</dt><dd>{a[1]}</dd><dt>Runs</dt><dd>{a[3]}</dd><dt>Source</dt><dd>{a[4]}</dd></dl></div>)}</div></>}
     {v === 'ops' && <SwissAdminHub />}
