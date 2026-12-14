@@ -2586,6 +2586,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .plb-blk { display:flex; align-items:center; gap:8px; padding:7px 10px; margin:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:12px; cursor:pointer; background:var(--bg2,#1a1d2e); color:var(--fg); }
         .plb-blk.sel { border-color:var(--accent,#6366f1); background:rgba(99,102,241,.12); }
         .plb-blk .plb-meta { color:var(--fg3); font-size:11px; }
+        .plb-colgrid { display:grid; gap:8px; margin:6px 8px; }
+        .plb-colgrid .plb-blk { margin:6px 0; }
+        .plb-colz { border:1px dashed var(--border); border-radius:6px; padding:4px 6px; min-height:48px; }
+        .plb-colz.over { border-color:var(--accent,#6366f1); background:rgba(99,102,241,.12); }
+        .plb-colh { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--fg3); }
         .plb-drop { margin:6px 8px; padding:6px; text-align:center; font-size:11px; color:var(--fg3); border:1px dashed var(--border); border-radius:6px; }
         .plb-drop.over, .plb-blk.over { border-color:var(--accent,#6366f1); background:rgba(99,102,241,.15); }
         .plb-foot { display:flex; align-items:center; gap:8px; padding:10px 16px; border-top:1px solid var(--border); }
@@ -4963,10 +4968,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(b.type === 'text') return `<div style="margin:8px 0"><label style="font-size:11px;color:var(--fg3);display:block;margin-bottom:4px">${plbEsc(b.label)}</label><input class="sp02-inline-input" placeholder="${plbEsc(b.placeholder||'')}" value="${plbEsc(v||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)"></div>`;
           if(b.type === 'date' || b.type === 'number') return `<div style="margin:8px 0;max-width:280px"><label style="font-size:11px;color:var(--fg3);display:block;margin-bottom:4px">${plbEsc(b.label)}${b.required?' <span style="color:#ef4444">*</span>':''}</label><input class="sp02-inline-input" type="${b.type}" value="${plbEsc(v||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)"></div>`;
           const _lb = b.label ? `<label style="font-size:11px;color:var(--fg3);display:block;margin:8px 0 4px">${plbEsc(b.label)}${b.required?' <span style="color:#ef4444">*</span>':''}</label>` : '';
-          if(b.type === 'textarea') return _lb + `<textarea class="sp02-comment" style="min-height:48px;margin:6px 0" placeholder="${plbEsc(b.placeholder||b.label||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)">${plbEsc(v||'')}</textarea>`;
+          if(b.type === 'textarea') return '<div>' + _lb + `<textarea class="sp02-comment" style="min-height:48px;margin:6px 0" placeholder="${plbEsc(b.placeholder||b.label||'')}" onchange="plbSet('${q(seq)}','${q(status)}','${q(b.key)}',this.value,false)">${plbEsc(v||'')}</textarea>` + '</div>';
           if(b.type === 'chips'){
             const cur = v == null ? (b.default || '') : v;
-            return _lb + `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">${(b.options||[]).map(o=>`<span class="plb-chip${String(cur)===String(o.value)?' active':''}" onclick="plbSet('${q(seq)}','${q(status)}','${q(b.key)}','${q(o.value)}',true)">${plbEsc((o.icon?o.icon+' ':'')+o.label)}</span>`).join('')}</div>`;
+            return '<div>' + _lb + `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">${(b.options||[]).map(o=>`<span class="plb-chip${String(cur)===String(o.value)?' active':''}" onclick="plbSet('${q(seq)}','${q(status)}','${q(b.key)}','${q(o.value)}',true)">${plbEsc((o.icon?o.icon+' ':'')+o.label)}</span>`).join('')}</div>` + '</div>';
           }
           if(b.type === 'mailpreview') return `<div class="plb-mailprev" data-oidx="${oIdx}" data-seq="${plbEsc(seq)}" data-status="${plbEsc(status)}" data-b="${plbEsc(JSON.stringify({label:b.label,subject:b.subject,template:b.template}))}">${plbMailHtml(b, seq, status, oIdx)}</div>`;
           if(b.type === 'orderfield'){
@@ -5027,9 +5032,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function plbRender(layout, oIdx, seq, status){
           plbHydrate(MOCK[oIdx]);
           const secHtml = s => {
-            const inner = (s.blocks || []).map(b => plbBlockHtml(b, seq, status, oIdx)).join('');
-            if(!inner) return '';
             const cols = +s.columns > 1 ? +s.columns : 1;
+            const inner = (s.blocks || []).map((b, bi) => { const h = plbBlockHtml(b, seq, status, oIdx); if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="grid-column:${full ? '1/-1' : c}">${h}</div>`; }).join('');
+            if(!inner) return '';
             const body = cols > 1 ? `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px 16px">${inner}</div>` : inner;
             const sp = [1,2,3].includes(+s.span) ? +s.span : 3;
             return `<div class="plb-form-sec plb-card tone-${plbEsc(s.tone||'default')}" style="grid-column:span ${sp}"><div class="plb-form-title">${plbEsc((s.icon?s.icon+' ':'')+(s.title||''))}</div>${body}</div>`;
@@ -5332,14 +5337,18 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   <button class="plb-ic" onclick="event.stopPropagation();plb.moveSection(${si},1)" title="Down">↓</button>
                   <button class="plb-ic" onclick="event.stopPropagation();plb.delSection(${si})" title="Delete">🗑</button>
                 </div>`;
+              const ecols = +s.columns > 1 ? +s.columns : 1;
+              if(ecols > 1) html += `<div class="plb-colgrid" style="grid-template-columns:repeat(${ecols},minmax(0,1fr))">` + Array.from({length: ecols}, (_, ci) => `<div class="plb-colz" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},-1,${ci + 1})"><div class="plb-colh">Column ${ci + 1}</div>@@COL${si}_${ci + 1}@@</div>`).join('') + `</div>`;
               (s.blocks || []).forEach((b, bi) => {
                 const bs = PLB.sel && PLB.sel.kind === 'block' && PLB.sel.s === si && PLB.sel.b === bi;
                 const cond = b.show_if ? ` · if ${b.show_if.field} ${('eq' in b.show_if) ? '= ' + b.show_if.eq : '≠ ' + b.show_if.ne}` : '';
                 const label = b.label || b.text || b.description || (b.type === 'signoff' ? 'Sign-off' : b.type);
-                html += `<div class="plb-blk${bs?' sel':''}" draggable="true" ondragstart="plb.dragBlock(${si},${bi})" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},${bi})" onclick="plb.select('block',${si},${bi})">
+                const blkHtml = `<div class="plb-blk${bs?' sel':''}" draggable="true" ondragstart="plb.dragBlock(${si},${bi})" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},${bi},${ecols > 1 ? Math.min(ecols, Math.max(1, +b.col || (bi % ecols) + 1)) : 0})" onclick="plb.select('block',${si},${bi})">
                   <span>⠿</span><span>${PLB_ICON[b.type]||'?'}</span><span style="flex:1">${plbEsc(label)}</span><span class="plb-meta">${plbEsc(b.key||'')}${plbEsc(cond)}</span>
                   <button class="plb-ic" onclick="event.stopPropagation();plb.delBlock(${si},${bi})" title="Delete">🗑</button></div>`;
+                if(ecols > 1){ const cc = Math.min(ecols, Math.max(1, +b.col || (bi % ecols) + 1)); const ph = '@@COL' + si + '_' + cc + '@@'; html = html.split(ph).join(blkHtml + ph); } else html += blkHtml;
               });
+              if(ecols > 1) html = html.replace(new RegExp('@@COL' + si + '_\\d+@@', 'g'), '');
               html += `<div class="plb-drop" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},-1)">Drop here to add</div></div>`;
             });
             if(!L.sections.length) html += `<div class="plb-drop" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropNewSection(event)">Empty layout — drag a Section here or click “Section”.</div>`;
@@ -5448,13 +5457,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             else { this.moveInto(d, si, -1); return; }
             PLB.sel = null; this.dirty(); this.renderCanvas(); this.renderProps();
           },
-          dropOn(e, si, bi){ e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove('over'); const d = PLB.drag; PLB.drag = null; if(d) this.moveInto(d, si, bi); },
-          moveInto(d, si, bi){
+          dropOn(e, si, bi, col){ e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove('over'); const d = PLB.drag; PLB.drag = null; if(d) this.moveInto(d, si, bi, col); },
+          moveInto(d, si, bi, col){
             const L = PLB.layout, blocks = L.sections[si].blocks;
             let blk = null;
             if(d.kind === 'new'){ if(d.type === 'section'){ this.addSection(); return; } if(d.type === 'action'){ this.addAction(); return; } blk = this.newBlock(d.type); }
             else if(d.kind === 'block'){ blk = L.sections[d.s].blocks.splice(d.b, 1)[0]; if(d.s === si && bi > d.b) bi--; }
             if(!blk) return;
+            if(col > 0) blk.col = col; else if(col === 0) delete blk.col;
             if(bi < 0 || bi > blocks.length) blocks.push(blk); else blocks.splice(bi, 0, blk);
             this.dirty(); this.select('block', si, bi < 0 || bi > blocks.length - 1 ? blocks.length - 1 : bi);
           },
