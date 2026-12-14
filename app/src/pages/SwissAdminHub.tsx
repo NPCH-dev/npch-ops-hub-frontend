@@ -143,6 +143,16 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
   const [scanMsg, setScanMsg] = useState(''); const [scanning, setScanning] = useState(false)
   const [bal, setBal] = useState(12000); const [buf, setBuf] = useState(3000); const [useFc, setUseFc] = useState(true)
   const [err, setErr] = useState('')
+  const reviewQ = useQuery({ queryKey: ['ch-review', entity], queryFn: async () => { try { return rows<{ message_id: string; read_confirmed_at: string | null; action_decision: string | null }>(await api('/ch/mails/review/open')) } catch (e) { if (e instanceof ApiError && e.status === 401) throw e; return null } }, enabled: live0 })
+  const [rev, setRev] = useState<Record<string, { read: boolean; dec: string }>>({})
+  const revOf = (m: Mail) => {
+    const k = m.message_id || m.id
+    if (rev[k]) return rev[k]
+    if (!sample && reviewQ.data) { const o = reviewQ.data.find(x => x.message_id === k); return o ? { read: !!o.read_confirmed_at, dec: o.action_decision || '' } : { read: true, dec: 'done' } }
+    return { read: false, dec: '' }
+  }
+  const confirmRead = (m: Mail) => { const k = m.message_id || m.id; setRev(r => ({ ...r, [k]: { read: true, dec: r[k]?.dec || '' } })); live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/confirm-read', { method: 'POST' }); qc.invalidateQueries({ queryKey: ['ch-review', entity] }) }) }
+  const decide = (m: Mail, d: 'accepted' | 'none') => { const k = m.message_id || m.id; setRev(r => ({ ...r, [k]: { read: true, dec: d } })); live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/decide-actions', { method: 'POST', body: JSON.stringify({ decision: d }) }); qc.invalidateQueries({ queryKey: ['ch-review', entity] }); qc.invalidateQueries({ queryKey: ['ch-actions', entity] }) }) }
 
   useEffect(() => { if (mailsQ.data) { setMails(mailsQ.data.data); setSel(s => s || mailsQ.data!.data[0]?.id || '') } }, [mailsQ.data])
   useEffect(() => { if (actsQ.data) setActs(actsQ.data.data) }, [actsQ.data])
@@ -165,7 +175,7 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
   const list = mails.filter(m => filter === 'all' || (filter === 'todo' && openActs(m.id)) || (filter === 'invoice' && m.cat === 'invoice') || (filter === 'authority' && ['authority', 'registration'].includes(m.cat)) || (filter === 'scam' && m.cat === 'suspicious'))
   const cur = mails.find(m => m.id === sel)
   const curPay = cur?.payable ? pays.find(p => p.id === cur.payable) : null
-  const unread = mails.filter(m => m.unread).length
+  const unread = mails.filter(m => { const r = revOf(m); return !r.read || !r.dec }).length
   const review = pays.filter(p => p.status === 'review').length
 
   const payRows = pays.filter(p => payFilter === 'all' || (payFilter === 'open' && p.status !== 'paid') || (payFilter === 'review' && p.status === 'review') || (payFilter === 'overdue' && overdue(p)) || (payFilter === 'paid' && p.status === 'paid')).sort((a, b) => a.due.localeCompare(b.due))
@@ -231,6 +241,15 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
             <p className="muted">{cur.body}</p>
             {cur.att.map(a => <div key={a.n} className="sah-att"><span className="ico">PDF</span><div style={{ flex: 1, minWidth: 0 }}><div><PdfPop mail={cur} name={a.n} sample={sample} /></div><div className="muted small">{a.p} page{a.p > 1 ? 's' : ''}, read by the agent</div></div></div>)}
             {curPay && <div className="sah-linked"><div><div className="muted small">Invoice created from this mail</div><b>{curPay.cred}</b> {chf(gross(curPay))} due {fmtD(curPay.due)}</div><button onClick={() => { setView('payables'); setOpenRow(curPay.id) }}>Open in Payables</button></div>}
+            {(() => { const r = revOf(cur); const done = r.read && !!r.dec; return <div className={'sah-review' + (done ? ' done' : '')}>
+              <div className="hd"><b>Review required</b>{done && <span className="muted small"> done: {r.dec === 'accepted' ? 'action items accepted' : r.dec === 'none' ? 'no action items' : 'confirmed earlier'}</span>}</div>
+              {!done && <div className="row">
+                {!r.read ? <button className="on" onClick={() => confirmRead(cur)}>I have read this mail</button> : <span className="chip good">Read</span>}
+                <button disabled={!r.read} onClick={() => decide(cur, 'accepted')}>Accept action items</button>
+                <button disabled={!r.read} onClick={() => decide(cur, 'none')}>There are no action items</button>
+              </div>}
+              {!done && <div className="muted small">Confirm that you read the mail, then either accept the suggested action items or state explicitly that there are none.</div>}
+            </div> })()}
             <h4>Action items for this mail</h4>
             {acts.filter(a => a.mail === cur.id).map(a => <ActRow key={a.id} a={a} onToggle={toggle} />)}
             {!acts.some(a => a.mail === cur.id) && <div className="muted">No action needed.</div>}

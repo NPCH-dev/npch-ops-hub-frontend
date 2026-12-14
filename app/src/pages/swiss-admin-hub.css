@@ -40,3 +40,8 @@
 .sah-pop-hd{font-weight:600;margin-bottom:6px;overflow-wrap:anywhere}
 .sah-pop-body{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
 .sah-pdf{width:100%;height:56vh;border:0;background:#fff;border-radius:4px}
+
+.sah-review{border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.sah-review:not(.done){border-color:var(--warn,#d9a441)}
+.sah-review .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sah-review button:disabled{opacity:.5;cursor:not-allowed}
