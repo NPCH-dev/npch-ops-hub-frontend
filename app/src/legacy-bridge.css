@@ -10,3 +10,5 @@
 
 #content:has(iframe){max-width:none;padding:0;height:100%}
 #main:has(iframe){overflow:hidden}
+#content{max-width:none}
+.sah{width:100%;min-width:0}
