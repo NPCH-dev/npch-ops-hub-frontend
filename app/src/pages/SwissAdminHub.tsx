@@ -13,7 +13,8 @@ type Run = { t: string; n: string; m: string }
 
 const TODAY = new Date(new Date().toDateString())
 const DAY = 864e5
-const chf = (n: number) => new Intl.NumberFormat('de-CH', { style: 'currency', currency: 'CHF' }).format(n)
+let CUR = 'CHF'
+const chf = (n: number) => new Intl.NumberFormat('de-CH', { style: 'currency', currency: CUR }).format(n)
 const d0 = (s: string) => new Date(s.slice(0, 10) + 'T00:00:00')
 const fmtD = (s: string) => d0(s).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' })
 const fmtS = (s: string) => d0(s).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
@@ -78,19 +79,25 @@ async function load<T>(path: string, fallback: T): Promise<{ data: T; sample: bo
 }
 
 export const CH_SAMPLE = SAMPLE
+const EMPTY = { mails: [] as Mail[], actions: [] as Act[], payables: [] as Pay[], forecast: [] as Fc[], stmt: [] as Stm[], runs: [] as Run[] }
 const VIEWS = [['inbox', 'Inbox'], ['payables', 'Payables'], ['liquidity', 'Liquidity'], ['payments', 'Payments'], ['agent', 'Agent']] as const
 type View = typeof VIEWS[number][0]
 
-export default function SwissAdminHub() {
+type Props = { entity?: string; currency?: string; view?: View; hideTabs?: boolean }
+export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF', view: viewProp, hideTabs }: Props = {}) {
+  CUR = currency
+  const S = entity === 'switzerland' ? SAMPLE : EMPTY
+  const live0 = entity === 'switzerland'
   const qc = useQueryClient()
-  const [view, setView] = useState<View>('inbox')
-  const mailsQ = useQuery({ queryKey: ['ch-mails'], queryFn: () => load('/ch/mails', SAMPLE.mails) })
-  const actsQ = useQuery({ queryKey: ['ch-actions'], queryFn: () => load('/ch/actions', SAMPLE.actions) })
-  const payQ = useQuery({ queryKey: ['ch-payables'], queryFn: () => load('/ch/payables', SAMPLE.payables) })
+  const [viewI, setView] = useState<View>('inbox')
+  const view = viewProp ?? viewI
+  const mailsQ = useQuery({ queryKey: ['ch-mails', entity], queryFn: () => live0 ? load('/ch/mails', S.mails) : Promise.resolve({ data: S.mails, sample: true }) })
+  const actsQ = useQuery({ queryKey: ['ch-actions', entity], queryFn: () => live0 ? load('/ch/actions', S.actions) : Promise.resolve({ data: S.actions, sample: true }) })
+  const payQ = useQuery({ queryKey: ['ch-payables', entity], queryFn: () => live0 ? load('/ch/payables', S.payables) : Promise.resolve({ data: S.payables, sample: true }) })
   const sample = !!(mailsQ.data?.sample || payQ.data?.sample)
   const [mails, setMails] = useState<Mail[]>([]); const [acts, setActs] = useState<Act[]>([]); const [pays, setPays] = useState<Pay[]>([])
-  const [stmt, setStmt] = useState<Stm[]>(SAMPLE.stmt); const [stmLoaded, setStmLoaded] = useState(false)
-  const [runs, setRuns] = useState<Run[]>(SAMPLE.runs)
+  const [stmt, setStmt] = useState<Stm[]>(S.stmt); const [stmLoaded, setStmLoaded] = useState(false)
+  const [runs, setRuns] = useState<Run[]>(S.runs)
   const [sel, setSel] = useState<string>(''); const [filter, setFilter] = useState('all'); const [payFilter, setPayFilter] = useState('open')
   const [openRow, setOpenRow] = useState<string | null>(null)
   const [scanMsg, setScanMsg] = useState(''); const [scanning, setScanning] = useState(false)
@@ -130,7 +137,7 @@ export default function SwissAdminHub() {
     const w = Array.from({ length: W }, (_, i) => ({ i, in: 0, out: 0, items: [] as string[], open: 0, close: 0 }))
     const put = (date: string, amt: number, label: string) => { const k = Math.max(0, Math.floor(daysTo(date) / 7)); if (k >= W) return; if (amt < 0) w[k].out += -amt; else w[k].in += amt; w[k].items.push(label) }
     open.forEach(p => put(p.due, -gross(p), `${p.cred} ${chf(gross(p))}${overdue(p) ? ' (overdue)' : ''}`))
-    if (useFc) SAMPLE.forecast.forEach(f => put(f.date, f.amt, `${f.label} ${chf(Math.abs(f.amt))}`))
+    if (useFc) S.forecast.forEach(f => put(f.date, f.amt, `${f.label} ${chf(Math.abs(f.amt))}`))
     let b = bal; w.forEach(x => { x.open = b; b = b + x.in - x.out; x.close = b }); return w
   }, [pays, bal, useFc]) // eslint-disable-line
 
@@ -145,15 +152,15 @@ export default function SwissAdminHub() {
   return (
     <div className="sah">
       <div className="toolbar">
-        <h2>Swiss Admin Hub</h2>
+        {!hideTabs && <h2>Swiss Admin Hub</h2>}
         <button disabled={scanning} onClick={scan}>{scanning ? 'Reading…' : 'Scan now'}</button>
       </div>
-      {sample && <div className="sah-note">Sample data. The backend endpoints under /ch are not available yet, so changes are not saved.</div>}
+      {sample && <div className="sah-note">{live0 ? 'Sample data. The backend endpoints under /ch are not available yet, so changes are not saved.' : 'Sample data. No mailbox is connected for this company yet, so changes are not saved.'}</div>}
       {err && <div className="error">{err}</div>}
       {scanMsg && <div className="muted small" style={{ marginBottom: 8 }}>{scanMsg}</div>}
-      <div className="sah-tabs" role="tablist">
+      {!hideTabs && <div className="sah-tabs" role="tablist">
         {VIEWS.map(([k, l]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}{k === 'inbox' && unread > 0 && <b>{unread}</b>}{k === 'payables' && review > 0 && <b>{review}</b>}</button>)}
-      </div>
+      </div>}
 
       {view === 'inbox' && <div className="sah-inbox">
         <div className="sah-col">

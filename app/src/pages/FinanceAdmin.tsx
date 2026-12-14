@@ -68,9 +68,6 @@ const MAILS: Record<string, [string, string, string, string, string][]> = {
 const PAY: Record<string, [string, string, number, string, string][]> = {
   germany: [['Landlord GmbH', 'RE-2026-0412', 4200, '2026-12-20', 'approved'], ['Carrier AG', 'RE-88213', 95, '2026-12-27', 'review'], ['Sample Payroll', 'RE-1190', 420, '2027-01-05', 'review']],
   austria: [['Advisor OG', 'RE-0031', 280, '2026-12-31', 'review']] }
-const AG: Record<string, [string, string, string, string, string][]> = {
-  germany: [['Mail agent', 'Reads the German mailbox, sorts post and invoices', 'on', 'every 15 min', 'DE mailbox'], ['Invoice agent', 'Extracts payables and due dates', 'on', 'on new mail', 'DE mailbox'], ['Bank matching', 'Matches statement lines to invoices', 'off', 'manual', 'DE bank']],
-  austria: [['Mail agent', 'Reads the Austrian mailbox', 'off', 'not set up', 'AT mailbox'], ['Invoice agent', 'Extracts payables and due dates', 'off', 'not set up', 'AT mailbox']] }
 
 const money = (n: number, c: string) => c + ' ' + n.toLocaleString('en-US')
 const Pill = ({ s, t }: { s: St; t: string }) => <span className={'pill ' + s}>{t}</span>
@@ -121,7 +118,7 @@ function Setup({ k }: { k: string }) {
 }
 
 
-const ENT_VIEWS: [string, string][] = [['overview', 'Dashboard'], ['setup', 'Configuration'], ['inbox', 'Inbox'], ['payables', 'Payables'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX'], ['liquidity', 'Liquidity'], ['pnl', 'Profit & Loss'], ['payments', 'Payments']]
+const ENT_VIEWS: [string, string][] = [['overview', 'Dashboard'], ['tasks', 'Tasks'], ['setup', 'Configuration'], ['payables', 'Payables'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX'], ['liquidity', 'Liquidity'], ['pnl', 'Profit & Loss'], ['payments', 'Payments'], ['agent', 'Agents']]
 const rowsOf = <T extends unknown[]>(a: T[], ent: string) => a.filter(r => ent === 'all' || r[0] === ent)
 const curOf = (ent: string) => ent === 'all' ? 'EUR' : CO[ent].cur
 
@@ -176,14 +173,13 @@ function seedTasks(k: string): Task[] {
 }
 function loadTasks(k: string): Task[] { try { const r = localStorage.getItem(TKEY(k)); if (r) return JSON.parse(r) } catch { /* ignore */ } return seedTasks(k) }
 
-function Dashboard({ k }: { k: string }) {
-  const post = postFor(k); const [tasks, setTasks] = useState<Task[]>(() => loadTasks(k)); const [sel, setSel] = useState(post[0]?.id || '')
+function TasksView({ k }: { k: string }) {
+  const post = postFor(k); const [tasks, setTasks] = useState<Task[]>(() => loadTasks(k))
   const [nt, setNt] = useState({ t: '', owner: 'Christian', due: '' })
   const save = (l: Task[]) => { setTasks(l); try { localStorage.setItem(TKEY(k), JSON.stringify(l)) } catch { /* storage unavailable */ } }
   const move = (id: string, status: Task['status']) => save(tasks.map(x => x.id === id ? { ...x, status } : x))
   const add = () => { if (!nt.t.trim()) return; save([{ id: 'n' + Date.now(), t: nt.t.trim(), owner: nt.owner.trim() || 'Christian', due: nt.due, status: 'todo', mail: '', manual: true }, ...tasks]); setNt({ t: '', owner: nt.owner, due: '' }) }
-  const cur = post.find(x => x.id === sel)
-  const cols: [Task['status'], string, string][] = [['todo', 'To do', 'warn'], ['active', 'Active', ''], ['done', 'Done', 'ok']]
+    const cols: [Task['status'], string, string][] = [['todo', 'To do', 'warn'], ['active', 'Active', ''], ['done', 'Done', 'ok']]
   const st = { font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' } as const
   const btn = { font: 'inherit', fontSize: 12, padding: '2px 8px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' } as const
   return <>
@@ -192,17 +188,7 @@ function Dashboard({ k }: { k: string }) {
       {cols.map(c => <div className="kpi" key={c[0]}><b className={c[2]}>{tasks.filter(x => x.status === c[0]).length}</b><span>tasks {c[1].toLowerCase()}</span></div>)}
     </div>
     <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', alignItems: 'start' }}>
-      <div className="card"><h3>Post received<small>{post.length} items</small></h3>
-        {post.length === 0 && <div className="row"><span>No post yet</span><span /></div>}
-        {post.map(m => <button key={m.id} onClick={() => setSel(m.id)} style={{ all: 'unset', display: 'block', width: '100%', boxSizing: 'border-box', cursor: 'pointer', padding: '8px 6px', borderTop: '1px solid var(--f-line)', background: m.id === sel ? 'var(--f-soft)' : 'none' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b>{m.from}</b><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{de(m.date)}</span></div>
-          <div style={{ color: 'var(--f-muted)', fontSize: 13 }}>{m.subject}</div>
-          <div style={{ marginTop: 4 }}><Pill s={m.cat === 'suspicious' || m.cat === 'likely scam' ? 'bad' : m.cat === 'invoice' ? 'ok' : 'warn'} t={m.cat} /></div></button>)}
-        {cur && <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--f-line)' }}><div style={{ color: 'var(--f-muted)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '.05em' }}>Agent summary</div>
-          <div>{cur.summary}</div><div style={{ color: 'var(--f-muted)', marginTop: 4 }}>Deadline: {de(cur.deadline)}</div>
-          <div style={{ marginTop: 8 }}>{tasks.filter(x => x.mail === cur.id).map(x => <div key={x.id} className="row"><span>{x.t}</span><span>{x.status}</span></div>)}</div></div>}
-      </div>
-      <div className="card" style={{ gridColumn: 'span 2' }}><h3>Admin tasks<small>from post and from meetings</small></h3>
+      <div className="card" style={{ gridColumn: '1/-1' }}><h3>All tasks<small>actions from post and tasks defined by hand</small></h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto', gap: 8, marginBottom: 12 }}>
           <input id={'nt-t-' + k} placeholder="New task, for example Compare accident insurance offers" value={nt.t} onChange={e => setNt({ ...nt, t: e.target.value })} onKeyDown={e => e.key === 'Enter' && add()} style={st} />
           <input id={'nt-o-' + k} list="fad-owners" placeholder="Owner" value={nt.owner} onChange={e => setNt({ ...nt, owner: e.target.value })} style={st} />
@@ -223,26 +209,22 @@ function Dashboard({ k }: { k: string }) {
         </div>
       </div>
     </div>
-    <h3 style={{ margin: '24px 0 10px', fontSize: 15 }}>Company profile</h3>
-    <Overview k={k} />
   </>
 }
 
 function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => void }) {
   const c = CO[k]
-  const views = k === 'switzerland' ? [...ENT_VIEWS.slice(0, 2), ['ops', 'Mailbox and payables (live)'] as [string, string], ...ENT_VIEWS.slice(2)] : ENT_VIEWS
-  const pays = PAY[k] || []
+  const views = ENT_VIEWS
   return <>
     <Head t={c.name} lead={'Legal entity ' + c.legal + '. Everything on these tabs belongs to this company only.'} note={k === 'switzerland' ? 'live where available' : 'sample data'} />
     <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
-    {v === 'overview' && <Dashboard k={k} />}
-    {v === 'setup' && <><Setup k={k} /><h3 style={{ margin: '24px 0 10px', fontSize: 15 }}>Agents</h3>
-      <div className="grid">{(AG[k] || []).map(a => <div className="card" key={a[0]}><h3>{a[0]}<small><Pill s={a[2] === 'on' ? 'ok' : 'warn'} t={a[2]} /></small></h3><dl><dt>Task</dt><dd>{a[1]}</dd><dt>Runs</dt><dd>{a[3]}</dd><dt>Source</dt><dd>{a[4]}</dd></dl></div>)}</div></>}
-    {v === 'ops' && <SwissAdminHub />}
-    {v === 'inbox' && <Table head={['From', 'Subject', 'Category', 'Deadline', 'Action']} rows={(MAILS[k] || []).map(x => [x[0], x[1], <Pill s={x[2] === 'Suspicious' ? 'bad' : x[2] === 'Authority' ? 'warn' : 'ok'} t={x[2]} />, x[3] || '-', x[4] === 'todo' ? <Pill s="warn" t="needs action" /> : <Pill s="ok" t="done" />])} />}
-    {v === 'payables' && <Table head={['Creditor', 'Reference', 'Gross', 'Due', 'Status']} num={[2]} rows={pays.map(x => [x[0], x[1], money(x[2], c.cur), x[3], <Pill s={x[4] === 'approved' ? 'ok' : 'warn'} t={x[4]} />])} />}
-    {v === 'liquidity' && <LiquidityView ent={k} />}
-    {v === 'payments' && <div className="card wide"><h3>Bank statement matching<small>sample</small></h3><div className="row"><span>Statement lines matched</span><span>8 of 10</span></div><div className="row"><span>Waiting for confirmation</span><span>2</span></div><div className="row"><span>Last upload</span><span>2026-12-12</span></div></div>}
+    {v === 'overview' && <SwissAdminHub entity={k} currency={c.cur} view="inbox" hideTabs />}
+    {v === 'tasks' && <TasksView k={k} />}
+    {v === 'setup' && <><Setup k={k} /><h3 style={{ margin: '24px 0 10px', fontSize: 15 }}>Company overview</h3><Overview k={k} /></>}
+    {v === 'payables' && <SwissAdminHub entity={k} currency={c.cur} view="payables" hideTabs />}
+    {v === 'liquidity' && <SwissAdminHub entity={k} currency={c.cur} view="liquidity" hideTabs />}
+    {v === 'payments' && <SwissAdminHub entity={k} currency={c.cur} view="payments" hideTabs />}
+    {v === 'agent' && <SwissAdminHub entity={k} currency={c.cur} view="agent" hideTabs />}
     {v === 'contracts' && <ContractsView ent={k} />}
     {v === 'insurance' && <InsuranceView ent={k} />}
     {v === 'hr' && <HrView ent={k} />}
