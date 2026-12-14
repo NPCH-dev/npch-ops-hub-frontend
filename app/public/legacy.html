@@ -11796,7 +11796,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             (list || []).filter(r => (showArch || !(r.extra && r.extra.archived)) && !known.has(r.id)).forEach(r => {
               const x = r.extra || {};
               const st = STATUS_META[r.status] ? r.status : 'BOOKING_RECEIVED';
-              const row = Object.assign({ region:'D', entity:'NP GER', location:'Online', days:'', delivery:'', amountNum:0, amount:'', paymentTerms:'', po:false }, x, { id:r.id, seq: x.seq || ('B' + String(r.id).slice(0,6)), customer: r.customer_name || x.customer || '', training: r.training_title || x.training || '', status: st });
+              const row = Object.assign({ region:'D', entity:'NP GER', location:'Online', days:'', delivery:'', amountNum:0, amount:'', paymentTerms:'', po:false }, x, { id:r.id, companyId: r.company_id || x.companyId || '', seq: x.seq || ('B' + String(r.id).slice(0,6)), customer: r.customer_name || x.customer || '', training: r.training_title || x.training || '', status: st });
               if(x.archived) row.archived = true;
               MOCK.push(row);
             });
