@@ -2599,6 +2599,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .plb-st-row input[type=text], .plb-st-row select { background:var(--bg2,#1a1d2e); color:var(--fg); border:1px solid var(--border); border-radius:5px; padding:4px 6px; font-size:12px; width:100%; box-sizing:border-box; }
         .plb-st-row.over { border-color:var(--accent,#6366f1); }
         .plb-form-sec { margin-bottom:14px; }
+        .plb-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--card-gap,14px); align-items:start; }
+        .plb-form-sec.plb-card { margin-bottom:0; padding:var(--card-pad,14px 16px); background:var(--card-bg,var(--bg2,#1a1d2e)); border:1px solid var(--card-border,var(--border)); border-radius:var(--card-radius,12px); }
+        .plb-form-sec.plb-card.tone-indigo { background:rgba(99,102,241,.06); border-color:rgba(99,102,241,.2); }
+        .plb-form-sec.plb-card.tone-green { background:rgba(16,185,129,.06); border-color:rgba(16,185,129,.2); }
+        .plb-frame { padding:14px; border:1px solid var(--card-border,var(--border)); border-radius:calc(var(--card-radius,12px) + 4px); background:var(--frame-bg,rgba(255,255,255,.02)); }
+        .plb-frame-title { font-size:12px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; color:var(--fg2); margin:0 2px 12px; }
+        .plb-frame .plb-grid { gap:var(--card-gap,14px); }
         .plb-form-sec.tone-indigo { padding:12px 14px; background:rgba(99,102,241,.06); border:1px solid rgba(99,102,241,.2); border-radius:8px; }
         .plb-form-sec.tone-green { padding:12px 14px; background:rgba(16,185,129,.06); border:1px solid rgba(16,185,129,.2); border-radius:8px; }
         .plb-form-title { font-size:11px; font-weight:700; color:var(--fg3); text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px; }
@@ -5000,15 +5007,44 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
           return '';
         }
+        // ── Default card style (global, applies to every card) ──
+        const PLB_CS_DEF = { bg:'', border:'', radius:12, pad:14, gap:14 };
+        window.PLB_CS = Object.assign({}, PLB_CS_DEF);
+        function plbApplyCardStyle(){
+          const c = window.PLB_CS, r = document.documentElement.style;
+          const set = (k, v) => (v === '' || v == null) ? r.removeProperty(k) : r.setProperty(k, v);
+          set('--card-bg', c.bg); set('--card-border', c.border); set('--card-radius', c.radius + 'px'); set('--card-pad', c.pad + 'px ' + (+c.pad + 2) + 'px'); set('--card-gap', c.gap + 'px');
+        }
+        async function plbLoadCardStyle(){ try { const d = await scGet('cardstyle', null); if(d) window.PLB_CS = Object.assign({}, PLB_CS_DEF, d); } catch(e){} plbApplyCardStyle(); }
+        function plbCardStyleHtml(){
+          const c = window.PLB_CS, n = (k, lbl, mx) => `<label class="plb-lbl">${lbl}</label><input type="number" min="0" max="${mx}" value="${c[k]}" oninput="plbCsSet('${k}',+this.value)">`, t = (k, lbl) => `<label class="plb-lbl">${lbl}</label><input value="${plbEsc(c[k]||'')}" placeholder="theme default" oninput="plbCsSet('${k}',this.value)">`;
+          return `<div class="plb-pal-grp" style="margin-top:18px">Default card style (all cards)</div>${t('bg','Background (CSS color)')}${t('border','Border color')}${n('radius','Corner radius (px)',32)}${n('pad','Inner padding (px)',40)}${n('gap','Gap between cards (px)',40)}<button class="plb-btn primary" style="margin-top:12px;width:100%" onclick="plbCsSave()">Save as default</button><button class="plb-btn" style="margin-top:6px;width:100%" onclick="plbCsReset()">Reset</button>`;
+        }
+        window.plbCsSet = (k, v) => { window.PLB_CS[k] = v; plbApplyCardStyle(); };
+        window.plbCsSave = async () => { try { await scSet('cardstyle', window.PLB_CS, 'Default card style saved'); showToast('Default card style saved'); } catch(e){ showToast('Save failed: ' + ((e && e.message) || e)); } };
+        window.plbCsReset = () => { window.PLB_CS = Object.assign({}, PLB_CS_DEF); plbApplyCardStyle(); plb.renderProps(); };
+        setTimeout(plbLoadCardStyle, 1500);
         function plbRender(layout, oIdx, seq, status){
           plbHydrate(MOCK[oIdx]);
-          const secs = (layout.sections || []).map(s => {
+          const secHtml = s => {
             const inner = (s.blocks || []).map(b => plbBlockHtml(b, seq, status, oIdx)).join('');
             if(!inner) return '';
             const cols = +s.columns > 1 ? +s.columns : 1;
             const body = cols > 1 ? `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px 16px">${inner}</div>` : inner;
-            return `<div class="plb-form-sec tone-${plbEsc(s.tone||'default')}"><div class="plb-form-title">${plbEsc((s.icon?s.icon+' ':'')+(s.title||''))}</div>${body}</div>`;
-          }).join('');
+            const sp = [1,2,3].includes(+s.span) ? +s.span : 3;
+            return `<div class="plb-form-sec plb-card tone-${plbEsc(s.tone||'default')}" style="grid-column:span ${sp}"><div class="plb-form-title">${plbEsc((s.icon?s.icon+' ':'')+(s.title||''))}</div>${body}</div>`;
+          };
+          // Sections with the same "frame" name are drawn inside one outer card (e.g. "Master data")
+          let secs = '', i = 0; const SS = layout.sections || [];
+          while(i < SS.length){
+            const fr = SS[i].frame;
+            if(!fr){ secs += secHtml(SS[i]); i++; continue; }
+            let j = i, inside = '';
+            while(j < SS.length && SS[j].frame === fr){ inside += secHtml(SS[j]); j++; }
+            if(inside) secs += `<div class="plb-frame" style="grid-column:span 3"><div class="plb-frame-title">${plbEsc(fr)}</div><div class="plb-grid">${inside}</div></div>`;
+            i = j;
+          }
+          secs = `<div class="plb-grid">${secs}</div>`;
           const _cur = STATUS_SEQUENCE.indexOf((MOCK[oIdx] || {}).status), _me = STATUS_SEQUENCE.indexOf(status);
           const _past = _cur >= 0 && _me >= 0 && _cur > _me;
           const acts = (layout.actions || []).map(a => `
@@ -5321,13 +5357,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           renderProps(){
             const p = document.getElementById('plb-props'); if(!p) return;
             const o = this.selObj();
-            if(!o){ p.innerHTML = '<div style="font-size:12px;color:var(--fg3)">Select a section or block to edit its properties.</div>'; return; }
+            if(!o){ p.innerHTML = '<div style="font-size:12px;color:var(--fg3)">Select a section or block to edit its properties.</div>' + plbCardStyleHtml(); return; }
             const F = (lbl, html) => `<label class="plb-lbl">${lbl}</label>${html}`;
             const inp = (f, v, ph) => `<input value="${plbEsc(v||'')}" placeholder="${plbEsc(ph||'')}" oninput="plb.set('${f}',this.value)">`;
             let h = '';
             if(PLB.sel.kind === 'section'){
-              h += F('Title', inp('title', o.title)) + F('Icon (emoji)', inp('icon', o.icon)) + F('Columns', `<select onchange="plb.set('columns',+this.value)">${[1,2,3,4,5].map(n=>`<option ${+o.columns===n?'selected':''}>${n}</option>`).join('')}</select>`) +
-                F('Style', `<select onchange="plb.set('tone',this.value)">${['default','indigo','green'].map(t=>`<option ${o.tone===t?'selected':''}>${t}</option>`).join('')}</select>`);
+              h += F('Title', inp('title', o.title)) + F('Icon (emoji)', inp('icon', o.icon)) + F('Width on page', `<select onchange="plb.set('span',+this.value)">${[[1,'1/3'],[2,'2/3'],[3,'Full width']].map(a=>`<option value="${a[0]}" ${(+o.span||3)===a[0]?'selected':''}>${a[1]}</option>`).join('')}</select>`) + F('Outer card (sections with the same name share one frame)', inp('frame', o.frame, 'e.g. Master data')) + F('Columns', `<select onchange="plb.set('columns',+this.value)">${[1,2,3,4,5].map(n=>`<option ${+o.columns===n?'selected':''}>${n}</option>`).join('')}</select>`) +
+                F('Style', `<select onchange="plb.set('tone',this.value)">${['default','indigo','green'].map(t=>`<option ${(o.tone||'default')===t?'selected':''}>${t}</option>`).join('')}</select>`);
             } else if(PLB.sel.kind === 'action'){
               h += F('Button label', inp('label', o.label)) + F('Target status', `<select onchange="plb.set('target_status',this.value)">${PLB.stmap.map(s=>`<option value="${plbEsc(s.key)}" ${o.target_status===s.key?'selected':''}>${plbEsc(s.label)}</option>`).join('')}</select>`) + F('Hint text', inp('hint', o.hint));
             } else {
