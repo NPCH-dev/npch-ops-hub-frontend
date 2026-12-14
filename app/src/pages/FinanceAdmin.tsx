@@ -1,3 +1,4 @@
+import type React from 'react'
 import { useState } from 'react'
 import SwissAdminHub from './SwissAdminHub'
 import './finance-admin.css'
@@ -64,7 +65,7 @@ const Pill = ({ s, t }: { s: St; t: string }) => <span className={'pill ' + s}>{
 const Cards = ({ t, rows, tag }: { t: string; rows: KV[]; tag?: string }) => <div className="card"><h3>{t}<small>{tag}</small></h3>{rows.map(r => <div className="row" key={r[0]}><span>{r[0]}</span><span>{r[1]}</span></div>)}</div>
 const Head = ({ t, lead, note = 'sample data' }: { t: string; lead: string; note?: string }) => <><h1>{t}<span className="note">{note}</span></h1><p className="lead">{lead}</p></>
 const Seg = ({ v, set, all }: { v: string; set: (s: string) => void; all?: boolean }) => <div className="seg">{(all ? ['all', ...KEYS] : KEYS).map(k => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{k === 'all' ? 'All companies' : CO[k].name}</button>)}</div>
-const Table = ({ head, rows, num = [] }: { head: string[]; rows: (string | number | JSX.Element)[][]; num?: number[] }) => <div className="card wide"><div className="tablewrap"><table><thead><tr>{head.map((h, i) => <th key={h} className={num.includes(i) ? 'n' : ''}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={num.includes(j) ? 'n' : ''}>{c}</td>)}</tr>)}</tbody></table></div></div>
+const Table = ({ head, rows, num = [] }: { head: string[]; rows: (string | number | React.ReactElement)[][]; num?: number[] }) => <div className="card wide"><div className="tablewrap"><table><thead><tr>{head.map((h, i) => <th key={h} className={num.includes(i) ? 'n' : ''}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={num.includes(j) ? 'n' : ''}>{c}</td>)}</tr>)}</tbody></table></div></div>
 
 
 const MAIL_FIELDS: [string, string, string][] = [
