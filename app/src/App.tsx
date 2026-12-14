@@ -5,6 +5,7 @@ import Login from './pages/Login'
 import LegacyFrame from './pages/LegacyFrame'
 import Development from './pages/Development'
 import SwissAdminHub from "./pages/SwissAdminHub"
+import FinanceAdmin from "./pages/FinanceAdmin"
 import Users from "./pages/Users"
 
 export default function App() {
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/backlog" element={<LegacyFrame />} />
         <Route path="/development" element={<Development />} />
         <Route path="/swiss-admin" element={<SwissAdminHub />} />
+        <Route path="/finance-admin" element={<FinanceAdmin />} />
         <Route path="/tasks" element={<LegacyFrame />} />
         <Route path="/delivery" element={<LegacyFrame />} />
         <Route path="/servers" element={<LegacyFrame />} />

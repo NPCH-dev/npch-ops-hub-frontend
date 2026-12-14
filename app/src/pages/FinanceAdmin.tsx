@@ -1,0 +1,129 @@
+import { useState } from 'react'
+import SwissAdminHub from './SwissAdminHub'
+import './finance-admin.css'
+
+// Sample data from the approved Finance & Admin mockup. Replace with live /crm and /ch endpoints later.
+type KV = [string, string]
+type Co = { name: string; legal: string; cur: string; prof: KV[]; banks: KV[]; adv: KV[]; ins: KV[]; lic: KV[]; con: KV[]; hr: KV[]; docs: KV[] }
+const CO: Record<string, Co> = {
+  germany: { name: 'Germany', legal: 'Sample GmbH (DE)', cur: 'EUR',
+    prof: [['Legal name', 'Sample GmbH'], ['Legal form', 'GmbH'], ['Register', 'Amtsgericht, HRB 000000'], ['Tax number', '000/000/00000'], ['VAT ID', 'DE000000000'], ['Founded', '2015-01-01'], ['Managing director', 'to be filled']],
+    banks: [['Main account', 'IBAN DE00 0000 0000 0000 0000 00'], ['Card account', 'IBAN DE00 0000 0000 0000 0000 01'], ['Payment tool', 'online banking, 2 approvers']],
+    adv: [['Tax advisor', 'Name, firm, contact'], ['Payroll', 'Name, firm, contact'], ['Auditor', 'not set'], ['Lawyer', 'not set']],
+    ins: [['D&O', 'Insurer, policy no, renews 2027-03-01'], ['Liability', 'Insurer, policy no, renews 2027-01-01'], ['Cyber', 'Insurer, policy no, renews 2027-06-01']],
+    lic: [['Business registration', 'Gewerbeanmeldung, city office'], ['Software licences', 'see OPEX'], ['Domains and certificates', 'see OPEX']],
+    con: [['Office lease', 'ends 2028-12-31, notice 6 months'], ['Telecom', 'auto renews yearly'], ['Customer framework contracts', '12 on file']],
+    hr: [['Employees', 'sample: 11'], ['Payroll run', 'monthly, 25th'], ['Social security', 'sample provider'], ['Employment contracts', '11 on file']],
+    docs: [['Commercial register extract', 'to upload'], ['Articles of association', 'to upload'], ['Tax registration letter', 'to upload']] },
+  austria: { name: 'Austria', legal: 'Sample GmbH (AT)', cur: 'EUR',
+    prof: [['Legal name', 'Sample GmbH'], ['Legal form', 'GmbH'], ['Register', 'Firmenbuch FN 000000 a'], ['Tax number', '00 000/0000'], ['VAT ID', 'ATU00000000'], ['Founded', 'to be filled'], ['Managing director', 'to be filled']],
+    banks: [['Main account', 'IBAN AT00 0000 0000 0000 0000'], ['Payment tool', 'online banking']],
+    adv: [['Tax advisor', 'Name, firm, contact'], ['Payroll', 'not set'], ['Auditor', 'not set'], ['Lawyer', 'not set']],
+    ins: [['Liability', 'Insurer, policy no, renews 2027-01-01']], lic: [['Business licence', 'Gewerbeberechtigung, to upload']],
+    con: [['Office', 'coworking, monthly notice']], hr: [['Employees', 'sample: 2'], ['Payroll run', 'monthly'], ['Employment contracts', '2 on file']],
+    docs: [['Firmenbuchauszug', 'to upload'], ['Articles of association', 'to upload']] },
+  switzerland: { name: 'Switzerland', legal: 'Sample GmbH (CH)', cur: 'CHF',
+    prof: [['Legal name', 'Sample GmbH'], ['Legal form', 'GmbH (newly registered)'], ['Register', 'Handelsregister, CHE-000.000.000'], ['Tax number', 'to be filled'], ['VAT (MWST)', 'CHE-000.000.000 MWST'], ['Founded', '2026'], ['Managing director', 'to be filled']],
+    banks: [['Main account', 'IBAN CH00 0000 0000 0000 0000 0'], ['Payment tool', 'online banking, to be set up']],
+    adv: [['Domicile and admin', 'First Office (post and scans)'], ['Tax advisor', 'not set'], ['Accounting', 'not set'], ['Lawyer', 'not set']],
+    ins: [['Liability', 'not set']], lic: [['Trade licences', 'none needed, to confirm']],
+    con: [['Domicile contract', 'First Office, yearly'], ['Mail forwarding', 'First Office']], hr: [['Employees', 'sample: 0'], ['Payroll', 'not set up']],
+    docs: [['Handelsregisterauszug', 'to upload'], ['Articles of association', 'to upload'], ['Founding deed', 'to upload']] },
+}
+const KEYS = ['germany', 'austria', 'switzerland']
+const OPEX: Record<string, [string, string, number, string, string][]> = {
+  germany: [['Office lease', 'Property', 4200, 'monthly', '2028-12-31'], ['Microsoft 365', 'Subscription', 310, 'monthly', 'auto renew'], ['Liability insurance', 'Insurance', 180, 'monthly', '2027-01-01'], ['Payroll service', 'Service', 420, 'monthly', '2027-06-30'], ['Telecom', 'Utilities', 95, 'monthly', 'auto renew']],
+  austria: [['Coworking desk', 'Property', 350, 'monthly', 'monthly notice'], ['Tax advisor', 'Service', 280, 'monthly', '2027-12-31']],
+  switzerland: [['Domicile and mail service', 'Service', 120, 'monthly', '2027-01-31'], ['Accounting software', 'Subscription', 45, 'monthly', 'auto renew']],
+}
+type St = 'ok' | 'warn' | 'bad'
+const CONTRACTS: [string, string, string, string, number, string, string, St][] = [
+  ['germany', 'Office lease', 'Landlord GmbH', 'Property', 4200, '2028-12-31', '6 months', 'ok'], ['germany', 'Telecom', 'Carrier AG', 'Utilities', 95, 'auto renews', '3 months', 'warn'],
+  ['germany', 'Payroll service', 'Sample Payroll', 'Service', 420, '2027-06-30', '3 months', 'ok'], ['germany', 'Customer framework', 'Sample Customer', 'Customer', 0, '2027-03-31', '2 months', 'bad'],
+  ['austria', 'Coworking desk', 'Space KG', 'Property', 350, 'monthly', '1 month', 'ok'], ['austria', 'Tax advisor retainer', 'Advisor OG', 'Service', 280, '2027-12-31', '3 months', 'ok'],
+  ['switzerland', 'Domicile and mail service', 'First Office', 'Service', 120, '2027-01-31', '3 months', 'warn'], ['switzerland', 'Accounting software', 'Vendor AG', 'Subscription', 45, 'auto renews', '1 month', 'ok']]
+const INSURANCE: [string, string, string, string, number, string, string][] = [
+  ['germany', 'D&O', 'Insurer A', 'POL-0001', 2400, '2027-03-01', 'sum insured 1,000,000'], ['germany', 'Liability', 'Insurer B', 'POL-0002', 2160, '2027-01-01', 'sum insured 5,000,000'],
+  ['germany', 'Cyber', 'Insurer C', 'POL-0003', 1800, '2027-06-01', 'sum insured 500,000'], ['austria', 'Liability', 'Insurer D', 'POL-0101', 900, '2027-01-01', 'sum insured 2,000,000'],
+  ['switzerland', 'Liability', 'not set', '-', 0, '-', 'to be arranged']]
+const HR: [string, number, string, string, string, string][] = [
+  ['germany', 11, 'monthly, 25th', 'EUR 58,400', 'Social security provider A', '11 contracts, 1 expiring'], ['austria', 2, 'monthly, 27th', 'EUR 9,800', 'Social security provider B', '2 contracts'],
+  ['switzerland', 0, 'not set up', 'CHF 0', 'AHV/IV, to be set up', 'none yet']]
+const MAILS: Record<string, [string, string, string, string, string][]> = {
+  germany: [['Tax office', 'Prepayment notice Q4', 'Authority', '2026-12-18', 'todo'], ['Landlord GmbH', 'Utilities statement 2025', 'Invoice', '2026-12-30', 'todo'], ['Newsletter', 'Product update', 'Other', '', 'done']],
+  austria: [['Finanzamt', 'Registration confirmation', 'Authority', '', 'done']] }
+const PAY: Record<string, [string, string, number, string, string][]> = {
+  germany: [['Landlord GmbH', 'RE-2026-0412', 4200, '2026-12-20', 'approved'], ['Carrier AG', 'RE-88213', 95, '2026-12-27', 'review'], ['Sample Payroll', 'RE-1190', 420, '2027-01-05', 'review']],
+  austria: [['Advisor OG', 'RE-0031', 280, '2026-12-31', 'review']] }
+const AG: Record<string, [string, string, string, string, string][]> = {
+  germany: [['Mail agent', 'Reads the German mailbox, sorts post and invoices', 'on', 'every 15 min', 'DE mailbox'], ['Invoice agent', 'Extracts payables and due dates', 'on', 'on new mail', 'DE mailbox'], ['Bank matching', 'Matches statement lines to invoices', 'off', 'manual', 'DE bank']],
+  austria: [['Mail agent', 'Reads the Austrian mailbox', 'off', 'not set up', 'AT mailbox'], ['Invoice agent', 'Extracts payables and due dates', 'off', 'not set up', 'AT mailbox']] }
+
+const money = (n: number, c: string) => c + ' ' + n.toLocaleString('en-US')
+const Pill = ({ s, t }: { s: St; t: string }) => <span className={'pill ' + s}>{t}</span>
+const Cards = ({ t, rows, tag }: { t: string; rows: KV[]; tag?: string }) => <div className="card"><h3>{t}<small>{tag}</small></h3>{rows.map(r => <div className="row" key={r[0]}><span>{r[0]}</span><span>{r[1]}</span></div>)}</div>
+const Head = ({ t, lead, note = 'sample data' }: { t: string; lead: string; note?: string }) => <><h1>{t}<span className="note">{note}</span></h1><p className="lead">{lead}</p></>
+const Seg = ({ v, set, all }: { v: string; set: (s: string) => void; all?: boolean }) => <div className="seg">{(all ? ['all', ...KEYS] : KEYS).map(k => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{k === 'all' ? 'All companies' : CO[k].name}</button>)}</div>
+const Table = ({ head, rows, num = [] }: { head: string[]; rows: (string | number | JSX.Element)[][]; num?: number[] }) => <div className="card wide"><div className="tablewrap"><table><thead><tr>{head.map((h, i) => <th key={h} className={num.includes(i) ? 'n' : ''}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={num.includes(j) ? 'n' : ''}>{c}</td>)}</tr>)}</tbody></table></div></div>
+
+const HUB_VIEWS = [['inbox', 'Inbox'], ['payables', 'Payables'], ['liquidity', 'Liquidity'], ['payments', 'Payments'], ['agent', 'Agents'], ['company', 'Company info']] as const
+
+function Hub({ k }: { k: string }) {
+  const c = CO[k]; const [v, setV] = useState<string>(k === 'switzerland' ? 'ops' : 'inbox')
+  const views: readonly (readonly [string, string])[] = k === 'switzerland' ? [['ops', 'Mailbox and payables (live)'], ['company', 'Company info']] : HUB_VIEWS
+  const info = <div className="grid">
+    <div className="card"><h3>Company profile<small>{c.legal}</small></h3><dl>{c.prof.map(r => <><dt key={r[0] + 't'}>{r[0]}</dt><dd key={r[0] + 'd'}>{r[1]}</dd></>)}</dl></div>
+    <Cards t="Bank accounts" rows={c.banks} tag={c.cur} /><Cards t="Advisors and providers" rows={c.adv} /><Cards t="Insurance" rows={c.ins} tag="renewal dates" />
+    <Cards t="Licences and registrations" rows={c.lic} /><Cards t="Contracts" rows={c.con} tag="notice periods" /><Cards t="HR and payroll" rows={c.hr} tag="salaries visible to HR only" /><Cards t="Documents" rows={c.docs} tag="register extracts" /></div>
+  const pays = PAY[k] || []; const tot = pays.reduce((a, x) => a + x[2], 0)
+  return <>
+    <Head t={'Admin Hub: ' + c.name} lead="Same hub for every company: inbox, payables, liquidity, payments and agents per company, plus the company info cards." note={k === 'switzerland' ? 'live where available' : 'sample data'} />
+    <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
+    {v === 'ops' && <SwissAdminHub />}
+    {v === 'company' && info}
+    {v === 'inbox' && <Table head={['From', 'Subject', 'Category', 'Deadline', 'Action']} rows={(MAILS[k] || []).map(x => [x[0], x[1], <Pill s={x[2] === 'Suspicious' ? 'bad' : x[2] === 'Authority' ? 'warn' : 'ok'} t={x[2]} />, x[3] || '-', x[4] === 'todo' ? <Pill s="warn" t="needs action" /> : <Pill s="ok" t="done" />])} />}
+    {v === 'payables' && <Table head={['Creditor', 'Reference', 'Gross', 'Due', 'Status']} num={[2]} rows={pays.map(x => [x[0], x[1], money(x[2], c.cur), x[3], <Pill s={x[4] === 'approved' ? 'ok' : 'warn'} t={x[4]} />])} />}
+    {v === 'liquidity' && <><div className="kpis"><div className="kpi"><b>{money(12000, c.cur)}</b><span>balance today (sample)</span></div><div className="kpi"><b>{money(tot, c.cur)}</b><span>open payables</span></div><div className="kpi"><b>{money(12000 - tot, c.cur)}</b><span>after payment</span></div></div>
+      <div className="card"><h3>Weekly outlook<small>sample</small></h3><div className="bars">{[8, 6, -2, 4, 9, 7].map((x, i) => <div className="bar" key={i}><span>{x}</span><i className={x < 0 ? 'neg' : ''} style={{ height: Math.max(4, Math.abs(x) * 12) }} /><span>W{i + 1}</span></div>)}</div></div></>}
+    {v === 'payments' && <div className="card wide"><h3>Bank statement matching<small>sample</small></h3><div className="row"><span>Statement lines matched</span><span>8 of 10</span></div><div className="row"><span>Waiting for confirmation</span><span>2</span></div><div className="row"><span>Last upload</span><span>2026-12-12</span></div></div>}
+    {v === 'agent' && <div className="grid">{(AG[k] || []).map(a => <div className="card" key={a[0]}><h3>{a[0]}<small><Pill s={a[2] === 'on' ? 'ok' : 'warn'} t={a[2]} /></small></h3><dl><dt>Task</dt><dd>{a[1]}</dd><dt>Runs</dt><dd>{a[3]}</dd><dt>Source</dt><dd>{a[4]}</dd></dl></div>)}</div>}
+  </>
+}
+
+type Page = 'hub' | 'contracts' | 'insurance' | 'hr' | 'opex' | 'liquidity' | 'pnl'
+export default function FinanceAdmin() {
+  const [page, setPage] = useState<Page>('hub'); const [co, setCo] = useState('germany'); const [f, setF] = useState('all'); const [oc, setOc] = useState('germany')
+  const flt = <T extends unknown[]>(a: T[]) => a.filter(r => f === 'all' || r[0] === f)
+  const nb = (p: Page, l: string, after?: () => void) => <button className={page === p ? 'on' : ''} onClick={() => { setPage(p); after?.() }}>{l}</button>
+  const cr = flt(CONTRACTS); const rows = OPEX[oc]; const sum = rows.reduce((a, r) => a + r[2], 0); const cur = CO[oc].cur
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']; const v = [42, 31, 18, -6, 12, 27]
+  const pl: [string, number, boolean][] = [['Revenue', 520, false], ['Cost of delivery (trainers)', -310, false], ['Gross profit', 210, true], ['Personnel', -95, false], ['OPEX', -48, false], ['Operating result', 67, true]]
+  return <div className="fad">
+    <nav aria-label="Finance and Admin">
+      <h2>Finance &amp; Admin</h2>
+      {nb('hub', 'Admin Hub')}
+      <div className="sub">{KEYS.map(k => <button key={k} className={page === 'hub' && co === k ? 'on' : ''} onClick={() => { setPage('hub'); setCo(k) }}>{CO[k].name}</button>)}</div>
+      {nb('contracts', 'Contracts')}{nb('insurance', 'Insurance')}{nb('hr', 'HR & payroll')}{nb('opex', 'OPEX')}
+      <div className="grp">Finance</div>
+      <div className="sub">{nb('liquidity', 'Liquidity planning')}{nb('pnl', 'Profit & Loss')}</div>
+    </nav>
+    <main>
+      {page === 'hub' && <Hub key={co} k={co} />}
+      {page === 'contracts' && <><Head t="Contracts" lead="All contracts per company with end date and notice period, so no deadline passes unnoticed." /><Seg v={f} set={setF} all />
+        <div className="kpis"><div className="kpi"><b>{cr.length}</b><span>contracts</span></div><div className="kpi"><b className="warn">{cr.filter(x => x[7] === 'warn').length}</b><span>deadline within 90 days</span></div><div className="kpi"><b className="bad">{cr.filter(x => x[7] === 'bad').length}</b><span>notice date close</span></div></div>
+        <Table head={['Company', 'Contract', 'Partner', 'Type', 'Per month', 'Ends', 'Notice', 'Status']} num={[4]} rows={cr.map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4] ? money(x[4], CO[x[0]].cur) : '-', x[5], x[6], <Pill s={x[7]} t={x[7] === 'ok' ? 'ok' : x[7] === 'warn' ? 'soon' : 'act now'} />])} /></>}
+      {page === 'insurance' && <><Head t="Insurance" lead="Policies per company with insurer, premium and renewal date." /><Seg v={f} set={setF} all />
+        <Table head={['Company', 'Cover', 'Insurer', 'Policy', 'Premium per year', 'Renews', 'Sum insured']} num={[4]} rows={flt(INSURANCE).map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4] ? money(x[4], CO[x[0]].cur) : '-', x[5], x[6]])} /></>}
+      {page === 'hr' && <><Head t="HR & payroll" lead="Staff, payroll runs and employment contracts per company. Salary figures are visible to HR and management only." /><Seg v={f} set={setF} all />
+        <Table head={['Company', 'Employees', 'Payroll run', 'Gross payroll per month', 'Social security', 'Contracts']} num={[1, 3]} rows={flt(HR).map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4], x[5]])} /></>}
+      {page === 'opex' && <><Head t="OPEX" lead="Running costs, subscriptions, contracts and insurance, kept per company." /><Seg v={oc} set={setOc} />
+        <div className="kpis"><div className="kpi"><b>{money(sum, cur)}</b><span>per month</span></div><div className="kpi"><b>{money(sum * 12, cur)}</b><span>per year</span></div><div className="kpi"><b>{rows.length}</b><span>cost items</span></div></div>
+        <Table head={['Item', 'Type', 'Amount', 'Cycle', 'Ends or renews']} num={[2]} rows={rows.map(r => [r[0], r[1], money(r[2], cur), r[3], r[4]])} /></>}
+      {page === 'liquidity' && <><Head t="Liquidity planning" lead="Planned cash position per month, built later from payables, receivables, payroll and OPEX." note="mockup, no function yet" />
+        <div className="kpis"><div className="kpi"><b>EUR 42k</b><span>cash today (sample)</span></div><div className="kpi"><b className="bad">EUR -6k</b><span>lowest point, April</span></div><div className="kpi"><b>EUR 27k</b><span>end of June</span></div></div>
+        <div className="card"><h3>Cash position, group<small>EUR thousand</small></h3><div className="bars">{v.map((x, i) => <div className="bar" key={i}><span>{x}</span><i className={x < 0 ? 'neg' : ''} style={{ height: Math.max(4, Math.abs(x) / 45 * 130) }} /><span>{m[i]}</span></div>)}</div></div></>}
+      {page === 'pnl' && <><Head t="Profit & Loss" lead="Profit and loss statement per company and for the group. Sample figures for one quarter." note="mockup, no function yet" />
+        <div className="card"><h3>Group, quarter<small>EUR thousand</small></h3><div className="tablewrap"><table><thead><tr><th>Line</th><th className="n">Amount</th></tr></thead><tbody>{pl.map(x => <tr key={x[0]}><td>{x[2] ? <b>{x[0]}</b> : x[0]}</td><td className="n">{x[2] ? <b>{x[1]}</b> : x[1]}</td></tr>)}</tbody></table></div></div></>}
+    </main>
+  </div>
+}

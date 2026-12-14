@@ -8,7 +8,7 @@ import sidebarHtml from './legacy/sidebar.html?raw'
 import './legacy/legacy.css'
 import './legacy-bridge.css'
 
-const TAB_TARGET: Record<string, string> = { reporting: '/today', sales: '/inquiries', coordination: '/orders', finance: '/swiss-admin', marketing: '/today', hr: '/trainers', dev: '/development', personal: '/tasks' }
+const TAB_TARGET: Record<string, string> = { reporting: '/today', sales: '/inquiries', coordination: '/orders', finance: '/finance-admin', marketing: '/today', hr: '/trainers', dev: '/development', personal: '/tasks' }
 
 export default function Layout() {
   const { user, signOut } = useAuth()
@@ -47,7 +47,7 @@ export default function Layout() {
       const devSection = label.startsWith('development') || label.startsWith('entwicklung') || label.startsWith('personal')
       let any = false
       sec.querySelectorAll<HTMLElement>('.nav-item').forEach(a => {
-        const ok = show || devSection || ['orders','delivery','trainers','approvals','swiss-admin'].includes(a.getAttribute('data-page') || '')
+        const ok = show || devSection || ['orders','delivery','trainers','approvals','swiss-admin','finance-admin'].includes(a.getAttribute('data-page') || '')
         a.style.display = ok ? '' : 'none'; if (ok) any = true
       })
       sec.style.display = any ? '' : 'none'
