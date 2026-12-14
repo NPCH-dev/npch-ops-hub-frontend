@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { rows } from '../lib/format'
 import { useAuth } from '../auth'
 import Query from '../components/Query'
+import RolesAccess from './RolesAccess'
 
 type Role = { id: string; name: string; display_name?: string }
 type AdminUser = { id: string; email: string; full_name: string | null; is_active: boolean; roles: Role[] }
@@ -14,6 +15,7 @@ export default function Users() {
   const { user } = useAuth()
   const [draft, setDraft] = useState<Draft | null>(null)
   const [err, setErr] = useState('')
+  const [tab, setTab] = useState<'users' | 'roles'>('users')
   const roles = useQuery({ queryKey: ['admin-roles'], queryFn: () => api<Role[]>('/admin/roles') })
   const users = useQuery({ queryKey: ['admin-users'], queryFn: async () => rows<AdminUser>(await api('/admin/users')) })
   const denied = /403|admin/i.test((users.error as Error | null)?.message ?? '')
@@ -44,8 +46,14 @@ export default function Users() {
 
   return (
     <div>
-      <div className="toolbar"><h2>Users and roles</h2>{!denied && <button onClick={() => open()}>New user</button>}</div>
-      {denied ? <div className="error">Admin access required to manage users.</div> : (
+      <div className="toolbar"><h2>Users and roles</h2>{!denied && tab === 'users' && <button onClick={() => open()}>New user</button>}</div>
+      {!denied && (
+        <div className="row" style={{ gap: 6, marginBottom: 12 }}>
+          <button className={tab === 'users' ? '' : 'ghost'} onClick={() => setTab('users')}>Users</button>
+          <button className={tab === 'roles' ? '' : 'ghost'} onClick={() => setTab('roles')}>Roles &amp; access</button>
+        </div>
+      )}
+      {tab === 'roles' && !denied ? <RolesAccess /> : denied ? <div className="error">Admin access required to manage users.</div> : (
         <Query loading={users.isLoading || roles.isLoading} error={users.error || roles.error}>
           <div className="tablewrap"><table>
             <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th /></tr></thead>

@@ -5,6 +5,7 @@ import Login from './pages/Login'
 import LegacyFrame from './pages/LegacyFrame'
 import Development from './pages/Development'
 import SwissAdminHub from "./pages/SwissAdminHub"
+import Users from "./pages/Users"
 
 export default function App() {
   const { user, loading } = useAuth()
@@ -33,7 +34,7 @@ export default function App() {
         <Route path="/tasks" element={<LegacyFrame />} />
         <Route path="/delivery" element={<LegacyFrame />} />
         <Route path="/servers" element={<LegacyFrame />} />
-        <Route path="/users" element={<LegacyFrame />} />
+        <Route path="/users" element={<Users />} />
         <Route path="/settings" element={<LegacyFrame />} />
         <Route path="/:page" element={<LegacyFrame />} />
         <Route path="/:page/:id" element={<LegacyFrame />} />
