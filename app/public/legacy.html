@@ -9234,14 +9234,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function custIntelHtml0(d, scanDate){
           const e = escHtml, val = x => (x && typeof x === 'object') ? (x.value != null ? x.value : (x.name || '')) : (x == null ? '' : x);
           const chip = (t, c) => t ? `<span class="cu-chip ${c || 'n'}">${e(String(t))}</span>` : '';
-          const src = x => (x && x.source) ? `<div class="cu-ai-d">Source: ${e(String(x.source))}</div>` : '';
+          const lnk = u => { const t = String(u || ''); return /^https?:\/\//i.test(t) ? `<a href="${e(t)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color:var(--accent);word-break:break-all">${e(t.replace(/^https?:\/\/(www\.)?/i, '').slice(0, 70))}</a>` : e(t); };
+          const src = x => (x && x.source) ? `<div class="cu-ai-d">Source: ${lnk(x.source)}</div>` : '';
           const fb = window._cuFb || {};
           const thumbs = k => k ? `<span class="cu-fb"><button type="button" class="cu-fbb${fb[k] === 'up' ? ' on' : ''}" title="Correct" aria-label="Correct" onclick="custVote('${k}','up')">&#128077;</button><button type="button" class="cu-fbb${fb[k] === 'down' ? ' on dn' : ''}" title="Wrong" aria-label="Wrong" onclick="custVote('${k}','down')">&#128078;</button></span>` : '';
           const box = (label, inner, full, key) => `<div class="cu-ai-box" ${full ? 'style="grid-column:1/-1"' : ''}><div class="cu-ai-l">${label}<span class="cu-sp"></span>${thumbs(key)}</div>${inner}</div>`;
           const ind = d.industry, sz = d.size || {}, dev = d.development || {}, out = d.industry_outlook || {};
           const techs = (d.technologies || []).map(t => chip(val(t))).join('');
           const owners = (d.budget_owners || []).map(b => `<div class="cu-row-t">${e(b.name || '')}</div><div class="cu-row-s">${e(b.role || '')}</div>`).join('');
-          const sigs = (d.signals || []).map(x => `<div class="cu-row-s">• ${e(x.summary || '')}${x.source ? ' · source: ' + e(String(x.source)) : ''}${x.date ? ' · ' + e(String(x.date)) : ''}</div>`).join('');
+          const sigs = (d.signals || []).map(x => `<div class="cu-row-s" style="margin-bottom:8px">• ${e(x.summary || '')}${x.date ? ' · ' + e(String(x.date)) : ''}${x.source ? '<div style="margin-left:10px">Source: ' + lnk(x.source) + '</div>' : ''}</div>`).join('');
           const outTags = [].concat(out.trends || [], out.challenges || [], out.investment_areas || []).slice(0, 4).map(t => chip(t)).join('');
           return (d.profile ? `<div class="cu-ai-note">${e(String(d.profile))}</div>` : '') + '<div class="cu-ai-g">'
             + box('Industry', ind ? chip(val(ind), 'a') + chip(ind.confidence ? 'confidence: ' + ind.confidence : '') + src(ind) : '<div class="cu-row-s">not found</div>', false, 'industry')
