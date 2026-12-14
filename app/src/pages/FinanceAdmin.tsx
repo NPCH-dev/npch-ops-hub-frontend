@@ -121,7 +121,7 @@ function Setup({ k }: { k: string }) {
 }
 
 
-const ENT_VIEWS: [string, string][] = [['overview', 'Dashboard'], ['setup', 'Configuration'], ['inbox', 'Inbox'], ['payables', 'Payables'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX'], ['liquidity', 'Liquidity'], ['pnl', 'Profit & Loss'], ['payments', 'Payments'], ['agent', 'Agents']]
+const ENT_VIEWS: [string, string][] = [['overview', 'Dashboard'], ['setup', 'Configuration'], ['inbox', 'Inbox'], ['payables', 'Payables'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX'], ['liquidity', 'Liquidity'], ['pnl', 'Profit & Loss'], ['payments', 'Payments']]
 const rowsOf = <T extends unknown[]>(a: T[], ent: string) => a.filter(r => ent === 'all' || r[0] === ent)
 const curOf = (ent: string) => ent === 'all' ? 'EUR' : CO[ent].cur
 
@@ -168,13 +168,13 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
     <Head t={c.name} lead={'Legal entity ' + c.legal + '. Everything on these tabs belongs to this company only.'} note={k === 'switzerland' ? 'live where available' : 'sample data'} />
     <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
     {v === 'overview' && <Overview k={k} />}
-    {v === 'setup' && <Setup k={k} />}
+    {v === 'setup' && <><Setup k={k} /><h3 style={{ margin: '24px 0 10px', fontSize: 15 }}>Agents</h3>
+      <div className="grid">{(AG[k] || []).map(a => <div className="card" key={a[0]}><h3>{a[0]}<small><Pill s={a[2] === 'on' ? 'ok' : 'warn'} t={a[2]} /></small></h3><dl><dt>Task</dt><dd>{a[1]}</dd><dt>Runs</dt><dd>{a[3]}</dd><dt>Source</dt><dd>{a[4]}</dd></dl></div>)}</div></>}
     {v === 'ops' && <SwissAdminHub />}
     {v === 'inbox' && <Table head={['From', 'Subject', 'Category', 'Deadline', 'Action']} rows={(MAILS[k] || []).map(x => [x[0], x[1], <Pill s={x[2] === 'Suspicious' ? 'bad' : x[2] === 'Authority' ? 'warn' : 'ok'} t={x[2]} />, x[3] || '-', x[4] === 'todo' ? <Pill s="warn" t="needs action" /> : <Pill s="ok" t="done" />])} />}
     {v === 'payables' && <Table head={['Creditor', 'Reference', 'Gross', 'Due', 'Status']} num={[2]} rows={pays.map(x => [x[0], x[1], money(x[2], c.cur), x[3], <Pill s={x[4] === 'approved' ? 'ok' : 'warn'} t={x[4]} />])} />}
     {v === 'liquidity' && <LiquidityView ent={k} />}
     {v === 'payments' && <div className="card wide"><h3>Bank statement matching<small>sample</small></h3><div className="row"><span>Statement lines matched</span><span>8 of 10</span></div><div className="row"><span>Waiting for confirmation</span><span>2</span></div><div className="row"><span>Last upload</span><span>2026-12-12</span></div></div>}
-    {v === 'agent' && <div className="grid">{(AG[k] || []).map(a => <div className="card" key={a[0]}><h3>{a[0]}<small><Pill s={a[2] === 'on' ? 'ok' : 'warn'} t={a[2]} /></small></h3><dl><dt>Task</dt><dd>{a[1]}</dd><dt>Runs</dt><dd>{a[3]}</dd><dt>Source</dt><dd>{a[4]}</dd></dl></div>)}</div>}
     {v === 'contracts' && <ContractsView ent={k} />}
     {v === 'insurance' && <InsuranceView ent={k} />}
     {v === 'hr' && <HrView ent={k} />}
