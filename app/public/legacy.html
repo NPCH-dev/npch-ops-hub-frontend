@@ -2371,7 +2371,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <button class="od-dh-action od-dh-action-danger" id="btn-delete-order" onclick="confirmDeleteCurrent()" title="Delete order (admin mode)">
                 <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
               </button>
-              <button class="od-dh-action od-dh-action-danger" id="btn-hard-delete-order" onclick="confirmHardDeleteCurrent()" title="Delete permanently (admin mode)" style="font-size:10px;font-weight:700;width:auto;padding:0 6px">DEL&#8734;</button>
+              <button class="od-dh-action od-dh-action-danger" id="btn-hard-delete-order" onclick="confirmHardDeleteCurrent()" title="Delete permanently (admin mode)" style="font-size:11px;font-weight:700;width:auto;padding:0 10px">Delete permanently</button>
             </div>
             <button class="od-close" onclick="closeOrderDetail()" title="Close (Esc)">
               <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -9048,6 +9048,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         // Master-data tabs: Customer data | Order data (above the process ribbon)
         // ── Customer tab (CRM): relationship, orders, contacts, activities, notes ──
         function custNorm(v){ return String(v || '').trim().toLowerCase(); }
+        window.custOpenOrder = function(i){ navigate('orders'); setTimeout(() => { const open = currentOrderIdx === i && document.getElementById('od-layout').classList.contains('detail-open'); if(!open) showDetail(i); }, 120); };
         function custOrders(o){ const k = custNorm(o.customer); return MOCK.map((x, i) => ({ x, i })).filter(r => k && custNorm(r.x.customer) === k); }
         function custDate(v){
           if(!v) return null; const t = String(v).trim();
@@ -9151,7 +9152,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const head = `<div class="cu-card"><div class="cu-head"><div class="cu-av">${escHtml(initials(o.customer))}</div>
             <div class="cu-grow"><div class="cu-name">${escHtml(o.customer || '—')}</div><div class="cu-sub"><span class="cu-chip n">${ci('building', 11)} ${escHtml(o.entity || 'NP GER')}</span><span class="cu-chip n">${escHtml(o.region || '')}</span>${list.length > 1 ? '<span class="cu-chip g">Returning customer</span>' : '<span class="cu-chip">New customer</span>'}</div></div></div>
             <div class="cu-kpis">${kpi('cal', 'Customer since', since)}${kpi('list', 'Orders', list.length)}${kpi('coins', 'Total value', total ? cur + ' ' + fmt(total) : '—')}${kpi('trend', 'Last order', last)}${kpi('user', 'Account owner', owners)}${kpi('coins', 'Payment terms', terms)}</div></div>`;
-          const ordRows = list.map(r => `<div class="cu-row" onclick="showDetail(${r.i})"><div class="cu-grow"><div class="cu-row-t">${escHtml(r.x.training || r.x.seq || '')}</div><div class="cu-row-s">${escHtml(r.x.seq || '')} · ${escHtml(r.x.orderDate || '')}</div></div>${stChip(r.x.status)}<div class="cu-val">${r.x.amountNum ? cur + ' ' + fmt(r.x.amountNum) : '—'}</div><span style="color:var(--fg3)">${ci('arrow', 13)}</span></div>`).join('');
+          const ordRows = list.map(r => `<div class="cu-row" onclick="custOpenOrder(${r.i})"><div class="cu-grow"><div class="cu-row-t">${escHtml(r.x.training || r.x.seq || '')}</div><div class="cu-row-s">${escHtml(r.x.seq || '')} · ${escHtml(r.x.orderDate || '')}</div></div>${stChip(r.x.status)}<div class="cu-val">${r.x.amountNum ? cur + ' ' + fmt(r.x.amountNum) : '—'}</div><span style="color:var(--fg3)">${ci('arrow', 13)}</span></div>`).join('');
           const orders = `<div class="cu-card"><div class="cu-h">${ci('list')}Orders <span class="cu-count">${list.length}</span></div>${ordRows || '<div class="cu-empty">No orders yet.</div>'}</div>`;
           const roleOpts = ['Decision maker', 'Budget owner', 'Invoicing', 'Participant', 'HR / L&D', 'IT', 'Other'].map(r => `<option>${r}</option>`).join('');
           const cts = custContacts(list);
@@ -9689,16 +9690,27 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!_pendingDeleteIdxs) return;
           // Sort descending so splice indices stay valid
           const toRemove = [..._pendingDeleteIdxs].sort((a,b)=>b-a);
+          if(window._hardDelete){
+            // Permanent delete: remove from the list only after the server confirmed it
+            const hard = window._hardDelete; const jobs = toRemove.map(idx => { const o = MOCK[idx]; return (o && o.id) ? api('/orders/' + o.id + '/permanent', { method:'DELETE', raw:true }).then(r => ({ idx, ok: r.ok || r.status === 204, status: r.status })).catch(e => ({ idx, ok:false, status: (e && e.message) || 'error' })) : Promise.resolve({ idx, ok:true }); });
+            Promise.all(jobs).then(res => {
+              const okIdx = res.filter(x => x.ok).map(x => x.idx).sort((a,b) => b-a);
+              const bad = res.filter(x => !x.ok);
+              okIdx.forEach(idx => MOCK.splice(idx, 1));
+              if(okIdx.includes(currentOrderIdx)) closeOrderDetail();
+              selectedIdxs.clear(); updateBulkBar(); filter();
+              showToast(bad.length ? 'Permanent delete failed (' + bad[0].status + ') - order kept' : (okIdx.length > 1 ? okIdx.length + ' orders permanently deleted' : 'Order permanently deleted'));
+            });
+            _pendingDeleteIdxs = null; window._hardDelete = false;
+            document.getElementById('confirm-dialog').classList.remove('open');
+            return;
+          }
           toRemove.forEach(idx=>{
             const o = MOCK[idx];
             if(o && o.id){
-              if(window._hardDelete){
-                api('/orders/' + o.id + '/permanent', { method:'DELETE', raw:true }).then(r => { showToast(r.ok || r.status === 204 ? 'Order permanently deleted' : 'Permanent delete failed (' + r.status + ')'); }).catch(e => showToast('Permanent delete failed: ' + e.message));
-              } else {
               const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
               snap.archived = true; snap.deletedAt = new Date().toISOString();
               api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }).catch(e => showToast('Delete not saved: ' + e.message));
-              }
             }
             MOCK.splice(idx,1);
           });
