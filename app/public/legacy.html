@@ -12625,6 +12625,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <div style="margin-left:auto;display:flex;gap:12px;font-size:11px;color:var(--fg3)"><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#22c55e;margin-right:4px"></i>success</span><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#ef4444;margin-right:4px"></i>error</span><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#3b82f6;margin-right:4px"></i>running</span></div>
         </div>
         <div id="tl-body"></div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--fg3)">
+          <span style="cursor:pointer" onclick="setTlDay(_tlDay+1)" title="Previous day">◀</span>
+          <span>14 days ago</span>
+          <input id="tl-day" type="range" min="0" max="14" step="1" value="14" oninput="setTlDay(14 - this.value)" style="flex:1;accent-color:var(--accent,#3b82f6)">
+          <span>today</span>
+          <span style="cursor:pointer" onclick="setTlDay(_tlDay-1)" title="Next day">▶</span>
+        </div>
         <div id="tl-detail" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:10px"></div>
       </div>
       <div class="agc-layout">
@@ -16908,14 +16915,15 @@ async function loadAgentsPage() {
 // ── Timeline (today, per agent lane) ─────────────────────────────────────────
 let _tlRuns = [];
 async function loadTimeline() {
-  const dayStart = new Date(); dayStart.setHours(0,0,0,0);
-  const results = await Promise.allSettled(AGENTS_DEF.map(a => api('/admin/n8n/executions?workflow_id=' + a.id + '&limit=' + (['cLUFQj2najyvEKsJ','f2e3D56zHbtiMRPP','yoVqqJGgs5diBX1m'].includes(a.id) ? 250 : 60))));
+  const dayStart = new Date(); dayStart.setHours(0,0,0,0); dayStart.setDate(dayStart.getDate() - _tlDay);
+  const dayEnd = new Date(dayStart.getTime() + 86400000);
+  const results = await Promise.allSettled(AGENTS_DEF.map(a => api('/admin/n8n/executions?workflow_id=' + a.id + '&limit=' + (['cLUFQj2najyvEKsJ','f2e3D56zHbtiMRPP','yoVqqJGgs5diBX1m'].includes(a.id) ? 250 : 100))));
   const runs = [];
   results.forEach((r, i) => {
     if (r.status !== 'fulfilled') return;
     const arr = Array.isArray(r.value) ? r.value : (r.value && (r.value.executions || r.value.items)) || [];
     arr.forEach(e => {
-      const s = new Date(e.startedAt || e.started_at); if (isNaN(s) || s < dayStart) return;
+      const s = new Date(e.startedAt || e.started_at); if (isNaN(s) || s < dayStart || s >= dayEnd) return;
       const en = e.stoppedAt || e.stopped_at ? new Date(e.stoppedAt || e.stopped_at) : null;
       runs.push({ id: String(e.id), agent: AGENTS_DEF[i], start: s, end: en, status: e.status === 'success' ? 'ok' : (e.status === 'running' || e.status === 'waiting' || e.status === 'new') ? 'run' : 'err' });
     });
@@ -16924,8 +16932,10 @@ async function loadTimeline() {
   renderTimeline();
 }
 let _tlView = null; // {start, end} in ms; null = whole day
+let _tlDay = 0; // days back from today (0 = today)
+function setTlDay(n) { _tlDay = Math.max(0, Math.min(14, parseInt(n, 10) || 0)); _tlView = null; const sl = document.getElementById('tl-day'); if (sl) sl.value = String(14 - _tlDay); loadTimeline(); }
 function _tlRange() {
-  const ds = new Date(); ds.setHours(0,0,0,0);
+  const ds = new Date(); ds.setHours(0,0,0,0); ds.setDate(ds.getDate() - _tlDay);
   const d0 = ds.getTime(), d1 = d0 + 86400000;
   if (!_tlView) _tlView = { start: d0, end: d1 };
   _tlView.start = Math.max(d0, _tlView.start); _tlView.end = Math.min(d1, _tlView.end);
@@ -16968,13 +16978,13 @@ function renderTimeline() {
   _tlBindOnce();
   const { v0, v1 } = _tlRange();
   const SPAN = v1 - v0, now = Date.now();
-  const dayStart = new Date(); dayStart.setHours(0,0,0,0);
+  const dayStart = new Date(); dayStart.setHours(0,0,0,0); dayStart.setDate(dayStart.getDate() - _tlDay);
   const pctRaw = t => (t - v0) / SPAN * 100;
   const col = { ok:'#22c55e', err:'#ef4444', run:'#3b82f6' };
   const ok = _tlRuns.filter(r => r.status === 'ok').length, err = _tlRuns.filter(r => r.status === 'err').length;
   const fmt = t => new Date(t).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' });
   const zoomed = SPAN < 86400000 - 1000;
-  document.getElementById('tl-sub').textContent = _tlRuns.length + ' runs · ' + ok + ' ok · ' + err + ' errors · ' + dayStart.toLocaleDateString('de-DE') + (zoomed ? ' · ' + fmt(v0) + '–' + fmt(v1) : ' · scroll to zoom, drag to pan, double-click to reset');
+  document.getElementById('tl-sub').textContent = _tlRuns.length + ' runs · ' + ok + ' ok · ' + err + ' errors · ' + (_tlDay ? dayStart.toLocaleDateString('de-DE', { weekday:'short', day:'2-digit', month:'2-digit' }) : 'today') + (zoomed ? ' · ' + fmt(v0) + '–' + fmt(v1) : ' · scroll to zoom, drag to pan, double-click to reset');
   // histogram of the visible range (24 buckets)
   const NB = 24, bs = SPAN / NB;
   const hrs = Array.from({length:NB}, () => ({ ok:0, err:0 }));
@@ -17002,7 +17012,7 @@ function renderTimeline() {
         const l = pctRaw(s), w = Math.max(0.3, (en - s) / SPAN * 100);
         const lc = Math.max(0, l), wc = Math.min(100 - lc, w - (lc - l));
         const dur = r.end ? ((r.end - r.start) / 1000).toFixed(1) + 's' : 'running';
-        return '<div onclick="if(!window._tlMoved)showTlDetail(\'' + r.id + '\',\'' + (a.name + ' · ' + r.start.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})).replace(/'/g,'') + '\')" title="' + a.name + ' · ' + r.start.toLocaleTimeString('de-DE') + ' · ' + dur + ' · ' + r.status + '" style="position:absolute;top:3px;bottom:3px;left:' + lc + '%;width:' + Math.max(0.2, wc) + '%;min-width:3px;background:' + col[r.status] + ';border-radius:2px;cursor:pointer;opacity:.9"></div>';
+        return '<div onmouseenter="showRunTooltip(event,\'' + r.id + '\')" onmouseleave="hideRunTooltip()" onclick="if(!window._tlMoved)showTlDetail(\'' + r.id + '\',\'' + (a.name + ' · ' + r.start.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})).replace(/'/g,'') + '\')" title="' + a.name + ' · ' + r.start.toLocaleTimeString('de-DE') + ' · ' + dur + ' · ' + r.status + '" style="position:absolute;top:3px;bottom:3px;left:' + lc + '%;width:' + Math.max(0.2, wc) + '%;min-width:3px;background:' + col[r.status] + ';border-radius:2px;cursor:pointer;opacity:.9"></div>';
       }).join('');
       lanes += '<div style="display:flex;align-items:center;height:24px"><div style="width:' + LBL + 'px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px">' + a.icon + ' ' + a.name + ' <span style="color:var(--fg3)">(' + rs.length + ')</span></div>' +
         '<div style="position:relative;flex:1;height:100%;background:rgba(255,255,255,.03);border-radius:3px;overflow:hidden">' + bars + '</div></div>';
