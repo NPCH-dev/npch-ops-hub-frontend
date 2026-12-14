@@ -1,7 +1,9 @@
 import type React from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import SwissAdminHub, { CH_SAMPLE } from './SwissAdminHub'
+import { api } from '../lib/api'
+import { rows as apiRows } from '../lib/format'
 import './finance-admin.css'
 
 // Sample data from the approved Finance & Admin mockup. Replace with live /crm and /ch endpoints later.
@@ -174,12 +176,31 @@ function seedTasks(k: string): Task[] {
 }
 function loadTasks(k: string): Task[] { try { const r = localStorage.getItem(TKEY(k)); if (r) return JSON.parse(r) } catch { /* ignore */ } return seedTasks(k) }
 
+const B2F: Record<string, Task['status']> = { open: 'todo', in_progress: 'active', done: 'done' }
+const F2B: Record<Task['status'], string> = { todo: 'open', active: 'in_progress', done: 'done' }
 function TasksView({ k }: { k: string }) {
   const post = postFor(k); const [tasks, setTasks] = useState<Task[]>(() => loadTasks(k))
-  const [nt, setNt] = useState({ t: '', owner: 'Christian', due: '' })
-  const save = (l: Task[]) => { setTasks(l); try { localStorage.setItem(TKEY(k), JSON.stringify(l)) } catch { /* storage unavailable */ } }
-  const move = (id: string, status: Task['status']) => save(tasks.map(x => x.id === id ? { ...x, status } : x))
-  const add = () => { if (!nt.t.trim()) return; save([{ id: 'n' + Date.now(), t: nt.t.trim(), owner: nt.owner.trim() || 'Christian', due: nt.due, status: 'todo', mail: '', manual: true }, ...tasks]); setNt({ t: '', owner: nt.owner, due: '' }) }
+  const [live, setLive] = useState(false); const [note, setNote] = useState('')
+  const [nt, setNt] = useState({ t: '', owner: 'Merve Eser', due: '' })
+  useEffect(() => {
+    let off = false
+    api('/admin-tasks?company=' + encodeURIComponent(k)).then(r => {
+      if (off) return
+      setTasks(apiRows<any>(r).map((x: any) => ({ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: B2F[x.status] || 'todo', mail: x.source_ref || '', manual: x.origin === 'manual' })))
+      setLive(true); setNote('')
+    }).catch(e => { if (!off) { setLive(false); setNote('Saved in this browser only: ' + (e as Error).message) } })
+    return () => { off = true }
+  }, [k])
+  const save = (l: Task[]) => { setTasks(l); if (!live) { try { localStorage.setItem(TKEY(k), JSON.stringify(l)) } catch { /* storage unavailable */ } } }
+  const fail = (e: unknown) => setNote((e as Error).message)
+  const move = (id: string, status: Task['status']) => { save(tasks.map(x => x.id === id ? { ...x, status } : x)); if (live) api('/admin-tasks/' + id, { method: 'PATCH', body: JSON.stringify({ status: F2B[status] }) }).catch(fail) }
+  const add = () => {
+    if (!nt.t.trim()) return
+    const body = { title: nt.t.trim(), company: k, assignee_name: nt.owner.trim() || 'Merve Eser', due_date: nt.due || null }
+    if (live) { api<any>('/admin-tasks', { method: 'POST', body: JSON.stringify(body) }).then(x => setTasks(l => [{ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: 'todo', mail: '', manual: true }, ...l])).catch(fail) }
+    else save([{ id: 'n' + Date.now(), t: body.title, owner: body.assignee_name, due: nt.due, status: 'todo', mail: '', manual: true }, ...tasks])
+    setNt({ t: '', owner: nt.owner, due: '' })
+  }
     const cols: [Task['status'], string, string][] = [['todo', 'To do', 'warn'], ['active', 'Active', ''], ['done', 'Done', 'ok']]
   const st = { font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' } as const
   const btn = { font: 'inherit', fontSize: 12, padding: '2px 8px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' } as const
@@ -189,13 +210,14 @@ function TasksView({ k }: { k: string }) {
       {cols.map(c => <div className="kpi" key={c[0]}><b className={c[2]}>{tasks.filter(x => x.status === c[0]).length}</b><span>tasks {c[1].toLowerCase()}</span></div>)}
     </div>
     <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', alignItems: 'start' }}>
-      <div className="card" style={{ gridColumn: '1/-1' }}><h3>All tasks<small>actions from post and tasks defined by hand</small></h3>
+      <div className="card" style={{ gridColumn: '1/-1' }}><h3>All tasks<small>actions from post and tasks defined by hand{live ? '' : ' (not connected to the backend)'}</small></h3>
+        {note && <div className="muted small" style={{ marginBottom: 8 }}>{note}</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto', gap: 8, marginBottom: 12 }}>
           <input id={'nt-t-' + k} placeholder="New task, for example Compare accident insurance offers" value={nt.t} onChange={e => setNt({ ...nt, t: e.target.value })} onKeyDown={e => e.key === 'Enter' && add()} style={st} />
           <input id={'nt-o-' + k} list="fad-owners" placeholder="Owner" value={nt.owner} onChange={e => setNt({ ...nt, owner: e.target.value })} style={st} />
           <input id={'nt-d-' + k} type="date" value={nt.due} onChange={e => setNt({ ...nt, due: e.target.value })} style={st} />
           <button className="on" onClick={add} style={{ ...st, background: 'var(--f-accent)', color: '#fff', borderColor: 'var(--f-accent)', cursor: 'pointer' }}>Add task</button>
-          <datalist id="fad-owners"><option value="Christian" /><option value="Finance" /><option value="Admin assistant" /><option value="HR" /></datalist></div>
+          <datalist id="fad-owners"><option value="Merve Eser" /><option value="Christian" /><option value="Finance" /><option value="Admin assistant" /><option value="HR" /></datalist></div>
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
           {cols.map(c => <div key={c[0]} style={{ background: 'var(--f-bg)', border: '1px solid var(--f-line)', borderRadius: 8, padding: 10, minWidth: 0 }}>
             <div style={{ fontWeight: 600, marginBottom: 8 }}>{c[1]} <span style={{ color: 'var(--f-muted)', fontWeight: 400 }}>{tasks.filter(x => x.status === c[0]).length}</span></div>
@@ -205,7 +227,7 @@ function TasksView({ k }: { k: string }) {
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {x.status !== 'todo' && <button style={btn} onClick={() => move(x.id, x.status === 'done' ? 'active' : 'todo')}>Back</button>}
                 {x.status !== 'done' && <button style={btn} onClick={() => move(x.id, x.status === 'todo' ? 'active' : 'done')}>{x.status === 'todo' ? 'Start' : 'Done'}</button>}
-                {x.manual && <button style={btn} onClick={() => save(tasks.filter(y => y.id !== x.id))}>Delete</button>}</div></div>)}
+                {x.manual && !live && <button style={btn} onClick={() => save(tasks.filter(y => y.id !== x.id))}>Delete</button>}</div></div>)}
           </div>)}
         </div>
       </div>
