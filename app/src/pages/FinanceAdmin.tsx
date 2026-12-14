@@ -75,7 +75,6 @@ const money = (n: number, c: string) => c + ' ' + n.toLocaleString('en-US')
 const Pill = ({ s, t }: { s: St; t: string }) => <span className={'pill ' + s}>{t}</span>
 const Cards = ({ t, rows, tag }: { t: string; rows: KV[]; tag?: string }) => <div className="card"><h3>{t}<small>{tag}</small></h3>{rows.map(r => <div className="row" key={r[0]}><span>{r[0]}</span><span>{r[1]}</span></div>)}</div>
 const Head = ({ t, lead, note = 'sample data' }: { t: string; lead: string; note?: string }) => <><h1>{t}<span className="note">{note}</span></h1><p className="lead">{lead}</p></>
-const Seg = ({ v, set, all }: { v: string; set: (s: string) => void; all?: boolean }) => <div className="seg">{(all ? ['all', ...KEYS] : KEYS).map(k => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{k === 'all' ? 'All companies' : CO[k].name}</button>)}</div>
 const Table = ({ head, rows, num = [] }: { head: string[]; rows: (string | number | React.ReactElement)[][]; num?: number[] }) => <div className="card wide"><div className="tablewrap"><table><thead><tr>{head.map((h, i) => <th key={h} className={num.includes(i) ? 'n' : ''}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={num.includes(j) ? 'n' : ''}>{c}</td>)}</tr>)}</tbody></table></div></div>
 
 
@@ -120,72 +119,102 @@ function Setup({ k }: { k: string }) {
   </>
 }
 
-const HUB_VIEWS = [['setup', 'Company setup'], ['inbox', 'Inbox'], ['payables', 'Payables'], ['liquidity', 'Liquidity'], ['payments', 'Payments'], ['agent', 'Agents'], ['company', 'Company info']] as const
 
-function Hub({ k }: { k: string }) {
-  const c = CO[k]; const [v, setV] = useState<string>('setup')
-  const views: readonly (readonly [string, string])[] = k === 'switzerland' ? [['setup', 'Company setup'], ['ops', 'Mailbox and payables (live)'], ['company', 'Company info']] : HUB_VIEWS
-  const info = <div className="grid">
-    <div className="card"><h3>Company profile<small>{c.legal}</small></h3><dl>{c.prof.map(r => <><dt key={r[0] + 't'}>{r[0]}</dt><dd key={r[0] + 'd'}>{r[1]}</dd></>)}</dl></div>
+const ENT_VIEWS: [string, string][] = [['overview', 'Overview'], ['setup', 'Company setup'], ['inbox', 'Inbox'], ['payables', 'Payables'], ['liquidity', 'Liquidity'], ['payments', 'Payments'], ['agent', 'Agents'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX'], ['pnl', 'Profit & Loss']]
+const rowsOf = <T extends unknown[]>(a: T[], ent: string) => a.filter(r => ent === 'all' || r[0] === ent)
+const curOf = (ent: string) => ent === 'all' ? 'EUR' : CO[ent].cur
+
+function ContractsView({ ent }: { ent: string }) {
+  const cr = rowsOf(CONTRACTS, ent)
+  return <><div className="kpis"><div className="kpi"><b>{cr.length}</b><span>contracts</span></div><div className="kpi"><b className="warn">{cr.filter(x => x[7] === 'warn').length}</b><span>deadline within 90 days</span></div><div className="kpi"><b className="bad">{cr.filter(x => x[7] === 'bad').length}</b><span>notice date close</span></div></div>
+    <Table head={['Company', 'Contract', 'Partner', 'Type', 'Per month', 'Ends', 'Notice', 'Status']} num={[4]} rows={cr.map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4] ? money(x[4], CO[x[0]].cur) : '-', x[5], x[6], <Pill s={x[7]} t={x[7] === 'ok' ? 'ok' : x[7] === 'warn' ? 'soon' : 'act now'} />])} /></>
+}
+const InsuranceView = ({ ent }: { ent: string }) => <Table head={['Company', 'Cover', 'Insurer', 'Policy', 'Premium per year', 'Renews', 'Sum insured']} num={[4]} rows={rowsOf(INSURANCE, ent).map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4] ? money(x[4], CO[x[0]].cur) : '-', x[5], x[6]])} />
+const HrView = ({ ent }: { ent: string }) => <Table head={['Company', 'Employees', 'Payroll run', 'Gross payroll per month', 'Social security', 'Contracts']} num={[1, 3]} rows={rowsOf(HR, ent).map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4], x[5]])} />
+function OpexView({ ent }: { ent: string }) {
+  const keys = ent === 'all' ? KEYS : [ent]
+  const all = keys.flatMap(k => (OPEX[k] || []).map(r => [k, ...r] as [string, string, string, number, string, string]))
+  const cur = curOf(ent); const sum = all.reduce((a, r) => a + r[3], 0)
+  return <><div className="kpis"><div className="kpi"><b>{money(sum, cur)}</b><span>per month{ent === 'all' ? ' (amounts as booked, not converted)' : ''}</span></div><div className="kpi"><b>{money(sum * 12, cur)}</b><span>per year</span></div><div className="kpi"><b>{all.length}</b><span>cost items</span></div></div>
+    <Table head={['Company', 'Item', 'Type', 'Amount', 'Cycle', 'Ends or renews']} num={[3]} rows={all.map(r => [CO[r[0]].name, r[1], r[2], money(r[3], CO[r[0]].cur), r[4], r[5]])} /></>
+}
+function LiquidityView({ ent }: { ent: string }) {
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']; const v = [42, 31, 18, -6, 12, 27]
+  if (ent === 'all') return <><div className="kpis"><div className="kpi"><b>EUR 42k</b><span>cash today, all entities (sample)</span></div><div className="kpi"><b className="bad">EUR -6k</b><span>lowest point, April</span></div><div className="kpi"><b>EUR 27k</b><span>end of June</span></div></div>
+    <div className="card"><h3>Cash position, group<small>EUR thousand, entities added up</small></h3><div className="bars">{v.map((x, i) => <div className="bar" key={i}><span>{x}</span><i className={x < 0 ? 'neg' : ''} style={{ height: Math.max(4, Math.abs(x) / 45 * 130) }} /><span>{m[i]}</span></div>)}</div></div></>
+  const c = CO[ent]; const pays = PAY[ent] || []; const tot = pays.reduce((a, x) => a + x[2], 0)
+  return <><div className="kpis"><div className="kpi"><b>{money(12000, c.cur)}</b><span>balance today (sample)</span></div><div className="kpi"><b>{money(tot, c.cur)}</b><span>open payables</span></div><div className="kpi"><b>{money(12000 - tot, c.cur)}</b><span>after payment</span></div></div>
+    <div className="card"><h3>Weekly outlook<small>sample</small></h3><div className="bars">{[8, 6, -2, 4, 9, 7].map((x, i) => <div className="bar" key={i}><span>{x}</span><i className={x < 0 ? 'neg' : ''} style={{ height: Math.max(4, Math.abs(x) * 12) }} /><span>W{i + 1}</span></div>)}</div></div></>
+}
+function PnlView({ ent }: { ent: string }) {
+  const pl: [string, number, boolean][] = [['Revenue', 520, false], ['Cost of delivery (trainers)', -310, false], ['Gross profit', 210, true], ['Personnel', -95, false], ['OPEX', -48, false], ['Operating result', 67, true]]
+  return <div className="card"><h3>{ent === 'all' ? 'Group, quarter' : CO[ent].name + ', quarter'}<small>thousand, sample figures</small></h3><div className="tablewrap"><table><thead><tr><th>Line</th><th className="n">Amount</th></tr></thead><tbody>{pl.map(x => <tr key={x[0]}><td>{x[2] ? <b>{x[0]}</b> : x[0]}</td><td className="n">{x[2] ? <b>{x[1]}</b> : x[1]}</td></tr>)}</tbody></table></div></div>
+}
+
+function Overview({ k }: { k: string }) {
+  const c = CO[k]
+  return <div className="grid">
+    <div className="card"><h3>Company profile<small>{c.legal}</small></h3><dl>{c.prof.map(r => <><dt key={r[0] + 't'}>{r[0]}</dt><dd key={r[0] + 'd'}>{r[1] || '-'}</dd></>)}</dl></div>
     <Cards t="Bank accounts" rows={c.banks} tag={c.cur} /><Cards t="Advisors and providers" rows={c.adv} /><Cards t="Insurance" rows={c.ins} tag="renewal dates" />
     <Cards t="Licences and registrations" rows={c.lic} /><Cards t="Contracts" rows={c.con} tag="notice periods" /><Cards t="HR and payroll" rows={c.hr} tag="salaries visible to HR only" /><Cards t="Documents" rows={c.docs} tag="register extracts" /></div>
-  const pays = PAY[k] || []; const tot = pays.reduce((a, x) => a + x[2], 0)
+}
+
+function Entity({ k }: { k: string }) {
+  const c = CO[k]; const [v, setV] = useState('overview')
+  const views = k === 'switzerland' ? [...ENT_VIEWS.slice(0, 2), ['ops', 'Mailbox and payables (live)'] as [string, string], ...ENT_VIEWS.slice(2)] : ENT_VIEWS
+  const pays = PAY[k] || []
   return <>
-    <Head t={'Admin Hub: ' + c.name} lead="Same hub for every company: inbox, payables, liquidity, payments and agents per company, plus the company info cards." note={k === 'switzerland' ? 'live where available' : 'sample data'} />
+    <Head t={c.name} lead={'Legal entity ' + c.legal + '. Everything on these tabs belongs to this company only.'} note={k === 'switzerland' ? 'live where available' : 'sample data'} />
     <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
+    {v === 'overview' && <Overview k={k} />}
     {v === 'setup' && <Setup k={k} />}
     {v === 'ops' && <SwissAdminHub />}
-    {v === 'company' && info}
     {v === 'inbox' && <Table head={['From', 'Subject', 'Category', 'Deadline', 'Action']} rows={(MAILS[k] || []).map(x => [x[0], x[1], <Pill s={x[2] === 'Suspicious' ? 'bad' : x[2] === 'Authority' ? 'warn' : 'ok'} t={x[2]} />, x[3] || '-', x[4] === 'todo' ? <Pill s="warn" t="needs action" /> : <Pill s="ok" t="done" />])} />}
     {v === 'payables' && <Table head={['Creditor', 'Reference', 'Gross', 'Due', 'Status']} num={[2]} rows={pays.map(x => [x[0], x[1], money(x[2], c.cur), x[3], <Pill s={x[4] === 'approved' ? 'ok' : 'warn'} t={x[4]} />])} />}
-    {v === 'liquidity' && <><div className="kpis"><div className="kpi"><b>{money(12000, c.cur)}</b><span>balance today (sample)</span></div><div className="kpi"><b>{money(tot, c.cur)}</b><span>open payables</span></div><div className="kpi"><b>{money(12000 - tot, c.cur)}</b><span>after payment</span></div></div>
-      <div className="card"><h3>Weekly outlook<small>sample</small></h3><div className="bars">{[8, 6, -2, 4, 9, 7].map((x, i) => <div className="bar" key={i}><span>{x}</span><i className={x < 0 ? 'neg' : ''} style={{ height: Math.max(4, Math.abs(x) * 12) }} /><span>W{i + 1}</span></div>)}</div></div></>}
+    {v === 'liquidity' && <LiquidityView ent={k} />}
     {v === 'payments' && <div className="card wide"><h3>Bank statement matching<small>sample</small></h3><div className="row"><span>Statement lines matched</span><span>8 of 10</span></div><div className="row"><span>Waiting for confirmation</span><span>2</span></div><div className="row"><span>Last upload</span><span>2026-12-12</span></div></div>}
     {v === 'agent' && <div className="grid">{(AG[k] || []).map(a => <div className="card" key={a[0]}><h3>{a[0]}<small><Pill s={a[2] === 'on' ? 'ok' : 'warn'} t={a[2]} /></small></h3><dl><dt>Task</dt><dd>{a[1]}</dd><dt>Runs</dt><dd>{a[3]}</dd><dt>Source</dt><dd>{a[4]}</dd></dl></div>)}</div>}
+    {v === 'contracts' && <ContractsView ent={k} />}
+    {v === 'insurance' && <InsuranceView ent={k} />}
+    {v === 'hr' && <HrView ent={k} />}
+    {v === 'opex' && <OpexView ent={k} />}
+    {v === 'pnl' && <PnlView ent={k} />}
   </>
 }
 
-type Page = 'hub' | 'contracts' | 'insurance' | 'hr' | 'opex' | 'liquidity' | 'pnl'
+function Group() {
+  const [v, setV] = useState('overview')
+  const views: [string, string][] = [['overview', 'Entities'], ['liquidity', 'Liquidity planning'], ['pnl', 'Profit & Loss'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX']]
+  return <>
+    <Head t="Group view" lead="All legal entities side by side. Operations run as one team, the books are kept per legal entity. Amounts stay in each entity's own currency." />
+    <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
+    {v === 'overview' && <Table head={['Legal entity', 'Currency', 'Open payables', 'Employees', 'Contracts', 'Policies']} num={[2, 3, 4, 5]} rows={KEYS.map(k => [CO[k].name, CO[k].cur, money((PAY[k] || []).reduce((a, x) => a + x[2], 0), CO[k].cur), HR.find(h => h[0] === k)?.[1] ?? 0, CONTRACTS.filter(x => x[0] === k).length, INSURANCE.filter(x => x[0] === k).length])} />}
+    {v === 'liquidity' && <LiquidityView ent="all" />}
+    {v === 'pnl' && <PnlView ent="all" />}
+    {v === 'contracts' && <ContractsView ent="all" />}
+    {v === 'insurance' && <InsuranceView ent="all" />}
+    {v === 'hr' && <HrView ent="all" />}
+    {v === 'opex' && <OpexView ent="all" />}
+  </>
+}
+
 export default function FinanceAdmin() {
-  const [page, setPage] = useState<Page>('hub'); const [co, setCo] = useState('germany'); const [f, setF] = useState('all'); const [oc, setOc] = useState('germany'); const [, bump] = useState(0); const [adding, setAdding] = useState(false); const [nc, setNc] = useState({ name: '', code: '', cur: 'EUR' })
-  const addCo = () => { const name = nc.name.trim(); if (!name) return; const key = 'x-' + (nc.code.trim().toLowerCase() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); const list = [...readExtras().filter(e => e.key !== key), { key, name, cur: nc.cur.trim() || 'EUR', code: nc.code.trim() }]; try { localStorage.setItem(EXTRA_KEY, JSON.stringify(list)) } catch { /* storage unavailable */ } registerExtras(list); setNc({ name: '', code: '', cur: 'EUR' }); setAdding(false); setCo(key); setPage('hub'); bump(n => n + 1) }
-  const flt = <T extends unknown[]>(a: T[]) => a.filter(r => f === 'all' || r[0] === f)
-  const nb = (p: Page, l: string, after?: () => void) => <button className={page === p ? 'on' : ''} onClick={() => { setPage(p); after?.() }}>{l}</button>
-  const cr = flt(CONTRACTS); const rows = OPEX[oc] || []; const sum = rows.reduce((a, r) => a + r[2], 0); const cur = CO[oc].cur
-  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']; const v = [42, 31, 18, -6, 12, 27]
-  const pl: [string, number, boolean][] = [['Revenue', 520, false], ['Cost of delivery (trainers)', -310, false], ['Gross profit', 210, true], ['Personnel', -95, false], ['OPEX', -48, false], ['Operating result', 67, true]]
+  const [scope, setScope] = useState<string>('group'); const [, bump] = useState(0); const [adding, setAdding] = useState(false); const [nc, setNc] = useState({ name: '', code: '', cur: 'EUR' })
+  const addCo = () => { const name = nc.name.trim(); if (!name) return; const key = 'x-' + (nc.code.trim().toLowerCase() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); const list = [...readExtras().filter(e => e.key !== key), { key, name, cur: nc.cur.trim() || 'EUR', code: nc.code.trim() }]; try { localStorage.setItem(EXTRA_KEY, JSON.stringify(list)) } catch { /* storage unavailable */ } registerExtras(list); setNc({ name: '', code: '', cur: 'EUR' }); setAdding(false); setScope(key); bump(n => n + 1) }
+  const inpStyle = { font: 'inherit', padding: '5px 8px', borderRadius: 6, border: '1px solid #2a3149', background: '#0f121b', color: '#e6e9f2' } as const
   return <div className="fad">
     <nav aria-label="Finance and Admin">
       <h2>Finance &amp; Admin</h2>
-      {nb('hub', 'Admin Hub')}
-      <div className="sub">{KEYS.map(k => <button key={k} className={page === 'hub' && co === k ? 'on' : ''} onClick={() => { setPage('hub'); setCo(k) }}>{CO[k].name}</button>)}</div>
-      <div className="sub"><button onClick={() => setAdding(a => !a)}>+ Add company</button></div>
+      <button className={scope === 'group' ? 'on' : ''} onClick={() => setScope('group')}>Group view</button>
+      <div className="grp">Legal entities</div>
+      <div className="sub">{KEYS.map(k => <button key={k} className={scope === k ? 'on' : ''} onClick={() => setScope(k)}>{CO[k].name}</button>)}
+        <button onClick={() => setAdding(a => !a)}>+ Add company</button></div>
       {adding && <div className="sub" style={{ display: 'grid', gap: 6, padding: '6px 6px 6px 8px' }}>
-        <input id="fad-new-name" placeholder="Name, for example NobleProg Georgia" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} style={{ font: 'inherit', padding: '5px 8px', borderRadius: 6, border: '1px solid #2a3149', background: '#0f121b', color: '#e6e9f2' }} />
-        <input id="fad-new-code" placeholder="Country code, for example GE" value={nc.code} onChange={e => setNc({ ...nc, code: e.target.value })} style={{ font: 'inherit', padding: '5px 8px', borderRadius: 6, border: '1px solid #2a3149', background: '#0f121b', color: '#e6e9f2' }} />
-        <input id="fad-new-cur" placeholder="Currency" value={nc.cur} onChange={e => setNc({ ...nc, cur: e.target.value })} style={{ font: 'inherit', padding: '5px 8px', borderRadius: 6, border: '1px solid #2a3149', background: '#0f121b', color: '#e6e9f2' }} />
+        <input id="fad-new-name" placeholder="Name, for example NobleProg Georgia" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} style={inpStyle} />
+        <input id="fad-new-code" placeholder="Country code, for example GE" value={nc.code} onChange={e => setNc({ ...nc, code: e.target.value })} style={inpStyle} />
+        <input id="fad-new-cur" placeholder="Currency" value={nc.cur} onChange={e => setNc({ ...nc, cur: e.target.value })} style={inpStyle} />
         <button className="on" onClick={addCo}>Create</button></div>}
-      {nb('contracts', 'Contracts')}{nb('insurance', 'Insurance')}{nb('hr', 'HR & payroll')}{nb('opex', 'OPEX')}
-      <div className="grp">Finance</div>
-      <div className="sub">{nb('liquidity', 'Liquidity planning')}{nb('pnl', 'Profit & Loss')}</div>
     </nav>
-    <main>
-      {page === 'hub' && <Hub key={co} k={co} />}
-      {page === 'contracts' && <><Head t="Contracts" lead="All contracts per company with end date and notice period, so no deadline passes unnoticed." /><Seg v={f} set={setF} all />
-        <div className="kpis"><div className="kpi"><b>{cr.length}</b><span>contracts</span></div><div className="kpi"><b className="warn">{cr.filter(x => x[7] === 'warn').length}</b><span>deadline within 90 days</span></div><div className="kpi"><b className="bad">{cr.filter(x => x[7] === 'bad').length}</b><span>notice date close</span></div></div>
-        <Table head={['Company', 'Contract', 'Partner', 'Type', 'Per month', 'Ends', 'Notice', 'Status']} num={[4]} rows={cr.map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4] ? money(x[4], CO[x[0]].cur) : '-', x[5], x[6], <Pill s={x[7]} t={x[7] === 'ok' ? 'ok' : x[7] === 'warn' ? 'soon' : 'act now'} />])} /></>}
-      {page === 'insurance' && <><Head t="Insurance" lead="Policies per company with insurer, premium and renewal date." /><Seg v={f} set={setF} all />
-        <Table head={['Company', 'Cover', 'Insurer', 'Policy', 'Premium per year', 'Renews', 'Sum insured']} num={[4]} rows={flt(INSURANCE).map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4] ? money(x[4], CO[x[0]].cur) : '-', x[5], x[6]])} /></>}
-      {page === 'hr' && <><Head t="HR & payroll" lead="Staff, payroll runs and employment contracts per company. Salary figures are visible to HR and management only." /><Seg v={f} set={setF} all />
-        <Table head={['Company', 'Employees', 'Payroll run', 'Gross payroll per month', 'Social security', 'Contracts']} num={[1, 3]} rows={flt(HR).map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4], x[5]])} /></>}
-      {page === 'opex' && <><Head t="OPEX" lead="Running costs, subscriptions, contracts and insurance, kept per company." /><Seg v={oc} set={setOc} />
-        <div className="kpis"><div className="kpi"><b>{money(sum, cur)}</b><span>per month</span></div><div className="kpi"><b>{money(sum * 12, cur)}</b><span>per year</span></div><div className="kpi"><b>{rows.length}</b><span>cost items</span></div></div>
-        <Table head={['Item', 'Type', 'Amount', 'Cycle', 'Ends or renews']} num={[2]} rows={rows.map(r => [r[0], r[1], money(r[2], cur), r[3], r[4]])} /></>}
-      {page === 'liquidity' && <><Head t="Liquidity planning" lead="Planned cash position per month, built later from payables, receivables, payroll and OPEX." note="mockup, no function yet" />
-        <div className="kpis"><div className="kpi"><b>EUR 42k</b><span>cash today (sample)</span></div><div className="kpi"><b className="bad">EUR -6k</b><span>lowest point, April</span></div><div className="kpi"><b>EUR 27k</b><span>end of June</span></div></div>
-        <div className="card"><h3>Cash position, group<small>EUR thousand</small></h3><div className="bars">{v.map((x, i) => <div className="bar" key={i}><span>{x}</span><i className={x < 0 ? 'neg' : ''} style={{ height: Math.max(4, Math.abs(x) / 45 * 130) }} /><span>{m[i]}</span></div>)}</div></div></>}
-      {page === 'pnl' && <><Head t="Profit & Loss" lead="Profit and loss statement per company and for the group. Sample figures for one quarter." note="mockup, no function yet" />
-        <div className="card"><h3>Group, quarter<small>EUR thousand</small></h3><div className="tablewrap"><table><thead><tr><th>Line</th><th className="n">Amount</th></tr></thead><tbody>{pl.map(x => <tr key={x[0]}><td>{x[2] ? <b>{x[0]}</b> : x[0]}</td><td className="n">{x[2] ? <b>{x[1]}</b> : x[1]}</td></tr>)}</tbody></table></div></div></>}
-    </main>
+    <main>{scope === 'group' ? <Group /> : <Entity key={scope} k={scope} />}</main>
   </div>
 }
