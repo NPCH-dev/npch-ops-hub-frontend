@@ -9154,6 +9154,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           .cu-ev-t{font-size:12px;font-weight:600;color:var(--fg)} .cu-ev-m{font-size:10.5px;color:var(--fg3);margin-top:1px} .cu-ev-b{font-size:11.5px;color:var(--fg2);margin-top:3px}
           .cu-ai{border-color:color-mix(in srgb,var(--accent) 35%,var(--border));background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 6%,var(--bg2)),var(--bg2))}
           .cu-ai-note{font-size:10.5px;color:var(--fg3);margin-bottom:10px;display:flex;gap:6px;align-items:center}
+          .cu-ai.cu-scan{cursor:progress;position:relative}
+          .cu-scan-bar{height:3px;border-radius:2px;margin:-4px 0 10px;background:linear-gradient(90deg,transparent,var(--accent,#2563eb),transparent);background-size:200% 100%;animation:cuScan 1.2s linear infinite}
+          .cu-skel{height:12px;border-radius:6px;margin:6px 0;background:linear-gradient(90deg,rgba(128,128,128,.12),rgba(128,128,128,.28),rgba(128,128,128,.12));background-size:200% 100%;animation:cuScan 1.2s linear infinite}
+          @keyframes cuScan{0%{background-position:200% 0}100%{background-position:-200% 0}}
           .cu-ai-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px} .cu-ai-box{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
           .cu-ai-box{cursor:pointer;transition:border-color .15s} .cu-ai-box:hover{border-color:var(--accent)} .cu-ai-d{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:11px;line-height:1.5;color:var(--fg2)} .cu-ai-box.open .cu-ai-d{display:block}
           .cu-ai-l{font-size:10px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.05em;display:flex;gap:5px;align-items:center;margin-bottom:6px}
@@ -9202,10 +9206,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(custHtml) custHtml = String(custHtml).replace(/<div data-custcard="(\w+)"[^>]*><\/div>/g, (m, k) => { if(!CC[k]) return ''; used.add(k); return CC[k]; });
           const nm = k => used.has(k) ? '' : CC[k];
           const master = used.size ? `<div class="cu-master-free">${custHtml}</div>` : `<div class="cu-card"><div class="cu-h">${ci('building')}Master data<span class="cu-sp"></span><span class="cu-row-s">Fields can be changed with “Edit fields”</span></div>${custHtml || '<div class="cu-empty">No customer fields configured.</div>'}</div>`;
-          setTimeout(() => custLoadActivities(oIdx), 0); setTimeout(() => custLoadIntel(oIdx), 0);
+          setTimeout(() => custLoadActivities(oIdx), 0); setTimeout(() => { if(!window._cuScanStart || Date.now() - window._cuScanStart > 600000) window._cuScanning = false; custLoadIntel(oIdx).then(() => { if(window._cuScanning) custSetScanning(true); }); }, 0);
           return CUST_CSS + `<div class="cu">${nm('head')}${master}<div class="cu-grid"><div class="cu-col">${nm('orders')}${nm('contacts')}${nm('notes')}</div><div class="cu-col">${nm('intel')}${nm('activities')}</div></div></div>`;
         }
         function custIntelHtml(d, scanDate){
+          const html = custIntelHtml0(d, scanDate);
+          return window._cuScanning ? html.replace(/<div class="cu-row-s">(not found|none found)<\/div>/g, '<div class="cu-skel" style="width:70%"></div><div class="cu-skel" style="width:45%"></div>') : html;
+        }
+        function custIntelHtml0(d, scanDate){
           const e = escHtml, val = x => (x && typeof x === 'object') ? (x.value != null ? x.value : (x.name || '')) : (x == null ? '' : x);
           const chip = (t, c) => t ? `<span class="cu-chip ${c || 'n'}">${e(String(t))}</span>` : '';
           const src = x => (x && x.source) ? `<div class="cu-ai-d">Source: ${e(String(x.source))}</div>` : '';
@@ -9235,19 +9243,40 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const r = await api('/crm/companies/' + encodeURIComponent(id) + '/intelligence');
             const d = r && r.intelligence;
             if(d && typeof d === 'object' && Object.keys(d).length){
-              if(chip){ chip.textContent = 'Scanned'; chip.className = 'cu-chip g'; }
+              if(chip){ chip.textContent = window._cuScanning ? 'Scanning…' : 'Scanned'; chip.className = 'cu-chip ' + (window._cuScanning ? 'a' : 'g'); }
               body.innerHTML = custIntelHtml(d, r.last_scan_date ? String(r.last_scan_date).slice(0, 10) : '');
             }else{
-              if(chip){ chip.textContent = 'No scan yet'; chip.className = 'cu-chip n'; }
-              body.innerHTML = '<div class="cu-ai-note">No data yet. Click “Enrich Data” to scan public sources for this company.</div>';
+              if(window._cuScanning){
+                if(chip){ chip.textContent = 'Scanning…'; chip.className = 'cu-chip a'; }
+                body.innerHTML = '<div class="cu-ai-note">Scan running. Results appear here as soon as they are ready.</div><div class="cu-ai-g">' + ['Industry','Size','Technologies','Budget owners','Company development','Industry outlook'].map(l => '<div class="cu-ai-box"><div class="cu-ai-l">' + l + '</div><div class="cu-skel" style="width:70%"></div><div class="cu-skel" style="width:45%"></div></div>').join('') + '</div>';
+              }else{
+                if(chip){ chip.textContent = 'No scan yet'; chip.className = 'cu-chip n'; }
+                body.innerHTML = '<div class="cu-ai-note">No data yet. Click “Enrich Data” to scan public sources for this company.</div>';
+              }
             }
           }catch(err){
             if(chip) chip.textContent = 'Not available';
             body.innerHTML = '<div class="cu-ai-note">Account intelligence could not be loaded: ' + escHtml(String(err && err.message || err)) + '</div>';
           }
         };
+        window.custSetScanning = function(on){
+          window._cuScanning = !!on;
+          const card = document.querySelector('.cu-ai'); if(card) card.classList.toggle('cu-scan', !!on);
+          const old = document.getElementById('cu-scan-bar'); if(old) old.remove();
+          const body = document.getElementById('cu-ai-body');
+          if(on && body) body.insertAdjacentHTML('beforebegin', '<div id="cu-scan-bar" class="cu-scan-bar"></div>');
+        };
         window.custPollIntel = function(oIdx){
-          let n = 0; const t = setInterval(() => { n++; custLoadIntel(oIdx); if(n >= 12 || !document.getElementById('cu-ai-body')) clearInterval(t); }, 15000);
+          custSetScanning(true); custLoadIntel(oIdx);
+          const first = window._cuScanStart = Date.now(); const prev = window._cuLastScan || '';
+          const t = setInterval(async () => {
+            if(window._cuScanStart !== first || !document.getElementById('cu-ai-body')){ clearInterval(t); return; }
+            await custLoadIntel(oIdx);
+            const o = MOCK[oIdx] || {}; const id = o.companyId || o.company_id;
+            let done = false;
+            try{ const r = await api('/crm/companies/' + encodeURIComponent(id) + '/intelligence'); const ls = r && r.last_scan_date || ''; done = !!ls && ls !== prev && new Date(ls).getTime() > first - 60000; }catch(e){}
+            if(done || Date.now() - first > 600000){ clearInterval(t); custSetScanning(false); custLoadIntel(oIdx); }
+          }, 10000);
         };
         window.custEnrich = async function(oIdx){
           const o = MOCK[oIdx] || {}; const btn = document.getElementById('cu-enrich-btn');
