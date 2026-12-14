@@ -121,7 +121,7 @@ function Setup({ k }: { k: string }) {
 }
 
 
-const ENT_VIEWS: [string, string][] = [['overview', 'Overview'], ['setup', 'Company setup'], ['inbox', 'Inbox'], ['payables', 'Payables'], ['liquidity', 'Liquidity'], ['payments', 'Payments'], ['agent', 'Agents'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX'], ['pnl', 'Profit & Loss']]
+const ENT_VIEWS: [string, string][] = [['overview', 'Dashboard'], ['setup', 'Configuration'], ['inbox', 'Inbox'], ['payables', 'Payables'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX'], ['liquidity', 'Liquidity'], ['pnl', 'Profit & Loss'], ['payments', 'Payments'], ['agent', 'Agents']]
 const rowsOf = <T extends unknown[]>(a: T[], ent: string) => a.filter(r => ent === 'all' || r[0] === ent)
 const curOf = (ent: string) => ent === 'all' ? 'EUR' : CO[ent].cur
 
@@ -184,7 +184,7 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
 }
 
 function Group({ v, setV }: { v: string; setV: (v: string) => void }) {
-  const views: [string, string][] = [['overview', 'Entities'], ['liquidity', 'Liquidity planning'], ['pnl', 'Profit & Loss'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX']]
+  const views: [string, string][] = [['overview', 'Dashboard'], ['liquidity', 'Liquidity planning'], ['pnl', 'Profit & Loss'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX']]
   return <>
     <Head t="Group view" lead="All legal entities side by side. Operations run as one team, the books are kept per legal entity. Amounts stay in each entity's own currency." />
     <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
@@ -199,11 +199,16 @@ function Group({ v, setV }: { v: string; setV: (v: string) => void }) {
 }
 
 export default function FinanceAdmin() {
-  const { ent = 'group', view = 'overview' } = useParams(); const nav = useNavigate()
+  const { ent = 'germany', view = 'overview' } = useParams(); const nav = useNavigate()
   const known = ent === 'group' || KEYS.includes(ent)
   if (!known) return <div className="fad"><main style={{ gridColumn: '1/-1' }}><Head t="Unknown company" lead="This company is not set up in this browser. Add it in the Admin Hub first." note="" /></main></div>
   const go = (v: string) => nav('/finance-admin/' + ent + '/' + v)
-  return <div className="fad one"><main>{ent === 'group' ? <Group v={view} setV={go} /> : <Entity key={ent} k={ent} v={view} setV={go} />}<AddCompany /></main></div>
+  const switchTo = (k: string) => nav('/finance-admin/' + k + '/' + (k === 'group' && !['overview', 'liquidity', 'pnl', 'contracts', 'insurance', 'hr', 'opex'].includes(view) ? 'overview' : view))
+  return <div className="fad one"><main>
+    <div className="seg" role="tablist" aria-label="Company" style={{ borderBottom: '1px solid var(--f-line)', paddingBottom: 12 }}>
+      <span style={{ color: 'var(--f-muted)', alignSelf: 'center', marginRight: 4 }}>Company</span>
+      {['group', ...KEYS].map(k => <button key={k} role="tab" aria-selected={ent === k} className={ent === k ? 'on' : ''} onClick={() => switchTo(k)}>{k === 'group' ? 'All companies' : CO[k].name}</button>)}</div>
+    {ent === 'group' ? <Group v={view} setV={go} /> : <Entity key={ent} k={ent} v={view} setV={go} />}<AddCompany /></main></div>
 }
 
 function AddCompany() {
