@@ -72,7 +72,7 @@ const PAY: Record<string, [string, string, number, string, string][]> = {
 const money = (n: number, c: string) => c + ' ' + n.toLocaleString('en-US')
 const Pill = ({ s, t }: { s: St; t: string }) => <span className={'pill ' + s}>{t}</span>
 const Cards = ({ t, rows, tag }: { t: string; rows: KV[]; tag?: string }) => <div className="card"><h3>{t}<small>{tag}</small></h3>{rows.map(r => <div className="row" key={r[0]}><span>{r[0]}</span><span>{r[1]}</span></div>)}</div>
-const Head = ({ t, lead, note = 'sample data' }: { t: string; lead: string; note?: string }) => <><h1>{t}<span className="note">{note}</span></h1><p className="lead">{lead}</p></>
+const Head = ({ t, lead, note = 'sample data' }: { t: string; lead: string; note?: string }) => <><div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><h1 style={{ margin: 0 }}>{t}</h1>{note && <span className="note" style={{ marginLeft: 'auto' }}>{note}</span>}</div><p className="lead">{lead}</p></>
 const Table = ({ head, rows, num = [] }: { head: string[]; rows: (string | number | React.ReactElement)[][]; num?: number[] }) => <div className="card wide"><div className="tablewrap"><table><thead><tr>{head.map((h, i) => <th key={h} className={num.includes(i) ? 'n' : ''}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={num.includes(j) ? 'n' : ''}>{c}</td>)}</tr>)}</tbody></table></div></div>
 
 
@@ -102,7 +102,8 @@ function Setup({ k }: { k: string }) {
   return <>
     <div className="grid">
       <div className="card"><h3>Company data<small>{c.legal}</small></h3><div style={{ display: 'grid', gap: 10 }}>{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}</div></div>
-      <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
+      <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}
+        <div style={{ fontSize: 12, color: 'var(--f-muted)', borderTop: '1px solid var(--f-line)', paddingTop: 8 }}>Mail scan webhook (backend setting CH_SCAN_WEBHOOK_URL): <b style={{ color: 'var(--f-ink)' }}>not set</b>. It is kept in the backend environment, not in the browser. Scan now needs it.</div></div></div>
       <div className="card"><h3>NobleProg setup<small>country specifics</small></h3><div style={{ display: 'grid', gap: 10 }}>{NP_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
       <div className="card wide"><h3>Mail distribution lists<small>all lists this company uses, for example training, AI</small></h3>
         <div style={{ display: 'grid', gap: 8 }}>{lists.map((l, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) auto', gap: 8 }}>
@@ -257,20 +258,20 @@ export default function FinanceAdmin() {
   return <div className="fad one"><main>
     <div className="seg" role="tablist" aria-label="Company" style={{ borderBottom: '1px solid var(--f-line)', paddingBottom: 12 }}>
       <span style={{ color: 'var(--f-muted)', alignSelf: 'center', marginRight: 4 }}>Company</span>
-      {['group', ...KEYS].map(k => <button key={k} role="tab" aria-selected={ent === k} className={ent === k ? 'on' : ''} onClick={() => switchTo(k)}>{k === 'group' ? 'All companies' : CO[k].name}</button>)}</div>
-    {ent === 'group' ? <Group v={view} setV={go} /> : <Entity key={ent} k={ent} v={view} setV={go} />}<AddCompany /></main></div>
+      {['group', ...KEYS].map(k => <button key={k} role="tab" aria-selected={ent === k} className={ent === k ? 'on' : ''} onClick={() => switchTo(k)}>{k === 'group' ? 'All companies' : CO[k].name}</button>)}<AddCompany /></div>
+    {ent === 'group' ? <Group v={view} setV={go} /> : <Entity key={ent} k={ent} v={view} setV={go} />}</main></div>
 }
 
 function AddCompany() {
   const nav = useNavigate(); const [open, setOpen] = useState(false); const [nc, setNc] = useState({ name: '', code: '', cur: 'EUR' })
   const add = () => { const name = nc.name.trim(); if (!name) return; const key = 'x-' + (nc.code.trim().toLowerCase() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); const list = [...readExtras().filter(e => e.key !== key), { key, name, cur: nc.cur.trim() || 'EUR', code: nc.code.trim() }]; try { localStorage.setItem(EXTRA_KEY, JSON.stringify(list)) } catch { /* storage unavailable */ } registerExtras(list); window.dispatchEvent(new Event('fad-extras')); setOpen(false); setNc({ name: '', code: '', cur: 'EUR' }); nav('/finance-admin/' + key) }
   const st = { font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' } as const
-  return <div style={{ marginTop: 28 }}>
-    <div className="seg"><button onClick={() => setOpen(o => !o)}>+ Add company</button></div>
-    {open && <div className="card" style={{ maxWidth: 520, display: 'grid', gap: 8 }}>
+  return <>
+    <button onClick={() => setOpen(o => !o)} style={{ marginLeft: 'auto' }}>+ Add company</button>
+    {open && <div className="card" style={{ flexBasis: '100%', maxWidth: 520, display: 'grid', gap: 8 }}>
       <input id="fad-new-name" placeholder="Name, for example NobleProg Georgia" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} style={st} />
       <input id="fad-new-code" placeholder="Country code, for example GE" value={nc.code} onChange={e => setNc({ ...nc, code: e.target.value })} style={st} />
       <input id="fad-new-cur" placeholder="Currency" value={nc.cur} onChange={e => setNc({ ...nc, cur: e.target.value })} style={st} />
       <div className="seg" style={{ margin: 0 }}><button className="on" onClick={add}>Create</button></div></div>}
-  </div>
+  </>
 }
