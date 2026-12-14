@@ -44,6 +44,16 @@ export async function api<T = unknown>(path: string, opts: RequestInit = {}): Pr
   return res.json() as Promise<T>
 }
 
+export async function apiBlob(path: string): Promise<Blob> {
+  const headers: Record<string, string> = {}
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  const res = await fetch(apiBase() + path, { headers })
+  if (res.status === 401) { clearToken(); onUnauthorized(); throw new ApiError('Session expired, please sign in again', 401) }
+  if (!res.ok) throw new ApiError(`${res.status} ${res.statusText}`, res.status)
+  return res.blob()
+}
+
 export async function login(username: string, password: string): Promise<string> {
   const res = await fetch(apiBase() + '/auth/login', {
     method: 'POST',

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError } from '../lib/api'
+import { api, apiBlob, ApiError } from '../lib/api'
 import { rows } from '../lib/format'
 import './swiss-admin-hub.css'
 
-type Mail = { id: string; from: string; via: string; subject: string; received: string; cat: string; unread: boolean; att: { n: string; p: number }[]; wants: string; amount: number | null; amountNote: string; deadline: string | null; conf: string; payable: string | null; body: string }
+type Mail = { id: string; message_id?: string; from: string; via: string; subject: string; received: string; cat: string; unread: boolean; att: { n: string; p: number }[]; wants: string; amount: number | null; amountNote: string; deadline: string | null; conf: string; payable: string | null; body: string }
 type Act = { id: string; mail: string; t: string; due: string; owner: string; done: boolean }
 type Pay = { id: string; cred: string; ref: string; inv: string; due: string; net: number; vatR: number; status: string; owner: string; iban: string; qr: string; terms: string; mail: string | null; paidOn?: string }
 type Fc = { label: string; date: string; amt: number }
@@ -76,6 +77,45 @@ const SAMPLE = {
 async function load<T>(path: string, fallback: T): Promise<{ data: T; sample: boolean }> {
   try { return { data: rows<T extends (infer U)[] ? U : never>(await api(path)) as unknown as T, sample: false } }
   catch (e) { if (e instanceof ApiError && e.status !== 401 && e.status !== 403) return { data: fallback, sample: true }; if (!(e instanceof ApiError)) return { data: fallback, sample: true }; throw e }
+}
+
+
+type FullMail = { body_text: string | null; attachments: { id: string; filename: string }[] }
+function HoverPop({ label, className, children, onOpen }: { label: React.ReactNode; className?: string; children: React.ReactNode; onOpen?: () => void }) {
+  const [open, setOpen] = useState(false)
+  const t = useRef<number | undefined>(undefined)
+  const show = () => { window.clearTimeout(t.current); t.current = window.setTimeout(() => { setOpen(true); onOpen?.() }, 200) }
+  const hide = () => { window.clearTimeout(t.current); t.current = window.setTimeout(() => setOpen(false), 250) }
+  return <span className={'sah-hp ' + (className || '')} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide} tabIndex={0}>
+    {label}{open && <span className="sah-pop" role="dialog" onMouseEnter={show} onMouseLeave={hide}>{children}</span>}
+  </span>
+}
+function MailBodyPop({ mail, sample }: { mail: Mail; sample: boolean }) {
+  const key = mail.message_id || mail.id
+  const [full, setFull] = useState<FullMail | null>(null); const [msg, setMsg] = useState('')
+  const load = () => { if (sample || full || msg) return; setMsg('Loading…'); api<FullMail>('/ch/mails/' + encodeURIComponent(key) + '/full').then(r => { setFull(r); setMsg('') }).catch(e => setMsg((e as Error).message)) }
+  const text = full?.body_text || (sample || (!full && !msg) ? mail.body : '')
+  return <HoverPop className="sah-bodyhp" onOpen={load} label={<span className="sah-link">Mail content</span>}>
+    <div className="sah-pop-hd">{mail.subject}</div>
+    <div className="sah-pop-body">{text || msg || 'No mail text stored yet. The mail agent has to upload it first.'}</div>
+    {full && !full.body_text && <div className="muted small">No mail text stored yet. The mail agent has to upload it first.</div>}
+  </HoverPop>
+}
+function PdfPop({ mail, name, sample }: { mail: Mail; name: string; sample: boolean }) {
+  const key = mail.message_id || mail.id
+  const [url, setUrl] = useState(''); const [msg, setMsg] = useState('')
+  const started = useRef(false)
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
+  const load = () => {
+    if (sample || started.current) return
+    started.current = true; setMsg('Loading…')
+    api<FullMail>('/ch/mails/' + encodeURIComponent(key) + '/full')
+      .then(f => { const a = f.attachments.find(x => x.filename === name) || f.attachments[0]; if (!a) throw new Error('PDF is not stored yet. The mail agent has to upload it first.'); return apiBlob('/ch/mails/' + encodeURIComponent(key) + '/attachments/' + a.id) })
+      .then(b => { setUrl(URL.createObjectURL(b)); setMsg('') }).catch(e => { started.current = false; setMsg((e as Error).message) })
+  }
+  return <HoverPop className="sah-pdfhp" onOpen={load} label={<span className="sah-link">{name}</span>}>
+    {url ? <iframe className="sah-pdf" src={url} title={name} /> : <div className="sah-pop-body">{sample ? 'Sample mode: the PDF preview appears here once the attachment is stored in the backend.' : (msg || 'Loading…')}</div>}
+  </HoverPop>
 }
 
 export const CH_SAMPLE = SAMPLE
@@ -185,10 +225,11 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
                 <dt>Wants from you</dt><dd>{cur.wants}</dd>
                 <dt>Amount</dt><dd>{cur.amount != null ? <><span className="num2">{chf(cur.amount)}</span> <span className="muted">{cur.amountNote}</span></> : <span className="muted">No payment</span>}</dd>
                 <dt>Deadline</dt><dd>{cur.deadline ? <><span className="num2">{fmtD(cur.deadline)}</span> <DueChip due={cur.deadline} /></> : <span className="muted">None</span>}</dd>
+                <dt>Mail content</dt><dd><MailBodyPop mail={cur} sample={sample} /> <span className="muted small">hover to read the full mail</span></dd>
               </dl>
             </div>
             <p className="muted">{cur.body}</p>
-            {cur.att.map(a => <div key={a.n} className="sah-att"><span className="ico">PDF</span><div style={{ flex: 1, minWidth: 0 }}><div>{a.n}</div><div className="muted small">{a.p} page{a.p > 1 ? 's' : ''}, read by the agent</div></div></div>)}
+            {cur.att.map(a => <div key={a.n} className="sah-att"><span className="ico">PDF</span><div style={{ flex: 1, minWidth: 0 }}><div><PdfPop mail={cur} name={a.n} sample={sample} /></div><div className="muted small">{a.p} page{a.p > 1 ? 's' : ''}, read by the agent</div></div></div>)}
             {curPay && <div className="sah-linked"><div><div className="muted small">Invoice created from this mail</div><b>{curPay.cred}</b> {chf(gross(curPay))} due {fmtD(curPay.due)}</div><button onClick={() => { setView('payables'); setOpenRow(curPay.id) }}>Open in Payables</button></div>}
             <h4>Action items for this mail</h4>
             {acts.filter(a => a.mail === cur.id).map(a => <ActRow key={a.id} a={a} onToggle={toggle} />)}
