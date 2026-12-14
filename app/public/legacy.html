@@ -12631,6 +12631,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         <!-- Left: Agent Cards -->
         <div>
           <div style="font-size:12px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Agents</div>
+          <div id="agent-filter" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
           <div class="agent-grid" id="agent-grid">
             <!-- filled by JS -->
           </div>
@@ -16613,31 +16614,31 @@ async function confirmNewSprint() {
 
 const AGENTS_DEF = [
   {
-    id: 'gMvgFKlVbUuzu5r0', icon: '🗺️', name: 'Planner Agent',
+    id: 'gMvgFKlVbUuzu5r0', area: 'Backend team', icon: '🗺️', name: 'Planner Agent',
     desc: 'Liest das Repository, plant Backend-Tickets (todo → ## PLAN, Status backlog) und gibt sie an den Developer Agent.',
     trigger: 'Auf Anfrage', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: 'W4nCLRYiml6ImO2e', icon: '🤖', name: 'Developer Agent',
+    id: 'W4nCLRYiml6ImO2e', area: 'Backend team', icon: '🤖', name: 'Developer Agent',
     desc: 'Implementiert Tickets vollautomatisch — lädt nächstes Ticket, generiert Code mit LLM, committed in GitHub.',
     trigger: 'Stündlich 18–24 Uhr', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: 'emZTa7ihP9qHur7K', icon: '👑', name: 'Product Owner Agent',
+    id: 'emZTa7ihP9qHur7K', area: 'Backend team', icon: '👑', name: 'Product Owner Agent',
     desc: 'Plant täglich den Sprint-Tag: liest aktiven Sprint, holt GitHub Commits, schreibt Tagesplan und benachrichtigt Google Chat.',
     trigger: 'Täglich 17:30', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: 'Pb0pOjSWMZeqD1NL', icon: '🧪', name: 'Tester Agent',
+    id: 'Pb0pOjSWMZeqD1NL', area: 'Backend team', icon: '🧪', name: 'Tester Agent',
     desc: 'Generiert pytest Tests für alle heutigen Commits und committed sie ins Repo.',
     trigger: 'Täglich 20:00', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
   },
   {
-    id: 'WOSU4hfwvzkE43nB', icon: '🔒', name: 'Security Agent',
+    id: 'WOSU4hfwvzkE43nB', area: 'Backend team', icon: '🔒', name: 'Security Agent',
     desc: 'Analysiert heutige Commits auf OWASP Top 10 Schwachstellen und erstellt Security-Report.',
     trigger: 'Täglich 21:00', model: 'qwen2.5-coder:32b',
     active: true, lastRun: null, nextRun: null,
@@ -16708,51 +16709,58 @@ const AGENTS_DEF = [
     group: 'development',
   },
   {
-    id: 'yoVqqJGgs5diBX1m', icon: '📥', name: 'Bookings Gmail Agent',
+    id: 'yoVqqJGgs5diBX1m', area: 'Bookings & mail', icon: '📥', name: 'Bookings Gmail Agent',
     desc: 'System Agent: liest Buchungs-Mails aus Gmail und legt Buchungen an.',
     trigger: 'Zeitgesteuert / Webhook', model: null,
     active: true, lastRun: null, nextRun: null,
     group: 'system',
   },
   {
-    id: 'rKv0Mf7u4JIbX0Z6', icon: '✉️', name: 'Order Mails',
+    id: 'rKv0Mf7u4JIbX0Z6', area: 'Bookings & mail', icon: '✉️', name: 'Order Mails',
     desc: 'System Agent: verarbeitet Auftrags-Mails (Activities, CC-Verteiler).',
     trigger: 'Webhook', model: null,
     active: true, lastRun: null, nextRun: null,
     group: 'system',
   },
   {
-    id: 'hbDNA72UPB812b3U', icon: '📁', name: 'Order Drive Folder',
+    id: 'hbDNA72UPB812b3U', area: 'Drive', icon: '📁', name: 'Order Drive Folder',
     desc: 'System Agent: legt Drive-Ordner für Aufträge an.',
     trigger: 'Webhook', model: null,
     active: true, lastRun: null, nextRun: null,
     group: 'system',
   },
   {
-    id: 'smL5PzXU6b9IFii3', icon: '📄', name: 'Order Drive File',
+    id: 'smL5PzXU6b9IFii3', area: 'Drive', icon: '📄', name: 'Order Drive File',
     desc: 'System Agent: legt Dateien im Auftrags-Ordner ab.',
     trigger: 'Webhook', model: null,
     active: true, lastRun: null, nextRun: null,
     group: 'system',
   },
   {
-    id: 'CDMGlENyEpqwP05h', icon: '🏷️', name: 'Order Drive Rename',
+    id: 'CDMGlENyEpqwP05h', area: 'Drive', icon: '🏷️', name: 'Order Drive Rename',
     desc: 'System Agent: benennt Auftrags-Ordner um.',
     trigger: 'Webhook', model: null,
     active: true, lastRun: null, nextRun: null,
     group: 'system',
   },
   {
-    id: 'q2YuZgwoFVaQPM5B', icon: '🧾', name: 'Offer PDF Fetch',
+    id: 'q2YuZgwoFVaQPM5B', area: 'Offers', icon: '🧾', name: 'Offer PDF Fetch',
     desc: 'System Agent: holt Angebots-PDFs für Buchungen.',
     trigger: 'Webhook', model: null,
     active: true, lastRun: null, nextRun: null,
     group: 'system',
   },
   {
-    id: 'PQKEeiGgCktwfOzZ', icon: '⚡', name: 'Deploy Now',
+    id: 'PQKEeiGgCktwfOzZ', area: 'Deployment', icon: '⚡', name: 'Deploy Now',
     desc: 'System Agent: sofortiges Deployment per gesichertem Webhook.',
     trigger: 'Webhook', model: null,
+    active: true, lastRun: null, nextRun: null,
+    group: 'system',
+  },
+  {
+    id: 'kk3Fc9H933VNhNZ7', area: 'Customers', icon: '🔍', name: 'Account Intelligence (Enrich)',
+    desc: 'System Agent: scannt Firmenname und Website (nur diese Daten, keine Kontaktdaten) und liefert Account-Intelligence für die Kundenseite.',
+    trigger: 'Webhook (Enrich Data)', model: 'default-chat',
     active: true, lastRun: null, nextRun: null,
     group: 'system',
   },
@@ -17108,6 +17116,36 @@ function hideRunTooltip() {
 }
 
 // ── Agent Card Grid ───────────────────────────────────────────────────────────
+// ── Agent grid: grouped (Development / System) with area filter ──────────────
+let _agFilter = 'all';
+function setAgentFilter(f) { _agFilter = f; _renderAgentGridFromCache(); }
+function _groupedAgentGrid(cardFn) {
+  const grpLabel = { development: 'Development agents', system: 'System agents' };
+  const agArea = a => a.area || (a.group === 'system' ? 'Other' : 'Backend team');
+  const grpOf = a => a.group || 'development';
+  const areas = {}; AGENTS_DEF.forEach(a => { const g = grpOf(a); (areas[g] = areas[g] || new Set()).add(agArea(a)); });
+  const chip = (key, label, n) => '<span onclick="setAgentFilter(\'' + key.replace(/'/g, '') + '\')" style="cursor:pointer;padding:3px 10px;border-radius:12px;font-size:12px;border:1px solid var(--border);' + (_agFilter === key ? 'background:var(--accent,#3b82f6);color:#fff;border-color:transparent' : 'color:var(--fg2)') + '">' + label + (n != null ? ' <span style="opacity:.7">' + n + '</span>' : '') + '</span>';
+  const cnt = fn => AGENTS_DEF.filter(fn).length;
+  let chips = chip('all', 'All', AGENTS_DEF.length) + chip('grp:development', 'Development', cnt(a => grpOf(a) === 'development')) + chip('grp:system', 'System', cnt(a => grpOf(a) === 'system'));
+  if (areas.system) [...areas.system].sort().forEach(ar => { chips += chip('area:' + ar, ar, cnt(a => grpOf(a) === 'system' && agArea(a) === ar)); });
+  const bar = document.getElementById('agent-filter');
+  if (bar) bar.innerHTML = chips;
+  const sel = a => _agFilter === 'all' || _agFilter === 'grp:' + grpOf(a) || _agFilter === 'area:' + agArea(a);
+  let out = '';
+  ['development', 'system'].forEach(g => {
+    const list = AGENTS_DEF.filter(a => grpOf(a) === g && sel(a));
+    if (!list.length) return;
+    out += '<div style="grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:' + (out ? '14px' : '0') + ' 0 2px;padding-bottom:4px;border-bottom:1px solid var(--border);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--fg2)">' + grpLabel[g] + ' <span style="color:var(--fg3);font-weight:400">' + list.length + '</span></div>';
+    const byArea = {}; list.forEach(a => { (byArea[agArea(a)] = byArea[agArea(a)] || []).push(a); });
+    const keys = Object.keys(byArea).sort();
+    keys.forEach(ar => {
+      if (g === 'system' || keys.length > 1) out += '<div style="grid-column:1/-1;font-size:11px;color:var(--fg3);margin:6px 0 0">' + ar + '</div>';
+      out += byArea[ar].map(cardFn).join('');
+    });
+  });
+  return out || '<div style="grid-column:1/-1;color:var(--fg3);font-size:12px">No agents in this area</div>';
+}
+
 function _renderAgentGridFromCache() {
   const grid = document.getElementById('agent-grid');
   if (!grid) return;
@@ -17116,7 +17154,7 @@ function _renderAgentGridFromCache() {
   grid.querySelectorAll('[id^="card-runs-"]').forEach(el => {
     if (el.style.display !== 'none') openRuns.add(el.id.replace('card-runs-', ''));
   });
-  grid.innerHTML = AGENTS_DEF.map(a => {
+  const _cardFn = (a) => {
     // Status aus n8n Executions (live) oder Mock-Traces
     const liveExecs = _agentsExecCache[a.id] || [];
     const mockTraces = MOCK_TRACES.filter(t => t.wfId === a.id);
@@ -17193,7 +17231,8 @@ function _renderAgentGridFromCache() {
           <div id="card-runs-${a.id}" style="display:none;margin-top:4px">${rows}</div>`;
         })()}
       </div>`;
-  }).join('');
+  };
+  grid.innerHTML = _groupedAgentGrid(_cardFn);
   // Restore open card-runs panels after re-render
   openRuns.forEach(agentId => {
     const panel = document.getElementById('card-runs-' + agentId);
