@@ -32,6 +32,17 @@ const CO: Record<string, Co> = {
     docs: [['Handelsregisterauszug', 'to upload'], ['Articles of association', 'to upload'], ['Founding deed', 'to upload']] },
 }
 const KEYS = ['germany', 'austria', 'switzerland']
+// Additional companies (other locations, other languages) are added by the user and kept in this browser until the backend exists.
+type Extra = { key: string; name: string; cur: string; code: string }
+const EXTRA_KEY = 'npch_extra_companies'
+function readExtras(): Extra[] { try { return JSON.parse(localStorage.getItem(EXTRA_KEY) || '[]') } catch { return [] } }
+function registerExtras(list: Extra[]) {
+  list.forEach(e => {
+    if (!CO[e.key]) CO[e.key] = { name: e.name, legal: e.name, cur: e.cur, prof: [['Legal name', ''], ['Legal form', ''], ['Register', ''], ['Tax number', ''], ['VAT ID', ''], ['Founded', ''], ['Managing director', '']], banks: [['Main account', ''], ['Payment tool', '']], adv: [['Tax advisor', ''], ['Payroll', ''], ['Lawyer', '']], ins: [], lic: [], con: [], hr: [], docs: [] }
+    if (!KEYS.includes(e.key)) KEYS.push(e.key)
+  })
+}
+registerExtras(readExtras())
 const OPEX: Record<string, [string, string, number, string, string][]> = {
   germany: [['Office lease', 'Property', 4200, 'monthly', '2028-12-31'], ['Microsoft 365', 'Subscription', 310, 'monthly', 'auto renew'], ['Liability insurance', 'Insurance', 180, 'monthly', '2027-01-01'], ['Payroll service', 'Service', 420, 'monthly', '2027-06-30'], ['Telecom', 'Utilities', 95, 'monthly', 'auto renew']],
   austria: [['Coworking desk', 'Property', 350, 'monthly', 'monthly notice'], ['Tax advisor', 'Service', 280, 'monthly', '2027-12-31']],
@@ -74,20 +85,34 @@ const MAIL_FIELDS: [string, string, string][] = [
   ['invoice_mailbox', 'Invoice mailbox', 'address that receives incoming invoices'],
   ['invoice_senders', 'Known invoice senders', 'domains or addresses, comma separated'],
 ]
+const NP_FIELDS: [string, string, string][] = [
+  ['np_country_code', 'NobleProg country code', 'internal code, for example DE'],
+  ['np_website', 'NobleProg website', 'internal website of this country'],
+  ['np_language', 'Working language', 'for example German, Georgian, Chinese'],
+  ['np_timezone', 'Time zone', 'for example Europe/Berlin'],
+]
 const KEY = (k: string) => 'npch_company_setup_' + k
 function loadSetup(k: string): Record<string, string> { try { return JSON.parse(localStorage.getItem(KEY(k)) || '{}') } catch { return {} } }
 
 function Setup({ k }: { k: string }) {
   const c = CO[k]; const [vals, setVals] = useState<Record<string, string>>(() => loadSetup(k)); const [saved, setSaved] = useState(false)
+  const [lists, setLists] = useState<{ addr: string; purpose: string }[]>(() => { try { return JSON.parse(loadSetup(k).lists || '[]') } catch { return [] } })
   const val = (id: string, def = '') => vals[id] ?? def
   const set = (id: string, v: string) => { setVals(o => ({ ...o, [id]: v })); setSaved(false) }
-  const save = () => { try { localStorage.setItem(KEY(k), JSON.stringify(vals)); setSaved(true) } catch { /* storage unavailable */ } }
+  const save = () => { try { localStorage.setItem(KEY(k), JSON.stringify({ ...vals, lists: JSON.stringify(lists) })); setSaved(true) } catch { /* storage unavailable */ } }
   const inp = (id: string, label: string, def = '', hint?: string) => <label key={id} style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{label}{hint ? ' · ' + hint : ''}</span>
     <input id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
   return <>
     <div className="grid">
       <div className="card"><h3>Company data<small>{c.legal}</small></h3><div style={{ display: 'grid', gap: 10 }}>{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}</div></div>
       <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
+      <div className="card"><h3>NobleProg setup<small>country specifics</small></h3><div style={{ display: 'grid', gap: 10 }}>{NP_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
+      <div className="card wide"><h3>Mail distribution lists<small>all lists this company uses, for example training, AI</small></h3>
+        <div style={{ display: 'grid', gap: 8 }}>{lists.map((l, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) auto', gap: 8 }}>
+          <input id={'cs-' + k + '-list-a-' + i} placeholder="address, for example training@..." value={l.addr} onChange={e => setLists(lists.map((x, j) => j === i ? { ...x, addr: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
+          <input id={'cs-' + k + '-list-p-' + i} placeholder="purpose, for example customer training requests" value={l.purpose} onChange={e => setLists(lists.map((x, j) => j === i ? { ...x, purpose: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
+          <button onClick={() => setLists(lists.filter((_, j) => j !== i))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Remove</button></div>)}
+          <div><button onClick={() => setLists([...lists, { addr: '', purpose: '' }])} style={{ font: 'inherit', padding: '6px 12px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Add list</button></div></div></div>
       <div className="card"><h3>Banks and advisors<small>{c.cur}</small></h3><div style={{ display: 'grid', gap: 10 }}>{[...c.banks, ...c.adv].map(r => inp('b_' + r[0], r[0], r[1].startsWith('not set') || r[1].startsWith('Name') ? '' : r[1]))}</div></div>
     </div>
     <div className="seg" style={{ marginTop: 14, alignItems: 'center' }}><button className="on" onClick={save}>Save setup</button>
@@ -122,10 +147,11 @@ function Hub({ k }: { k: string }) {
 
 type Page = 'hub' | 'contracts' | 'insurance' | 'hr' | 'opex' | 'liquidity' | 'pnl'
 export default function FinanceAdmin() {
-  const [page, setPage] = useState<Page>('hub'); const [co, setCo] = useState('germany'); const [f, setF] = useState('all'); const [oc, setOc] = useState('germany')
+  const [page, setPage] = useState<Page>('hub'); const [co, setCo] = useState('germany'); const [f, setF] = useState('all'); const [oc, setOc] = useState('germany'); const [, bump] = useState(0); const [adding, setAdding] = useState(false); const [nc, setNc] = useState({ name: '', code: '', cur: 'EUR' })
+  const addCo = () => { const name = nc.name.trim(); if (!name) return; const key = 'x-' + (nc.code.trim().toLowerCase() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); const list = [...readExtras().filter(e => e.key !== key), { key, name, cur: nc.cur.trim() || 'EUR', code: nc.code.trim() }]; try { localStorage.setItem(EXTRA_KEY, JSON.stringify(list)) } catch { /* storage unavailable */ } registerExtras(list); setNc({ name: '', code: '', cur: 'EUR' }); setAdding(false); setCo(key); setPage('hub'); bump(n => n + 1) }
   const flt = <T extends unknown[]>(a: T[]) => a.filter(r => f === 'all' || r[0] === f)
   const nb = (p: Page, l: string, after?: () => void) => <button className={page === p ? 'on' : ''} onClick={() => { setPage(p); after?.() }}>{l}</button>
-  const cr = flt(CONTRACTS); const rows = OPEX[oc]; const sum = rows.reduce((a, r) => a + r[2], 0); const cur = CO[oc].cur
+  const cr = flt(CONTRACTS); const rows = OPEX[oc] || []; const sum = rows.reduce((a, r) => a + r[2], 0); const cur = CO[oc].cur
   const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']; const v = [42, 31, 18, -6, 12, 27]
   const pl: [string, number, boolean][] = [['Revenue', 520, false], ['Cost of delivery (trainers)', -310, false], ['Gross profit', 210, true], ['Personnel', -95, false], ['OPEX', -48, false], ['Operating result', 67, true]]
   return <div className="fad">
@@ -133,6 +159,12 @@ export default function FinanceAdmin() {
       <h2>Finance &amp; Admin</h2>
       {nb('hub', 'Admin Hub')}
       <div className="sub">{KEYS.map(k => <button key={k} className={page === 'hub' && co === k ? 'on' : ''} onClick={() => { setPage('hub'); setCo(k) }}>{CO[k].name}</button>)}</div>
+      <div className="sub"><button onClick={() => setAdding(a => !a)}>+ Add company</button></div>
+      {adding && <div className="sub" style={{ display: 'grid', gap: 6, padding: '6px 6px 6px 8px' }}>
+        <input id="fad-new-name" placeholder="Name, for example NobleProg Georgia" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} style={{ font: 'inherit', padding: '5px 8px', borderRadius: 6, border: '1px solid #2a3149', background: '#0f121b', color: '#e6e9f2' }} />
+        <input id="fad-new-code" placeholder="Country code, for example GE" value={nc.code} onChange={e => setNc({ ...nc, code: e.target.value })} style={{ font: 'inherit', padding: '5px 8px', borderRadius: 6, border: '1px solid #2a3149', background: '#0f121b', color: '#e6e9f2' }} />
+        <input id="fad-new-cur" placeholder="Currency" value={nc.cur} onChange={e => setNc({ ...nc, cur: e.target.value })} style={{ font: 'inherit', padding: '5px 8px', borderRadius: 6, border: '1px solid #2a3149', background: '#0f121b', color: '#e6e9f2' }} />
+        <button className="on" onClick={addCo}>Create</button></div>}
       {nb('contracts', 'Contracts')}{nb('insurance', 'Insurance')}{nb('hr', 'HR & payroll')}{nb('opex', 'OPEX')}
       <div className="grp">Finance</div>
       <div className="sub">{nb('liquidity', 'Liquidity planning')}{nb('pnl', 'Profit & Loss')}</div>
