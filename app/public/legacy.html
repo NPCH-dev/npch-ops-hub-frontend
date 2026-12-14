@@ -16935,6 +16935,7 @@ function _liveSnippet(runData) {
   if (t?.ticketName) return { label: 'Working on ticket', text: t.ticketName };
   return null;
 }
+const _liveDone = new Set();
 async function liveTick() {
   if (_liveBusy) return;
   const box = document.getElementById('agc-live');
@@ -16942,13 +16943,23 @@ async function liveTick() {
   _liveBusy = true;
   try {
     const wfIds = AGENTS_DEF.filter(a => !a.group || a.group === 'development').map(a => a.id);
-    const lists = await Promise.allSettled(wfIds.map(id => api('/admin/n8n/executions?workflow_id=' + id + '&limit=5')));
+    // The execution list never contains running runs, so find them as gaps in the run numbers.
+    const list = await api('/admin/n8n/executions?limit=40');
+    const arr = Array.isArray(list) ? list : (list && (list.executions || list.items)) || [];
+    const ids = arr.map(e => parseInt(e.id, 10)).filter(n => !isNaN(n));
     const running = [];
-    lists.forEach((r, i) => {
-      if (r.status !== 'fulfilled') return;
-      const arr = Array.isArray(r.value) ? r.value : (r.value && (r.value.executions || r.value.items)) || [];
-      arr.forEach(e => { if (e.status === 'running') running.push({ id: String(e.id), wf: wfIds[i], started: new Date(e.startedAt || e.started_at) }); });
-    });
+    if (ids.length) {
+      const have = new Set(ids), maxId = Math.max(...ids), minId = Math.min(...ids);
+      const cand = [];
+      for (let n = maxId + 4; n >= minId; n--) { if (!have.has(n) && !_liveDone.has(n)) cand.push(n); }
+      for (const n of cand.slice(0, 12)) {
+        try {
+          const d = await api('/admin/n8n/executions/' + n);
+          if (d && d.status === 'running' && wfIds.includes(d.workflowId)) running.push({ id: String(n), wf: d.workflowId, started: new Date(d.startedAt), pre: d });
+          else if (d && d.status && d.status !== 'new' && d.status !== 'waiting') _liveDone.add(n);
+        } catch (e) { if (n <= maxId) _liveDone.add(n); }
+      }
+    }
     if (!running.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
     const parts = [];
     for (const run of running.slice(0, 3)) {
