@@ -16917,27 +16917,46 @@ async function loadAgentsPage() {
 let _tlRuns = [];
 // ── Live view: what running agents are doing right now ─────────────────────
 let _liveTimer = null, _liveBusy = false;
-function _liveNodeLine(name, r) {
+const _liveOpen = new Set();
+function _liveToggle(key) { if (_liveOpen.has(key)) _liveOpen.delete(key); else _liveOpen.add(key); _liveBusy = false; liveTick(true); }
+function _liveOut(r) {
+  if (!r) return '';
+  if (r.error) return 'Error: ' + (r.error.message || JSON.stringify(r.error));
+  const j = r.data?.main?.[0]?.[0]?.json;
+  if (!j) return '(no output)';
+  const m = j.choices?.[0]?.message;
+  if (m) {
+    const th = m.reasoning_content || m.reasoning || '';
+    return (th ? 'THINKING\n' + th + '\n\nANSWER\n' : '') + (m.content || '');
+  }
+  let t; try { t = JSON.stringify(j, null, 2); } catch (e) { t = String(j); }
+  return t.length > 6000 ? t.slice(0, 6000) + '\n… (truncated)' : t;
+}
+function _liveNodeLine(name, r, runId) {
   const st = r.executionStatus === 'success' ? '✓' : (r.executionStatus === 'error' ? '✕' : '…');
   const col = r.executionStatus === 'error' ? '#ef4444' : '#22c55e';
   const ms = r.executionTime != null ? (r.executionTime >= 1000 ? (r.executionTime / 1000).toFixed(1) + ' s' : r.executionTime + ' ms') : '';
-  return `<div style="display:flex;gap:8px;font-size:12px;padding:2px 0"><span style="color:${col};width:12px">${st}</span><span style="flex:1">${escHtml(name)}</span><span style="color:var(--fg3)">${ms}</span></div>`;
+  const key = runId + '|' + name;
+  const open = _liveOpen.has(key);
+  const k = escHtml(key).replace(/'/g, '&#39;');
+  return `<div><div onclick="_liveToggle('${k}')" title="Click to show the result of this step" style="display:flex;gap:8px;font-size:12px;padding:3px 2px;cursor:pointer;border-radius:4px" onmouseover="this.style.background='var(--bg2,rgba(127,127,127,.12))'" onmouseout="this.style.background=''"><span style="color:${col};width:12px">${st}</span><span style="flex:1">${escHtml(name)}</span><span style="color:var(--fg3)">${ms}</span><span style="color:var(--fg3);width:10px">${open ? '▾' : '▸'}</span></div>`
+    + (open ? `<pre data-scroll="${k}" style="white-space:pre-wrap;font-size:11px;max-height:260px;overflow:auto;margin:2px 0 6px 20px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--fg2)">${escHtml(_liveOut(r))}</pre>` : '') + '</div>';
 }
 function _liveSnippet(runData) {
-  // Prefer the latest LLM answer, else the ticket text
+  // Prefer the latest LLM answer (incl. thinking if the model returns it), else the ticket text
   const llmKeys = ['🧠 LiteLLM Korrektur', '🧠 LiteLLM aufrufen', 'LiteLLM Planer'];
   for (const k of llmKeys) {
     const j = runData[k]?.[0]?.data?.main?.[0]?.[0]?.json;
-    const c = j?.choices?.[0]?.message?.content;
-    if (c) return { label: 'Latest model answer', text: c.length > 900 ? c.slice(0, 900) + ' …' : c };
+    const m = j?.choices?.[0]?.message;
+    if (m?.content) { const th = m.reasoning_content || m.reasoning || ''; return { label: 'Latest model answer', text: (th ? 'THINKING\n' + th + '\n\nANSWER\n' : '') + m.content }; }
   }
   const t = runData['🎫 Ticket auswählen']?.[0]?.data?.main?.[0]?.[0]?.json;
   if (t?.ticketName) return { label: 'Working on ticket', text: t.ticketName };
   return null;
 }
 const _liveDone = new Set();
-async function liveTick() {
-  if (_liveBusy) return;
+async function liveTick(force) {
+  if (_liveBusy && !force) return;
   const box = document.getElementById('agc-live');
   if (!box || !CONFIG.authToken || (location.hash || '').replace('#', '').split('?')[0] !== 'agents') return;
   _liveBusy = true;
@@ -16969,6 +16988,7 @@ async function liveTick() {
       const entries = Object.entries(runData).map(([name, arr]) => [name, arr[arr.length - 1]]).filter(([, r]) => r)
         .sort((a, b) => (a[1].startTime || 0) - (b[1].startTime || 0));
       const last = entries[entries.length - 1];
+      entries.reverse(); // newest step first
       const elapsed = Math.round((Date.now() - run.started.getTime()) / 1000);
       const fmt = s => s >= 60 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : s + ' s';
       let now = 'Starting…';
@@ -16983,11 +17003,13 @@ async function liveTick() {
       parts.push(`<div style="margin-bottom:12px">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:16px">${agent.icon || '🤖'}</span><b style="font-size:13px">${escHtml(agent.name)}</b><span style="font-size:11px;color:var(--fg3)">run ${escHtml(run.id)} · running ${fmt(elapsed)}</span><span style="margin-left:auto;font-size:11px;color:#3b82f6">● live</span></div>
         <div style="font-size:12px;color:var(--fg2);margin-bottom:6px">${escHtml(now)}</div>
-        <div style="max-height:150px;overflow:auto;border:1px solid var(--border);border-radius:6px;padding:6px 8px;background:var(--bg)">${entries.length ? entries.map(([n, r]) => _liveNodeLine(n, r)).join('') : '<span style="font-size:12px;color:var(--fg3)">No finished steps yet</span>'}</div>
-        ${sn ? `<div class="rtt-label" style="margin-top:8px">${escHtml(sn.label)}</div><pre style="white-space:pre-wrap;font-size:11px;max-height:140px;overflow:auto;margin:2px 0 0;color:var(--fg2)">${escHtml(sn.text)}</pre>` : ''}
+        <div data-scroll="list-${run.id}" style="max-height:320px;overflow:auto;border:1px solid var(--border);border-radius:6px;padding:6px 8px;background:var(--bg)">${entries.length ? entries.map(([n, r]) => _liveNodeLine(n, r, run.id)).join('') : '<span style="font-size:12px;color:var(--fg3)">No finished steps yet</span>'}</div>
+        ${sn ? `<div class="rtt-label" style="margin-top:8px">${escHtml(sn.label)}</div><pre data-scroll="snip-${run.id}" style="white-space:pre-wrap;font-size:11px;max-height:300px;overflow:auto;margin:2px 0 0;color:var(--fg2)">${escHtml(sn.text)}</pre>` : ''}
       </div>`);
     }
+    const _sc = {}; box.querySelectorAll('[data-scroll]').forEach(el => { _sc[el.getAttribute('data-scroll')] = el.scrollTop; });
     box.innerHTML = '<div style="font-size:14px;font-weight:600;margin-bottom:10px">Live: what the agents are doing right now</div>' + parts.join('');
+    box.querySelectorAll('[data-scroll]').forEach(el => { const v = _sc[el.getAttribute('data-scroll')]; if (v) el.scrollTop = v; });
     box.style.display = '';
   } catch (e) { /* keep last view */ }
   finally { _liveBusy = false; }
