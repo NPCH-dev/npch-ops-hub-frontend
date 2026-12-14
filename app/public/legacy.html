@@ -9196,25 +9196,59 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const notes = `<div class="cu-card"><div class="cu-h">${ci('note')}Notes</div><textarea class="cu-in cu-notes" placeholder="Remarks on the business relationship, framework contract, ordering process…" onchange="custSetNote(${oIdx},this.value)">${escHtml(note)}</textarea></div>`;
           const act = `<div class="cu-card"><div class="cu-h">${ci('pulse')}Activities<span class="cu-sp"></span><span class="cu-chip n">Emails · calls · notes · tasks</span></div><div id="cust-activities" class="cu-tl"><div class="cu-empty">Loading…</div></div></div>`;
           const tag = t => `<span class="cu-chip n">${escHtml(t)}</span>`;
-          const ai = `<div class="cu-card cu-ai"><div class="cu-h">${ci('spark')}Account intelligence<span class="cu-sp"></span><span class="cu-chip a">Preview · sample data</span><button id="cu-enrich-btn" class="cu-enrich cu-enrich-sm" type="button" title="Run the account scan for this company and refresh the intelligence data" onclick="custEnrich(${oIdx})">${ci('spark', 16)}Enrich Data</button></div>
-            <div class="cu-ai-note">${ci('spark', 12)}Design preview with sample values. The real scan will fill this with sources and dates.</div>
-            <div class="cu-ai-g">
-              <div class="cu-ai-box" onclick="this.classList.toggle('open')"><div class="cu-ai-l">${ci('building', 12)}Industry</div><span class="cu-chip">Finance</span> <span class="cu-chip n">confidence: medium</span><div class="cu-ai-d">Why: classified from the company website and the commercial register entry. Sub-sector, business lines and customer segments appear here with source and date.</div></div>
-              <div class="cu-ai-box" onclick="this.classList.toggle('open')"><div class="cu-ai-l">${ci('users', 12)}Size</div><div class="cu-row-t">1,000 – 5,000 employees</div><div class="cu-row-s">Revenue: not found</div><div class="cu-ai-d">Employees by site, revenue and balance sheet total of the last years, legal form and managing directors. Source: annual report or register, with year.</div></div>
-              <div class="cu-ai-box" onclick="this.classList.toggle('open')"><div class="cu-ai-l">${ci('chip', 12)}Technologies</div><div class="cu-tags">${['Cloud', 'Data platform', 'Process automation'].map(tag).join('')}</div><div class="cu-ai-d">Found in job postings and press: systems, platforms and tools in use, each with the posting or article it comes from.</div></div>
-              <div class="cu-ai-box" onclick="this.classList.toggle('open')"><div class="cu-ai-l">${ci('user', 12)}Budget owners · HR</div><div class="cu-row-t">Head of Learning &amp; Development</div><div class="cu-row-s">to be confirmed by sales</div><div class="cu-ai-d">Decision makers, budget owners and the HR / learning department with role and public source. Sales confirms each person before it counts as verified.</div></div>
-              <div class="cu-ai-box" onclick="this.classList.toggle('open')"><div class="cu-ai-l">${ci('trend', 12)}Company development</div><div class="cu-tags"><span class="cu-chip g">Revenue: growing</span><span class="cu-chip n">Headcount: stable</span></div><div class="cu-row-s" style="margin-top:6px">Last 3 years from annual reports, with source and year</div><div class="cu-ai-d">Revenue and headcount per year, direction of change, strategic priorities and digitalisation targets named in the annual report.</div></div>
-              <div class="cu-ai-box" onclick="this.classList.toggle('open')"><div class="cu-ai-l">${ci('building', 12)}Industry outlook</div><div class="cu-tags"><span class="cu-chip a">Market: slowing</span><span class="cu-chip n">Regulation: high</span></div><div class="cu-row-s" style="margin-top:6px">Trends, challenges and investment areas of the sector</div><div class="cu-ai-d">Market growth, regulation, typical challenges and where companies in this sector currently invest in skills and technology, with sources.</div></div>
-              <div class="cu-ai-box" onclick="this.classList.toggle('open')" style="grid-column:1/-1"><div class="cu-ai-l">${ci('trend', 12)}Signals</div>
-                <div class="cu-row-s">• Job posting: automation specialist · source: company website</div><div class="cu-row-s">• Press: digitalisation programme announced · source: press release</div></div>
-            </div><div style="display:flex;gap:8px;margin-top:12px"><button class="cu-btn" type="button" disabled style="opacity:.6">${ci('spark', 12)}Scan now (planned)</button><span class="cu-row-s" style="align-self:center">Last scan: never</span></div></div>`;
+          const ai = `<div class="cu-card cu-ai"><div class="cu-h">${ci('spark')}Account intelligence<span class="cu-sp"></span><span id="cu-ai-chip" class="cu-chip n">Loading…</span><button id="cu-enrich-btn" class="cu-enrich cu-enrich-sm" type="button" title="Run the account scan for this company and refresh the intelligence data" onclick="custEnrich(${oIdx})">${ci('spark', 16)}Enrich Data</button></div>
+            <div id="cu-ai-body"><div class="cu-ai-note">Loading account intelligence…</div></div></div>`;
           const CC = { head, orders, contacts, notes, intel: ai, activities: act }; const used = new Set();
           if(custHtml) custHtml = String(custHtml).replace(/<div data-custcard="(\w+)"[^>]*><\/div>/g, (m, k) => { if(!CC[k]) return ''; used.add(k); return CC[k]; });
           const nm = k => used.has(k) ? '' : CC[k];
           const master = used.size ? `<div class="cu-master-free">${custHtml}</div>` : `<div class="cu-card"><div class="cu-h">${ci('building')}Master data<span class="cu-sp"></span><span class="cu-row-s">Fields can be changed with “Edit fields”</span></div>${custHtml || '<div class="cu-empty">No customer fields configured.</div>'}</div>`;
-          setTimeout(() => custLoadActivities(oIdx), 0);
+          setTimeout(() => custLoadActivities(oIdx), 0); setTimeout(() => custLoadIntel(oIdx), 0);
           return CUST_CSS + `<div class="cu">${nm('head')}${master}<div class="cu-grid"><div class="cu-col">${nm('orders')}${nm('contacts')}${nm('notes')}</div><div class="cu-col">${nm('intel')}${nm('activities')}</div></div></div>`;
         }
+        function custIntelHtml(d, scanDate){
+          const e = escHtml, val = x => (x && typeof x === 'object') ? (x.value != null ? x.value : (x.name || '')) : (x == null ? '' : x);
+          const chip = (t, c) => t ? `<span class="cu-chip ${c || 'n'}">${e(String(t))}</span>` : '';
+          const src = x => (x && x.source) ? `<div class="cu-ai-d">Source: ${e(String(x.source))}</div>` : '';
+          const box = (label, inner, full) => `<div class="cu-ai-box" ${full ? 'style="grid-column:1/-1"' : ''}><div class="cu-ai-l">${label}</div>${inner}</div>`;
+          const ind = d.industry, sz = d.size || {}, dev = d.development || {}, out = d.industry_outlook || {};
+          const techs = (d.technologies || []).map(t => chip(val(t))).join('');
+          const owners = (d.budget_owners || []).map(b => `<div class="cu-row-t">${e(b.name || '')}</div><div class="cu-row-s">${e(b.role || '')}</div>`).join('');
+          const sigs = (d.signals || []).map(x => `<div class="cu-row-s">• ${e(x.summary || '')}${x.source ? ' · source: ' + e(String(x.source)) : ''}${x.date ? ' · ' + e(String(x.date)) : ''}</div>`).join('');
+          const outTags = [].concat(out.trends || [], out.challenges || [], out.investment_areas || []).slice(0, 4).map(t => chip(t)).join('');
+          return (d.profile ? `<div class="cu-ai-note">${e(String(d.profile))}</div>` : '') + '<div class="cu-ai-g">'
+            + box('Industry', ind ? chip(val(ind), 'a') + chip(ind.confidence ? 'confidence: ' + ind.confidence : '') + src(ind) : '<div class="cu-row-s">not found</div>')
+            + box('Size', `<div class="cu-row-t">${sz.employees ? e(String(sz.employees)) + ' employees' : 'not found'}</div><div class="cu-row-s">Revenue: ${sz.revenue ? e(String(sz.revenue)) : 'not found'}</div>` + src(sz))
+            + box('Technologies', techs ? `<div class="cu-tags">${techs}</div>` : '<div class="cu-row-s">not found</div>')
+            + box('Budget owners', owners || '<div class="cu-row-s">not found</div>')
+            + box('Company development', `<div class="cu-tags">${chip(dev.revenue_trend ? 'Revenue: ' + dev.revenue_trend : '')}${chip(dev.headcount_trend ? 'Headcount: ' + dev.headcount_trend : '')}</div>` + src(dev))
+            + box('Industry outlook', `<div class="cu-tags">${chip(out.market ? 'Market: ' + out.market : '')}${chip(out.regulation ? 'Regulation: ' + out.regulation : '')}${outTags}</div>` + src(out))
+            + box('Signals', sigs || '<div class="cu-row-s">none found</div>', true)
+            + '</div>' + (d.processes ? `<div class="cu-row-s" style="margin-top:10px">Processes: ${e(String(d.processes))}</div>` : '')
+            + `<div class="cu-row-s" style="margin-top:10px">Last scan: ${e(String(scanDate || '-'))} · values are proposals until confirmed by sales</div>`;
+        }
+        window.custLoadIntel = async function(oIdx){
+          const o = MOCK[oIdx] || {}; const id = o.companyId || o.company_id;
+          const body = document.getElementById('cu-ai-body'), chip = document.getElementById('cu-ai-chip');
+          if(!body) return;
+          if(!id){ if(chip) chip.textContent = 'No company'; body.innerHTML = '<div class="cu-ai-note">This order is not linked to a company yet.</div>'; return; }
+          try{
+            const r = await api('/crm/companies/' + encodeURIComponent(id) + '/intelligence');
+            const d = r && r.intelligence;
+            if(d && typeof d === 'object' && Object.keys(d).length){
+              if(chip){ chip.textContent = 'Scanned'; chip.className = 'cu-chip g'; }
+              body.innerHTML = custIntelHtml(d, r.last_scan_date ? String(r.last_scan_date).slice(0, 10) : '');
+            }else{
+              if(chip){ chip.textContent = 'No scan yet'; chip.className = 'cu-chip n'; }
+              body.innerHTML = '<div class="cu-ai-note">No data yet. Click “Enrich Data” to scan public sources for this company.</div>';
+            }
+          }catch(err){
+            if(chip) chip.textContent = 'Not available';
+            body.innerHTML = '<div class="cu-ai-note">Account intelligence could not be loaded: ' + escHtml(String(err && err.message || err)) + '</div>';
+          }
+        };
+        window.custPollIntel = function(oIdx){
+          let n = 0; const t = setInterval(() => { n++; custLoadIntel(oIdx); if(n >= 12 || !document.getElementById('cu-ai-body')) clearInterval(t); }, 15000);
+        };
         window.custEnrich = async function(oIdx){
           const o = MOCK[oIdx] || {}; const btn = document.getElementById('cu-enrich-btn');
           const id = o.companyId || o.company_id || o.customerId || o.customer_id;
@@ -9222,7 +9256,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           try{
             if(!id) throw new Error('no-company');
             await api('/crm/companies/' + encodeURIComponent(id) + '/scan', { method: 'POST' });
-            showToast('Enrichment started. The data updates when the scan is finished.');
+            showToast('Enrichment started. The data updates when the scan is finished.'); custPollIntel(oIdx);
           }catch(err){
             showToast(String(err && err.message) === 'no-company' || /404|not found/i.test(String(err && err.message)) ? 'Enrichment is not available yet: the CRM backend (BE-076 / BE-079) is not live.' : 'Enrichment failed: ' + (err && err.message || err));
           }finally{
