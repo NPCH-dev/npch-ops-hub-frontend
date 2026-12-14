@@ -9160,6 +9160,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           @keyframes cuScan{0%{background-position:200% 0}100%{background-position:-200% 0}}
           .cu-ai-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px} .cu-ai-box{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
           .cu-ai-box{cursor:pointer;transition:border-color .15s} .cu-ai-box:hover{border-color:var(--accent)} .cu-ai-d{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:11px;line-height:1.5;color:var(--fg2)} .cu-ai-box.open .cu-ai-d{display:block}
+          .cu-sp{flex:1}
+          .cu-fb{display:inline-flex;gap:4px;margin-left:auto}
+          .cu-fbb{background:none;border:1px solid transparent;border-radius:6px;padding:1px 5px;font-size:13px;line-height:1.3;cursor:pointer;opacity:.45;filter:grayscale(1)}
+          .cu-fbb:hover{opacity:.9;border-color:var(--border)}
+          .cu-fbb.on{opacity:1;filter:none;border-color:#2e9d6a;background:rgba(46,157,106,.15)}
+          .cu-fbb.dn.on{border-color:#d9534f;background:rgba(217,83,79,.15)}
           .cu-ai-l{font-size:10px;font-weight:700;color:var(--fg3);text-transform:uppercase;letter-spacing:.05em;display:flex;gap:5px;align-items:center;margin-bottom:6px}
           .cu-tags{display:flex;gap:5px;flex-wrap:wrap} .cu-empty{font-size:12px;color:var(--fg3);padding:6px 2px}
           .cu-notes{width:100%;min-height:84px;resize:vertical;font-family:inherit}
@@ -9209,6 +9215,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           setTimeout(() => custLoadActivities(oIdx), 0); setTimeout(() => { if(!window._cuScanStart || Date.now() - window._cuScanStart > 600000) window._cuScanning = false; custLoadIntel(oIdx).then(() => { if(window._cuScanning) custSetScanning(true); }); }, 0);
           return CUST_CSS + `<div class="cu">${nm('head')}${master}<div class="cu-grid"><div class="cu-col">${nm('orders')}${nm('contacts')}${nm('notes')}</div><div class="cu-col">${nm('intel')}${nm('activities')}</div></div></div>`;
         }
+        function custDeDate(x){ const m = String(x || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '.' + m[2] + '.' + m[1].slice(2) : (x || '-'); }
+        window.custVote = async function(section, vote){
+          const id = window._cuCompanyId; if(!id) return;
+          window._cuFb = window._cuFb || {}; const prev = window._cuFb[section]; window._cuFb[section] = vote;
+          const o = window._cuOIdx; if(o != null) custLoadIntel(o);
+          try{ await api('/crm/companies/' + encodeURIComponent(id) + '/intelligence/feedback', { method: 'POST', body: JSON.stringify({ section: section, vote: vote }) }); }
+          catch(err){ window._cuFb[section] = prev; if(o != null) custLoadIntel(o); if(typeof showToast === 'function') showToast('Feedback could not be saved: ' + String(err && err.message || err)); }
+        };
         function custIntelHtml(d, scanDate){
           const html = custIntelHtml0(d, scanDate);
           if(!window._cuScanning) return html;
@@ -9221,22 +9235,24 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const e = escHtml, val = x => (x && typeof x === 'object') ? (x.value != null ? x.value : (x.name || '')) : (x == null ? '' : x);
           const chip = (t, c) => t ? `<span class="cu-chip ${c || 'n'}">${e(String(t))}</span>` : '';
           const src = x => (x && x.source) ? `<div class="cu-ai-d">Source: ${e(String(x.source))}</div>` : '';
-          const box = (label, inner, full) => `<div class="cu-ai-box" ${full ? 'style="grid-column:1/-1"' : ''}><div class="cu-ai-l">${label}</div>${inner}</div>`;
+          const fb = window._cuFb || {};
+          const thumbs = k => k ? `<span class="cu-fb"><button type="button" class="cu-fbb${fb[k] === 'up' ? ' on' : ''}" title="Correct" aria-label="Correct" onclick="custVote('${k}','up')">&#128077;</button><button type="button" class="cu-fbb${fb[k] === 'down' ? ' on dn' : ''}" title="Wrong" aria-label="Wrong" onclick="custVote('${k}','down')">&#128078;</button></span>` : '';
+          const box = (label, inner, full, key) => `<div class="cu-ai-box" ${full ? 'style="grid-column:1/-1"' : ''}><div class="cu-ai-l">${label}<span class="cu-sp"></span>${thumbs(key)}</div>${inner}</div>`;
           const ind = d.industry, sz = d.size || {}, dev = d.development || {}, out = d.industry_outlook || {};
           const techs = (d.technologies || []).map(t => chip(val(t))).join('');
           const owners = (d.budget_owners || []).map(b => `<div class="cu-row-t">${e(b.name || '')}</div><div class="cu-row-s">${e(b.role || '')}</div>`).join('');
           const sigs = (d.signals || []).map(x => `<div class="cu-row-s">• ${e(x.summary || '')}${x.source ? ' · source: ' + e(String(x.source)) : ''}${x.date ? ' · ' + e(String(x.date)) : ''}</div>`).join('');
           const outTags = [].concat(out.trends || [], out.challenges || [], out.investment_areas || []).slice(0, 4).map(t => chip(t)).join('');
           return (d.profile ? `<div class="cu-ai-note">${e(String(d.profile))}</div>` : '') + '<div class="cu-ai-g">'
-            + box('Industry', ind ? chip(val(ind), 'a') + chip(ind.confidence ? 'confidence: ' + ind.confidence : '') + src(ind) : '<div class="cu-row-s">not found</div>')
-            + box('Size', `<div class="cu-row-t">${sz.employees ? e(String(sz.employees)) + ' employees' : 'not found'}</div><div class="cu-row-s">Revenue: ${sz.revenue ? e(String(sz.revenue)) : 'not found'}</div>` + src(sz))
-            + box('Technologies', techs ? `<div class="cu-tags">${techs}</div>` : '<div class="cu-row-s">not found</div>')
-            + box('Budget owners', owners || '<div class="cu-row-s">not found</div>')
-            + box('Company development', `<div class="cu-tags">${chip(dev.revenue_trend ? 'Revenue: ' + dev.revenue_trend : '')}${chip(dev.headcount_trend ? 'Headcount: ' + dev.headcount_trend : '')}</div>` + src(dev))
-            + box('Industry outlook', `<div class="cu-tags">${chip(out.market ? 'Market: ' + out.market : '')}${chip(out.regulation ? 'Regulation: ' + out.regulation : '')}${outTags}</div>` + src(out))
-            + box('Signals', sigs || '<div class="cu-row-s">none found</div>', true)
+            + box('Industry', ind ? chip(val(ind), 'a') + chip(ind.confidence ? 'confidence: ' + ind.confidence : '') + src(ind) : '<div class="cu-row-s">not found</div>', false, 'industry')
+            + box('Size', `<div class="cu-row-t">${sz.employees ? e(String(sz.employees)) + ' employees' : 'not found'}</div><div class="cu-row-s">Revenue: ${sz.revenue ? e(String(sz.revenue)) : 'not found'}</div>` + src(sz), false, 'size')
+            + box('Technologies', techs ? `<div class="cu-tags">${techs}</div>` : '<div class="cu-row-s">not found</div>', false, 'technologies')
+            + box('Budget owners', owners || '<div class="cu-row-s">not found</div>', false, 'budget_owners')
+            + box('Company development', `<div class="cu-tags">${chip(dev.revenue_trend ? 'Revenue: ' + dev.revenue_trend : '')}${chip(dev.headcount_trend ? 'Headcount: ' + dev.headcount_trend : '')}</div>` + src(dev), false, 'development')
+            + box('Industry outlook', `<div class="cu-tags">${chip(out.market ? 'Market: ' + out.market : '')}${chip(out.regulation ? 'Regulation: ' + out.regulation : '')}${outTags}</div>` + src(out), false, 'industry_outlook')
+            + box('Signals', sigs || '<div class="cu-row-s">none found</div>', true, 'signals')
             + '</div>' + (d.processes ? `<div class="cu-row-s" style="margin-top:10px">Processes: ${e(String(d.processes))}</div>` : '')
-            + `<div class="cu-row-s" style="margin-top:10px">Last scan: ${e(String(scanDate || '-'))} · values are proposals until confirmed by sales</div>`;
+            + `<div class="cu-row-s" style="margin-top:10px">Last scan: ${e(custDeDate(scanDate))} · values are proposals until confirmed by sales</div>`;
         }
         window.custLoadIntel = async function(oIdx){
           const o = MOCK[oIdx] || {}; const id = o.companyId || o.company_id;
@@ -9246,7 +9262,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           try{
             const r = await api('/crm/companies/' + encodeURIComponent(id) + '/intelligence');
             const d = r && r.intelligence;
+            window._cuCompanyId = id; window._cuOIdx = oIdx;
             if(d && typeof d === 'object' && Object.keys(d).length){
+              try{ window._cuFb = await api('/crm/companies/' + encodeURIComponent(id) + '/intelligence/feedback') || {}; }catch(e){ window._cuFb = window._cuFb || {}; }
               if(chip){ chip.textContent = window._cuScanning ? 'Scanning…' : 'Scanned'; chip.className = 'cu-chip ' + (window._cuScanning ? 'a' : 'g'); }
               body.innerHTML = custIntelHtml(d, r.last_scan_date ? String(r.last_scan_date).slice(0, 10) : '');
             }else{
