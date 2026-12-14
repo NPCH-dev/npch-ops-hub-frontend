@@ -9211,7 +9211,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         }
         function custIntelHtml(d, scanDate){
           const html = custIntelHtml0(d, scanDate);
-          return window._cuScanning ? html.replace(/<div class="cu-row-s">(not found|none found)<\/div>/g, '<div class="cu-skel" style="width:70%"></div><div class="cu-skel" style="width:45%"></div>') : html;
+          if(!window._cuScanning) return html;
+          const sk = '<div class="cu-skel" style="width:70%"></div><div class="cu-skel" style="width:45%"></div>';
+          return html.replace(/<div class="cu-row-s">(not found|none found)<\/div>/g, sk)
+            .replace(/<div class="cu-tags"><\/div>/g, sk)
+            .replace(/<div class="cu-row-t">not found<\/div><div class="cu-row-s">Revenue: not found<\/div>/g, sk);
         }
         function custIntelHtml0(d, scanDate){
           const e = escHtml, val = x => (x && typeof x === 'object') ? (x.value != null ? x.value : (x.name || '')) : (x == null ? '' : x);
