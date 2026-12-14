@@ -24,8 +24,21 @@ export default function Layout() {
   useEffect(() => { localStorage.setItem('npch_ai', ai ? '1' : '0') }, [ai])
   useEffect(() => {
     const page = loc.pathname.split('/')[1] || 'today'
-    document.querySelectorAll('#sidebar .nav-item').forEach(a => a.classList.toggle('active', a.getAttribute('data-page') === page))
+    document.querySelectorAll('#sidebar .nav-item').forEach(a => a.classList.toggle('active', a.hasAttribute('data-fa') ? a.getAttribute('href') === '#' + loc.pathname : a.getAttribute('data-page') === page))
   }, [loc.pathname])
+  // Additional legal entities added in the Admin Hub appear under it in the sidebar.
+  useEffect(() => {
+    const render = () => {
+      const box = document.getElementById('fad-extra-nav'); if (!box) return
+      let list: { key: string; name: string }[] = []
+      try { list = JSON.parse(localStorage.getItem('npch_extra_companies') || '[]') } catch { /* ignore */ }
+      const views: [string, string][] = [['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX'], ['liquidity', 'Finance']]
+      const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
+      box.innerHTML = list.map(e => `<a class="nav-item" data-page="finance-admin" data-fa="${esc(e.key)}" href="#/finance-admin/${esc(e.key)}">${esc(e.name)}</a>` + views.map(v => `<a class="nav-item" data-page="finance-admin" data-fa="${esc(e.key)}/${v[0]}" href="#/finance-admin/${esc(e.key)}/${v[0]}" style="padding-left:34px">${esc(v[1])}</a>`).join('')).join('')
+      document.querySelectorAll('#sidebar .nav-item[data-fa]').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + window.location.hash.slice(1)))
+    }
+    render(); window.addEventListener('fad-extras', render); return () => window.removeEventListener('fad-extras', render)
+  }, [])
   useEffect(() => {
     const isAdmin = user?.role === 'admin'
     document.getElementById('admin-mode-btn')?.classList.toggle('admin-visible', isAdmin)

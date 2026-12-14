@@ -1,5 +1,6 @@
 import type React from 'react'
 import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import SwissAdminHub from './SwissAdminHub'
 import './finance-admin.css'
 
@@ -159,8 +160,8 @@ function Overview({ k }: { k: string }) {
     <Cards t="Licences and registrations" rows={c.lic} /><Cards t="Contracts" rows={c.con} tag="notice periods" /><Cards t="HR and payroll" rows={c.hr} tag="salaries visible to HR only" /><Cards t="Documents" rows={c.docs} tag="register extracts" /></div>
 }
 
-function Entity({ k }: { k: string }) {
-  const c = CO[k]; const [v, setV] = useState('overview')
+function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => void }) {
+  const c = CO[k]
   const views = k === 'switzerland' ? [...ENT_VIEWS.slice(0, 2), ['ops', 'Mailbox and payables (live)'] as [string, string], ...ENT_VIEWS.slice(2)] : ENT_VIEWS
   const pays = PAY[k] || []
   return <>
@@ -182,8 +183,7 @@ function Entity({ k }: { k: string }) {
   </>
 }
 
-function Group() {
-  const [v, setV] = useState('overview')
+function Group({ v, setV }: { v: string; setV: (v: string) => void }) {
   const views: [string, string][] = [['overview', 'Entities'], ['liquidity', 'Liquidity planning'], ['pnl', 'Profit & Loss'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX']]
   return <>
     <Head t="Group view" lead="All legal entities side by side. Operations run as one team, the books are kept per legal entity. Amounts stay in each entity's own currency." />
@@ -199,22 +199,23 @@ function Group() {
 }
 
 export default function FinanceAdmin() {
-  const [scope, setScope] = useState<string>('group'); const [, bump] = useState(0); const [adding, setAdding] = useState(false); const [nc, setNc] = useState({ name: '', code: '', cur: 'EUR' })
-  const addCo = () => { const name = nc.name.trim(); if (!name) return; const key = 'x-' + (nc.code.trim().toLowerCase() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); const list = [...readExtras().filter(e => e.key !== key), { key, name, cur: nc.cur.trim() || 'EUR', code: nc.code.trim() }]; try { localStorage.setItem(EXTRA_KEY, JSON.stringify(list)) } catch { /* storage unavailable */ } registerExtras(list); setNc({ name: '', code: '', cur: 'EUR' }); setAdding(false); setScope(key); bump(n => n + 1) }
-  const inpStyle = { font: 'inherit', padding: '5px 8px', borderRadius: 6, border: '1px solid #2a3149', background: '#0f121b', color: '#e6e9f2' } as const
-  return <div className="fad">
-    <nav aria-label="Finance and Admin">
-      <h2>Finance &amp; Admin</h2>
-      <button className={scope === 'group' ? 'on' : ''} onClick={() => setScope('group')}>Group view</button>
-      <div className="grp">Legal entities</div>
-      <div className="sub">{KEYS.map(k => <button key={k} className={scope === k ? 'on' : ''} onClick={() => setScope(k)}>{CO[k].name}</button>)}
-        <button onClick={() => setAdding(a => !a)}>+ Add company</button></div>
-      {adding && <div className="sub" style={{ display: 'grid', gap: 6, padding: '6px 6px 6px 8px' }}>
-        <input id="fad-new-name" placeholder="Name, for example NobleProg Georgia" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} style={inpStyle} />
-        <input id="fad-new-code" placeholder="Country code, for example GE" value={nc.code} onChange={e => setNc({ ...nc, code: e.target.value })} style={inpStyle} />
-        <input id="fad-new-cur" placeholder="Currency" value={nc.cur} onChange={e => setNc({ ...nc, cur: e.target.value })} style={inpStyle} />
-        <button className="on" onClick={addCo}>Create</button></div>}
-    </nav>
-    <main>{scope === 'group' ? <Group /> : <Entity key={scope} k={scope} />}</main>
+  const { ent = 'group', view = 'overview' } = useParams(); const nav = useNavigate()
+  const known = ent === 'group' || KEYS.includes(ent)
+  if (!known) return <div className="fad"><main style={{ gridColumn: '1/-1' }}><Head t="Unknown company" lead="This company is not set up in this browser. Add it in the Admin Hub first." note="" /></main></div>
+  const go = (v: string) => nav('/finance-admin/' + ent + '/' + v)
+  return <div className="fad one"><main>{ent === 'group' ? <Group v={view} setV={go} /> : <Entity key={ent} k={ent} v={view} setV={go} />}<AddCompany /></main></div>
+}
+
+function AddCompany() {
+  const nav = useNavigate(); const [open, setOpen] = useState(false); const [nc, setNc] = useState({ name: '', code: '', cur: 'EUR' })
+  const add = () => { const name = nc.name.trim(); if (!name) return; const key = 'x-' + (nc.code.trim().toLowerCase() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); const list = [...readExtras().filter(e => e.key !== key), { key, name, cur: nc.cur.trim() || 'EUR', code: nc.code.trim() }]; try { localStorage.setItem(EXTRA_KEY, JSON.stringify(list)) } catch { /* storage unavailable */ } registerExtras(list); window.dispatchEvent(new Event('fad-extras')); setOpen(false); setNc({ name: '', code: '', cur: 'EUR' }); nav('/finance-admin/' + key) }
+  const st = { font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' } as const
+  return <div style={{ marginTop: 28 }}>
+    <div className="seg"><button onClick={() => setOpen(o => !o)}>+ Add company</button></div>
+    {open && <div className="card" style={{ maxWidth: 520, display: 'grid', gap: 8 }}>
+      <input id="fad-new-name" placeholder="Name, for example NobleProg Georgia" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} style={st} />
+      <input id="fad-new-code" placeholder="Country code, for example GE" value={nc.code} onChange={e => setNc({ ...nc, code: e.target.value })} style={st} />
+      <input id="fad-new-cur" placeholder="Currency" value={nc.cur} onChange={e => setNc({ ...nc, cur: e.target.value })} style={st} />
+      <div className="seg" style={{ margin: 0 }}><button className="on" onClick={add}>Create</button></div></div>}
   </div>
 }

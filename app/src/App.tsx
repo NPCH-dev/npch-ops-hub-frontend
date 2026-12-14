@@ -33,6 +33,8 @@ export default function App() {
         <Route path="/development" element={<Development />} />
         <Route path="/swiss-admin" element={<SwissAdminHub />} />
         <Route path="/finance-admin" element={<FinanceAdmin />} />
+        <Route path="/finance-admin/:ent" element={<FinanceAdmin />} />
+        <Route path="/finance-admin/:ent/:view" element={<FinanceAdmin />} />
         <Route path="/tasks" element={<LegacyFrame />} />
         <Route path="/delivery" element={<LegacyFrame />} />
         <Route path="/servers" element={<LegacyFrame />} />

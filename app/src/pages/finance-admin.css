@@ -41,3 +41,5 @@
 .fad .bar i{display:block;width:100%;max-width:44px;background:var(--f-accent);border-radius:3px 3px 0 0}
 .fad .bar i.neg{background:var(--f-bad)}
 @media (max-width:820px){.fad{grid-template-columns:1fr}.fad nav{border-radius:8px 8px 0 0;display:flex;flex-wrap:wrap;gap:4px}.fad nav h2,.fad nav .grp{display:none}.fad nav button{width:auto}.fad nav .sub{display:flex;margin:0;border:0;padding:0}.fad main{padding:16px}}
+
+.fad.one{grid-template-columns:minmax(0,1fr)}.fad.one main{border-radius:8px}
