@@ -116,15 +116,20 @@ function Setup({ k }: { k: string }) {
     return () => { off = true }
   }, [k])
   const val = (id: string, def = '') => vals[id] ?? def
-  const set = (id: string, v: string) => { setVals(o => ({ ...o, [id]: v })); setSaved(false) }
+  const [dirty, setDirty] = useState(0); const [busy, setBusy] = useState(false)
+  const set = (id: string, v: string) => { setVals(o => ({ ...o, [id]: v })); setSaved(false); setDirty(n => n + 1) }
+  const editLists = (l: { addr: string; purpose: string }[]) => { setLists(l); setSaved(false); setDirty(n => n + 1) }
   const save = async () => {
     try { localStorage.setItem(KEY(k), JSON.stringify({ ...vals, lists: JSON.stringify(lists) })) } catch { /* storage unavailable */ }
     if (!live) { setSaved(true); return }
+    setBusy(true)
     const body: Record<string, unknown> = { distribution_lists: lists.filter(l => l.addr.trim()) }
     for (const [id, col] of SETUP_MAP) { if (id in vals) body[col] = col === 'share_capital' ? (vals[id] ? parseInt(vals[id].replace(/\D/g, ''), 10) || null : null) : (vals[id] || null) }
     try { await api('/admin/companies/' + encodeURIComponent(k) + '/settings', { method: 'PUT', body: JSON.stringify(body) }); setSaved(true); setMsg('') }
     catch (e) { setSaved(false); setMsg('Not saved to the backend: ' + (e as Error).message) }
+    finally { setBusy(false) }
   }
+  useEffect(() => { if (!dirty) return; const t = window.setTimeout(() => { void save() }, 900); return () => window.clearTimeout(t) }, [dirty]) // eslint-disable-line react-hooks/exhaustive-deps
   const inp = (id: string, label: string, def = '', hint?: string) => <label key={id} style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{label}{hint ? ' · ' + hint : ''}</span>
     <input id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
   return <>
@@ -135,14 +140,14 @@ function Setup({ k }: { k: string }) {
       <div className="card"><h3>NobleProg setup<small>country specifics</small></h3><div style={{ display: 'grid', gap: 10 }}>{NP_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
       <div className="card wide"><h3>Mail distribution lists<small>all lists this company uses, for example training, AI</small></h3>
         <div style={{ display: 'grid', gap: 8 }}>{lists.map((l, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) auto', gap: 8 }}>
-          <input id={'cs-' + k + '-list-a-' + i} placeholder="address, for example training@..." value={l.addr} onChange={e => setLists(lists.map((x, j) => j === i ? { ...x, addr: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
-          <input id={'cs-' + k + '-list-p-' + i} placeholder="purpose, for example customer training requests" value={l.purpose} onChange={e => setLists(lists.map((x, j) => j === i ? { ...x, purpose: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
-          <button onClick={() => setLists(lists.filter((_, j) => j !== i))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Remove</button></div>)}
-          <div><button onClick={() => setLists([...lists, { addr: '', purpose: '' }])} style={{ font: 'inherit', padding: '6px 12px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Add list</button></div></div></div>
+          <input id={'cs-' + k + '-list-a-' + i} placeholder="address, for example training@..." value={l.addr} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, addr: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
+          <input id={'cs-' + k + '-list-p-' + i} placeholder="purpose, for example customer training requests" value={l.purpose} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, purpose: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
+          <button onClick={() => editLists(lists.filter((_, j) => j !== i))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Remove</button></div>)}
+          <div><button onClick={() => editLists([...lists, { addr: '', purpose: '' }])} style={{ font: 'inherit', padding: '6px 12px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Add list</button></div></div></div>
       <div className="card"><h3>Banks and advisors<small>{c.cur}</small></h3><div style={{ display: 'grid', gap: 10 }}>{[...c.banks, ...c.adv].map(r => inp('b_' + r[0], r[0], r[1].startsWith('not set') || r[1].startsWith('Name') ? '' : r[1]))}</div></div>
     </div>
-    <div className="seg" style={{ marginTop: 14, alignItems: 'center' }}><button className="on" onClick={save}>Save setup</button>
-      <span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{msg ? msg : saved ? (live ? 'Saved in the backend.' : 'Saved in this browser.') : live ? 'Loaded from the backend. Save to store changes.' : 'Stored in this browser only.'}</span></div>
+    <div className="seg" style={{ marginTop: 14, alignItems: 'center' }}>
+      <span style={{ color: msg ? 'var(--f-bad, #c0392b)' : 'var(--f-muted)', fontSize: 12 }}>{msg ? msg : busy ? 'Saving…' : saved ? (live ? 'All changes saved in the backend.' : 'Saved in this browser.') : dirty ? 'Saving…' : live ? 'Changes are saved automatically.' : 'Stored in this browser only.'}</span></div>
   </>
 }
 
