@@ -73,7 +73,6 @@ const PAY: Record<string, [string, string, number, string, string][]> = {
 
 const money = (n: number, c: string) => c + ' ' + n.toLocaleString('en-US')
 const Pill = ({ s, t }: { s: St; t: string }) => <span className={'pill ' + s}>{t}</span>
-const Cards = ({ t, rows, tag }: { t: string; rows: KV[]; tag?: string }) => <div className="card"><h3>{t}<small>{tag}</small></h3>{rows.map(r => <div className="row" key={r[0]}><span>{r[0]}</span><span>{r[1]}</span></div>)}</div>
 const Head = ({ t, lead, note = 'sample data' }: { t: string; lead: string; note?: string }) => <><div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><h1 style={{ margin: 0 }}>{t}</h1>{note && <span className="note" style={{ marginLeft: 'auto' }}>{note}</span>}</div><p className="lead">{lead}</p></>
 const Table = ({ head, rows, num = [] }: { head: string[]; rows: (string | number | React.ReactElement)[][]; num?: number[] }) => <div className="card wide"><div className="tablewrap"><table><thead><tr>{head.map((h, i) => <th key={h} className={num.includes(i) ? 'n' : ''}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={num.includes(j) ? 'n' : ''}>{c}</td>)}</tr>)}</tbody></table></div></div>
 
@@ -179,14 +178,6 @@ function PnlView({ ent }: { ent: string }) {
   return <div className="card"><h3>{ent === 'all' ? 'Group, quarter' : CO[ent].name + ', quarter'}<small>thousand, sample figures</small></h3><div className="tablewrap"><table><thead><tr><th>Line</th><th className="n">Amount</th></tr></thead><tbody>{pl.map(x => <tr key={x[0]}><td>{x[2] ? <b>{x[0]}</b> : x[0]}</td><td className="n">{x[2] ? <b>{x[1]}</b> : x[1]}</td></tr>)}</tbody></table></div></div>
 }
 
-function Overview({ k }: { k: string }) {
-  const c = CO[k]
-  return <div className="grid">
-    <div className="card"><h3>Company profile<small>{c.legal}</small></h3><dl>{c.prof.map(r => <><dt key={r[0] + 't'}>{r[0]}</dt><dd key={r[0] + 'd'}>{r[1] || '-'}</dd></>)}</dl></div>
-    <Cards t="Bank accounts" rows={c.banks} tag={c.cur} /><Cards t="Advisors and providers" rows={c.adv} /><Cards t="Insurance" rows={c.ins} tag="renewal dates" />
-    <Cards t="Licences and registrations" rows={c.lic} /><Cards t="Contracts" rows={c.con} tag="notice periods" /><Cards t="HR and payroll" rows={c.hr} tag="salaries visible to HR only" /><Cards t="Documents" rows={c.docs} tag="register extracts" /></div>
-}
-
 
 type Task = { id: string; t: string; owner: string; due: string; status: 'todo' | 'active' | 'done'; mail: string; manual: boolean }
 type PostItem = { id: string; from: string; subject: string; cat: string; date: string; summary: string; deadline: string }
@@ -270,7 +261,7 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
     <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
     {v === 'overview' && <SwissAdminHub entity={k} currency={c.cur} view="inbox" hideTabs />}
     {v === 'tasks' && <TasksView k={k} />}
-    {v === 'setup' && <><Setup k={k} /><h3 style={{ margin: '24px 0 10px', fontSize: 15 }}>Company overview</h3><Overview k={k} /></>}
+    {v === 'setup' && <Setup k={k} />}
     {v === 'payables' && <SwissAdminHub entity={k} currency={c.cur} view="payables" hideTabs />}
     {v === 'liquidity' && <SwissAdminHub entity={k} currency={c.cur} view="liquidity" hideTabs />}
     {v === 'payments' && <SwissAdminHub entity={k} currency={c.cur} view="payments" hideTabs />}
