@@ -116,9 +116,9 @@ function Setup({ k }: { k: string }) {
     return () => { off = true }
   }, [k])
   const val = (id: string, def = '') => vals[id] ?? def
-  const [dirty, setDirty] = useState(0); const [busy, setBusy] = useState(false)
-  const set = (id: string, v: string) => { setVals(o => ({ ...o, [id]: v })); setSaved(false); setDirty(n => n + 1) }
-  const editLists = (l: { addr: string; purpose: string }[]) => { setLists(l); setSaved(false); setDirty(n => n + 1) }
+  const [busy, setBusy] = useState(false)
+  const set = (id: string, v: string) => { setVals(o => ({ ...o, [id]: v })); setSaved(false) }
+  const editLists = (l: { addr: string; purpose: string }[]) => { setLists(l); setSaved(false) }
   const save = async () => {
     try { localStorage.setItem(KEY(k), JSON.stringify({ ...vals, lists: JSON.stringify(lists) })) } catch { /* storage unavailable */ }
     if (!live) { setSaved(true); return }
@@ -129,25 +129,25 @@ function Setup({ k }: { k: string }) {
     catch (e) { setSaved(false); setMsg('Not saved to the backend: ' + (e as Error).message) }
     finally { setBusy(false) }
   }
-  useEffect(() => { if (!dirty) return; const t = window.setTimeout(() => { void save() }, 900); return () => window.clearTimeout(t) }, [dirty]) // eslint-disable-line react-hooks/exhaustive-deps
   const inp = (id: string, label: string, def = '', hint?: string) => <label key={id} style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{label}{hint ? ' · ' + hint : ''}</span>
     <input id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
   return <>
-    <div className="grid">
+    <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr)', maxWidth: 760 }}>
       <div className="card"><h3>Company data<small>{c.legal}</small></h3><div style={{ display: 'grid', gap: 10 }}>{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}{live && ['Seat', 'Address', 'Share capital', 'Phone'].map(n => inp('prof_' + n, n))}</div></div>
       <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}{live && inp('sales_mailbox', 'Sales mailbox', '', 'address for sales mail')}
         <div style={{ fontSize: 12, color: 'var(--f-muted)', borderTop: '1px solid var(--f-line)', paddingTop: 8 }}>Mail scan webhook (backend setting CH_SCAN_WEBHOOK_URL): <b style={{ color: 'var(--f-ink)' }}>not set</b>. It is kept in the backend environment, not in the browser. Scan now needs it.</div></div></div>
       <div className="card"><h3>NobleProg setup<small>country specifics</small></h3><div style={{ display: 'grid', gap: 10 }}>{NP_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
-      <div className="card wide"><h3>Mail distribution lists<small>all lists this company uses, for example training, AI</small></h3>
-        <div style={{ display: 'grid', gap: 8 }}>{lists.map((l, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) auto', gap: 8 }}>
+      <div className="card"><h3>Mail distribution lists<small>all lists this company uses, for example training, AI</small></h3>
+        <div style={{ display: 'grid', gap: 8 }}>{lists.map((l, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 6, paddingBottom: 8, borderBottom: '1px solid var(--f-line)' }}>
           <input id={'cs-' + k + '-list-a-' + i} placeholder="address, for example training@..." value={l.addr} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, addr: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
           <input id={'cs-' + k + '-list-p-' + i} placeholder="purpose, for example customer training requests" value={l.purpose} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, purpose: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
           <button onClick={() => editLists(lists.filter((_, j) => j !== i))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Remove</button></div>)}
           <div><button onClick={() => editLists([...lists, { addr: '', purpose: '' }])} style={{ font: 'inherit', padding: '6px 12px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Add list</button></div></div></div>
       <div className="card"><h3>Banks and advisors<small>{c.cur}</small></h3><div style={{ display: 'grid', gap: 10 }}>{[...c.banks, ...c.adv].map(r => inp('b_' + r[0], r[0], r[1].startsWith('not set') || r[1].startsWith('Name') ? '' : r[1]))}</div></div>
     </div>
-    <div className="seg" style={{ marginTop: 14, alignItems: 'center' }}>
-      <span style={{ color: msg ? 'var(--f-bad, #c0392b)' : 'var(--f-muted)', fontSize: 12 }}>{msg ? msg : busy ? 'Saving…' : saved ? (live ? 'All changes saved in the backend.' : 'Saved in this browser.') : dirty ? 'Saving…' : live ? 'Changes are saved automatically.' : 'Stored in this browser only.'}</span></div>
+    <div className="seg" style={{ marginTop: 14, alignItems: 'center', gap: 12 }}>
+      <button className="on" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save setup'}</button>
+      <span style={{ color: msg ? 'var(--f-bad, #c0392b)' : 'var(--f-muted)', fontSize: 12 }}>{msg ? msg : saved ? (live ? 'Saved in the backend.' : 'Saved in this browser.') : live ? 'Unsaved changes are kept until you click Save setup.' : 'Stored in this browser only.'}</span></div>
   </>
 }
 
