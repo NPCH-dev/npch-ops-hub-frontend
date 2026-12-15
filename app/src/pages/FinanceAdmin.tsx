@@ -144,7 +144,7 @@ function Setup({ k }: { k: string }) {
         <label style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>Webhook URL · stored in the backend only, never shown again after saving</span>
           <input id={'cs-' + k + '-scan_webhook_url'} type="password" autoComplete="off" placeholder={hookSet ? 'set, type a new URL to replace it' : 'https://...'} value={val('scan_webhook_url')} onChange={e => set('scan_webhook_url', e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
       </div></div></div>}
-    {tab === 'company' && <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr)', maxWidth: 760 }}>
+    {tab === 'company' && <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', alignItems: 'start' }}>
       <div className="card"><h3>Company data<small>{c.legal}</small></h3><div style={{ display: 'grid', gap: 10 }}>{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}{live && ['Seat', 'Address', 'Share capital', 'Phone'].map(n => inp('prof_' + n, n))}</div></div>
       <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}{live && inp('sales_mailbox', 'Sales mailbox', '', 'address for sales mail')}
         <div style={{ fontSize: 12, color: 'var(--f-muted)', borderTop: '1px solid var(--f-line)', paddingTop: 8 }}>The mail scan webhook is set under Technical setup.</div></div></div>
