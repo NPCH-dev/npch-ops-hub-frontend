@@ -13,7 +13,7 @@ export default function DataTable<T>({ cols, data, empty = 'No entries.', search
   }, [q, data, cols])
   return (
     <div>
-      {searchable && <input className="search" placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />}
+      {searchable && <input className="search" type="search" name="table-filter" autoComplete="off" placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />}
       <div className="tablewrap">
         <table>
           <thead><tr>{cols.map(c => <th key={c.key} className={c.num ? 'num' : ''}>{c.header}</th>)}</tr></thead>

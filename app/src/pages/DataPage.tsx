@@ -36,7 +36,7 @@ export default function DataPage({ title, path, columns, note }: { title: string
     <div>
       <div className="toolbar">
         <h2>{title}</h2>
-        <input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
+        <input type="search" name="data-filter" autoComplete="off" placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
         <button onClick={() => refetch()}>Reload</button>
         <span className="muted">{shown.length} rows</span>
       </div>

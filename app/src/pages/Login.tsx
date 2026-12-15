@@ -50,8 +50,8 @@ export default function Login() {
     <div className="center">
       <form className="card login" onSubmit={submit}>
         <h1>NPCH Ops Hub</h1>
-        <label>Username<input value={username} onChange={e => setUsername(e.target.value)} autoFocus /></label>
-        <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} /></label>
+        <label>Username<input name="username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} autoFocus /></label>
+        <label>Password<input type="password" name="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
         <label className="row"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Stay signed in</label>
         {error && <div className="error">{error}</div>}
         <button disabled={busy || !username || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>

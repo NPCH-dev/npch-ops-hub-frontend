@@ -21,7 +21,7 @@ export default function Orders() {
     <div>
       <div className="toolbar">
         <h2>Orderbook</h2>
-        <input placeholder="Search customer, training, reference…" value={q} onChange={e => setQ(e.target.value)} />
+        <input type="search" name="order-filter" autoComplete="off" placeholder="Search customer, training, reference…" value={q} onChange={e => setQ(e.target.value)} />
         <Link to="/orders/new" className="btnlink">New order</Link>
         <label className="row"><input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /> Show archived</label>
       </div>
