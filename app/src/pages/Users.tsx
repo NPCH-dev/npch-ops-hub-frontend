@@ -5,6 +5,7 @@ import { rows } from '../lib/format'
 import { useAuth } from '../auth'
 import Query from '../components/Query'
 import RolesAccess from './RolesAccess'
+import { Btn, Field, Input, Modal, Pill, TableWrap, Toolbar } from '../ui'
 
 type Role = { id: string; name: string; display_name?: string }
 type AdminUser = { id: string; email: string; full_name: string | null; is_active: boolean; roles: Role[] }
@@ -46,42 +47,42 @@ export default function Users() {
 
   return (
     <div>
-      <div className="toolbar"><h2>Users and roles</h2>{!denied && tab === 'users' && <button onClick={() => open()}>New user</button>}</div>
+      <Toolbar title="Users and roles">{!denied && tab === 'users' && <Btn onClick={() => open()}>New user</Btn>}</Toolbar>
       {!denied && (
-        <div className="row" style={{ gap: 6, marginBottom: 12 }}>
-          <button className={tab === 'users' ? '' : 'ghost'} onClick={() => setTab('users')}>Users</button>
-          <button className={tab === 'roles' ? '' : 'ghost'} onClick={() => setTab('roles')}>Roles &amp; access</button>
+        <div className="flex flex-wrap gap-1.5 mb-3">
+          <Btn variant={tab === 'users' ? 'solid' : 'ghost'} onClick={() => setTab('users')}>Users</Btn>
+          <Btn variant={tab === 'roles' ? 'solid' : 'ghost'} onClick={() => setTab('roles')}>Roles &amp; access</Btn>
         </div>
       )}
-      {tab === 'roles' && !denied ? <RolesAccess /> : denied ? <div className="error">Admin access required to manage users.</div> : (
+      {tab === 'roles' && !denied ? <RolesAccess /> : denied ? <div className="text-bad">Admin access required to manage users.</div> : (
         <Query loading={users.isLoading || roles.isLoading} error={users.error || roles.error}>
-          <div className="tablewrap"><table>
+          <TableWrap>
             <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th /></tr></thead>
             <tbody>{(users.data ?? []).map(u => (
-              <tr key={u.id}><td>{u.full_name || '—'}{u.id === user?.id && <span className="muted small"> (you)</span>}</td><td>{u.email}</td>
-                <td>{u.roles.map(r => <span key={r.id} className="pill role">{r.name}</span>)}</td>
-                <td><span className={'pill ' + (u.is_active ? 'ok' : '')}>{u.is_active ? 'Active' : 'Inactive'}</span></td>
-                <td><button className="ghost" onClick={() => open(u)}>Edit</button></td></tr>
+              <tr key={u.id}><td>{u.full_name || '—'}{u.id === user?.id && <span className="text-xs text-fg3"> (you)</span>}</td><td>{u.email}</td>
+                <td>{u.roles.map(r => <Pill key={r.id}>{r.name}</Pill>)}</td>
+                <td><Pill tone={u.is_active ? 'ok' : 'accent'}>{u.is_active ? 'Active' : 'Inactive'}</Pill></td>
+                <td><Btn variant="ghost" onClick={() => open(u)}>Edit</Btn></td></tr>
             ))}</tbody>
-          </table></div>
+          </TableWrap>
         </Query>
       )}
       {draft && (
-        <div className="modal" onClick={() => setDraft(null)}>
-          <form className="card dialog" onClick={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); save.mutate(draft) }}>
-            <h3>{draft.id ? 'Edit user' : 'New user'}</h3>
-            <label>Name<input autoComplete="off" value={draft.full_name} onChange={e => setDraft({ ...draft, full_name: e.target.value })} /></label>
-            <label>Email<input autoComplete="off" type="email" value={draft.email} onChange={e => setDraft({ ...draft, email: e.target.value })} /></label>
-            <label>{draft.id ? 'New password (leave empty to keep)' : 'Password'}<input type="password" autoComplete="new-password" value={draft.password} onChange={e => setDraft({ ...draft, password: e.target.value })} /></label>
-            {draft.id && <label className="row"><input type="checkbox" checked={draft.is_active} onChange={e => setDraft({ ...draft, is_active: e.target.checked })} /> Active</label>}
-            <div className="muted small">Roles</div>
-            <div className="checks">{(roles.data ?? []).map(r => (
-              <label key={r.id} className="row"><input type="checkbox" checked={draft.roleIds.includes(r.id)} onChange={e => setDraft({ ...draft, roleIds: e.target.checked ? [...draft.roleIds, r.id] : draft.roleIds.filter(x => x !== r.id) })} /> {r.display_name || r.name}</label>
+        <Modal onClose={() => setDraft(null)}>
+          <form className="flex flex-col gap-2.5" onSubmit={e => { e.preventDefault(); save.mutate(draft) }}>
+            <h3 className="m-0 text-base font-semibold">{draft.id ? 'Edit user' : 'New user'}</h3>
+            <Field label="Name"><Input autoComplete="off" value={draft.full_name} onChange={e => setDraft({ ...draft, full_name: e.target.value })} /></Field>
+            <Field label="Email"><Input autoComplete="off" type="email" value={draft.email} onChange={e => setDraft({ ...draft, email: e.target.value })} /></Field>
+            <Field label={draft.id ? 'New password (leave empty to keep)' : 'Password'}><Input type="password" autoComplete="new-password" value={draft.password} onChange={e => setDraft({ ...draft, password: e.target.value })} /></Field>
+            {draft.id && <label className="flex flex-row items-center gap-1.5 text-xs text-fg2"><input type="checkbox" checked={draft.is_active} onChange={e => setDraft({ ...draft, is_active: e.target.checked })} /> Active</label>}
+            <div className="text-xs text-fg3">Roles</div>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-1.5">{(roles.data ?? []).map(r => (
+              <label key={r.id} className="flex flex-row items-center gap-1.5 text-xs text-fg2"><input type="checkbox" checked={draft.roleIds.includes(r.id)} onChange={e => setDraft({ ...draft, roleIds: e.target.checked ? [...draft.roleIds, r.id] : draft.roleIds.filter(x => x !== r.id) })} /> {r.display_name || r.name}</label>
             ))}</div>
-            {err && <div className="error">{err}</div>}
-            <div className="row end"><button type="button" className="ghost" onClick={() => setDraft(null)}>Cancel</button><button disabled={save.isPending}>Save</button></div>
+            {err && <div className="text-bad text-xs">{err}</div>}
+            <div className="flex justify-end gap-2 mt-2"><Btn type="button" variant="ghost" onClick={() => setDraft(null)}>Cancel</Btn><Btn disabled={save.isPending}>Save</Btn></div>
           </form>
-        </div>
+        </Modal>
       )}
     </div>
   )

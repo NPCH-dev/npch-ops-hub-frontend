@@ -5,8 +5,6 @@ import AiPanel from './AiPanel'
 import headerHtml from './legacy/header.html?raw'
 import topnavHtml from './legacy/topnav.html?raw'
 import sidebarHtml from './legacy/sidebar.html?raw'
-import './legacy/legacy.css'
-import './legacy-bridge.css'
 
 const TAB_TARGET: Record<string, string> = { reporting: '/today', sales: '/inquiries', coordination: '/orders', finance: '/finance-admin', marketing: '/today', hr: '/trainers', dev: '/development', personal: '/tasks' }
 

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { rows } from '../lib/format'
 import Query from '../components/Query'
+import { Btn, Card, Field, Input, Modal, TableWrap } from '../ui'
 
 type Role = { id: string; name: string; display_name?: string; description?: string | null }
 type Mod = { id: string; name: string; display_name: string; path?: string | null; sort_order: number; is_active: boolean }
@@ -59,60 +60,60 @@ export default function RolesAccess() {
   })
 
   const denied = /403|admin/i.test((roles.error as Error | null)?.message ?? (mods.error as Error | null)?.message ?? '')
-  if (denied) return <div className="error">Admin access required to manage roles.</div>
+  if (denied) return <div className="text-bad">Admin access required to manage roles.</div>
 
   return (
     <Query loading={roles.isLoading || mods.isLoading || perms.isLoading} error={roles.error || mods.error || perms.error}>
-      <div className="toolbar">
-        <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex flex-wrap gap-1.5">
           {(roles.data ?? []).map(r => (
-            <button key={r.id} className={r.id === roleId ? '' : 'ghost'} onClick={() => setRoleId(r.id)}>{r.display_name || r.name}</button>
+            <Btn key={r.id} variant={r.id === roleId ? 'solid' : 'ghost'} onClick={() => setRoleId(r.id)}>{r.display_name || r.name}</Btn>
           ))}
         </div>
-        <button onClick={() => { setErr(''); setDraft({ name: '', display_name: '', description: '' }) }}>New role</button>
+        <Btn onClick={() => { setErr(''); setDraft({ name: '', display_name: '', description: '' }) }}>New role</Btn>
       </div>
       {role && (
-        <div className="card" style={{ marginBottom: 12 }}>
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <Card className="mb-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <strong>{role.display_name || role.name}</strong> <span className="muted small">({role.name})</span>
-              <div className="muted small">{role.description || 'No description'}</div>
+              <strong>{role.display_name || role.name}</strong> <span className="text-xs text-fg3">({role.name})</span>
+              <div className="text-xs text-fg3">{role.description || 'No description'}</div>
             </div>
-            <div className="row">
-              <button className="ghost" onClick={() => { setErr(''); setDraft({ id: role.id, name: role.name, display_name: role.display_name ?? '', description: role.description ?? '' }) }}>Edit role</button>
-              {role.name !== 'admin' && <button className="ghost" disabled={delRole.isPending} onClick={() => { if (window.confirm(`Delete role "${role.display_name || role.name}"? Users keep their account but lose this role.`)) delRole.mutate(role.id) }}>Delete</button>}
+            <div className="flex gap-2">
+              <Btn variant="ghost" onClick={() => { setErr(''); setDraft({ id: role.id, name: role.name, display_name: role.display_name ?? '', description: role.description ?? '' }) }}>Edit role</Btn>
+              {role.name !== 'admin' && <Btn variant="ghost" disabled={delRole.isPending} onClick={() => { if (window.confirm(`Delete role "${role.display_name || role.name}"? Users keep their account but lose this role.`)) delRole.mutate(role.id) }}>Delete</Btn>}
             </div>
           </div>
-        </div>
+        </Card>
       )}
-      {err && <div className="error">{err}</div>}
-      <div className="tablewrap"><table>
+      {err && <div className="text-bad">{err}</div>}
+      <TableWrap>
         <thead><tr><th>Module</th>{FLAGS.map(f => <th key={f.key} title={f.hint}>{f.label}</th>)}</tr></thead>
         <tbody>{(mods.data ?? []).filter(m => m.is_active).map(m => {
           const p = permOf(m.id)
           const locked = role?.name === 'admin'
           return (
             <tr key={m.id}>
-              <td>{m.display_name}<span className="muted small"> {m.path || m.name}</span></td>
+              <td>{m.display_name}<span className="text-xs text-fg3"> {m.path || m.name}</span></td>
               {FLAGS.map(f => (
                 <td key={f.key}><input type="checkbox" aria-label={`${m.display_name} ${f.label}`} checked={locked ? true : p[f.key]} disabled={locked || setPerm.isPending} onChange={e => toggle(m, f.key, e.target.checked)} /></td>
               ))}
             </tr>
           )
         })}</tbody>
-      </table></div>
-      <div className="muted small" style={{ marginTop: 8 }}>Changes are saved immediately. Admin always has full access. A user gets the combined rights of all their roles.</div>
+      </TableWrap>
+      <div className="mt-2 text-xs text-fg3">Changes are saved immediately. Admin always has full access. A user gets the combined rights of all their roles.</div>
       {draft && (
-        <div className="modal" onClick={() => setDraft(null)}>
-          <form className="card dialog" onClick={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); saveRole.mutate(draft) }}>
-            <h3>{draft.id ? 'Edit role' : 'New role'}</h3>
-            <label>Display name<input autoComplete="off" value={draft.display_name} onChange={e => setDraft({ ...draft, display_name: e.target.value })} /></label>
-            <label>Key (lowercase, no spaces)<input autoComplete="off" value={draft.name} disabled={!!draft.id} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
-            <label>Description<input autoComplete="off" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></label>
-            {err && <div className="error">{err}</div>}
-            <div className="row end"><button type="button" className="ghost" onClick={() => setDraft(null)}>Cancel</button><button disabled={saveRole.isPending}>Save</button></div>
+        <Modal onClose={() => setDraft(null)}>
+          <form className="flex flex-col gap-2.5" onSubmit={e => { e.preventDefault(); saveRole.mutate(draft) }}>
+            <h3 className="m-0 text-base font-semibold">{draft.id ? 'Edit role' : 'New role'}</h3>
+            <Field label="Display name"><Input autoComplete="off" value={draft.display_name} onChange={e => setDraft({ ...draft, display_name: e.target.value })} /></Field>
+            <Field label="Key (lowercase, no spaces)"><Input autoComplete="off" value={draft.name} disabled={!!draft.id} onChange={e => setDraft({ ...draft, name: e.target.value })} /></Field>
+            <Field label="Description"><Input autoComplete="off" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></Field>
+            {err && <div className="text-bad text-xs">{err}</div>}
+            <div className="flex justify-end gap-2 mt-2"><Btn type="button" variant="ghost" onClick={() => setDraft(null)}>Cancel</Btn><Btn disabled={saveRole.isPending}>Save</Btn></div>
           </form>
-        </div>
+        </Modal>
       )}
     </Query>
   )

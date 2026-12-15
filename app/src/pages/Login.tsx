@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth'
+import { Btn, Field, Input } from '../ui'
 
 export default function Login() {
   const { signIn, signInGoogle } = useAuth()
@@ -47,16 +48,16 @@ export default function Login() {
   }
 
   return (
-    <div className="center">
-      <form className="card login" onSubmit={submit}>
-        <h1>NPCH Ops Hub</h1>
-        <label>Username<input name="username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} autoFocus /></label>
-        <label>Password<input type="password" name="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
-        <label className="row"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Stay signed in</label>
-        {error && <div className="error">{error}</div>}
-        <button disabled={busy || !username || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <div className="divider">or</div>
-        <div ref={gbtn} style={{ display: 'flex', justifyContent: 'center' }} />
+    <div className="min-h-screen flex items-center justify-center p-3">
+      <form className="w-full max-w-[340px] flex flex-col gap-3 bg-surface border border-line rounded-lg p-5 shadow-card" onSubmit={submit}>
+        <h1 className="m-0 text-xl font-bold">NPCH Ops Hub</h1>
+        <Field label="Username"><Input name="username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} autoFocus /></Field>
+        <Field label="Password"><Input type="password" name="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
+        <label className="flex flex-row items-center gap-1.5 text-xs text-fg2"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Stay signed in</label>
+        {error && <div className="text-bad text-xs">{error}</div>}
+        <Btn disabled={busy || !username || !password}>{busy ? 'Signing in…' : 'Sign in'}</Btn>
+        <div className="text-center text-xs text-fg3">or</div>
+        <div ref={gbtn} className="flex justify-center" />
       </form>
     </div>
   )

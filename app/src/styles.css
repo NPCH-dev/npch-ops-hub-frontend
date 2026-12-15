@@ -1,0 +1,34 @@
+/* Tailwind v4 without preflight: the legacy CSS keeps control of base styles until it is retired. */
+/* Cascade order: the old hand-written CSS sits in the lowest layer so Tailwind utilities always win over it. */
+@layer legacy, theme, base, components, utilities;
+@import "./index.css" layer(legacy);
+@import "./legacy/legacy.css" layer(legacy);
+@import "./legacy-bridge.css" layer(legacy);
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Design tokens of the app (defined in legacy.css, switch with data-theme) exposed as Tailwind colors. */
+@theme inline {
+  --color-page: var(--bg);
+  --color-surface: var(--bg2);
+  --color-surface2: var(--bg3);
+  --color-surface3: var(--bg4);
+  --color-line: var(--border);
+  --color-line2: var(--border2);
+  --color-fg: var(--fg);
+  --color-fg2: var(--fg2);
+  --color-fg3: var(--fg3);
+  --color-accent: var(--accent);
+  --color-accent2: var(--accent2);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-bg);
+  --color-ok: var(--green);
+  --color-ok-soft: var(--green-bg);
+  --color-warn: var(--yellow);
+  --color-warn-soft: var(--yellow-bg);
+  --color-bad: var(--red);
+  --color-bad-soft: var(--red-bg);
+  --color-purple: var(--purple);
+  --shadow-card: var(--shadow-sm);
+  --radius-ui: 6px;
+}
