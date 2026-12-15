@@ -1,0 +1,4 @@
+/* Tailwind v4 without preflight: the legacy CSS keeps control of base styles. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
