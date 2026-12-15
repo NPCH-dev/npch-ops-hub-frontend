@@ -196,7 +196,7 @@ function PnlView({ ent }: { ent: string }) {
 }
 
 
-type Task = { id: string; t: string; owner: string; due: string; status: 'todo' | 'active' | 'done'; mail: string; manual: boolean; ai?: string; aiTitle?: string }
+type Task = { id: string; t: string; owner: string; due: string; status: 'todo' | 'active' | 'done'; mail: string; manual: boolean; ai?: string; aiTitle?: string; desc?: string }
 type PostItem = { id: string; from: string; subject: string; cat: string; date: string; summary: string; deadline: string }
 const TKEY = (k: string) => 'npch_admin_tasks_' + k
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -216,20 +216,53 @@ const F2B: Record<Task['status'], string> = { todo: 'open', active: 'in_progress
 function TasksView({ k }: { k: string }) {
   const post = postFor(k); const [tasks, setTasks] = useState<Task[]>(() => loadTasks(k))
   const [live, setLive] = useState(false); const [note, setNote] = useState('')
+  const OKEY = 'npch_task_order_' + k
+  const [order, setOrder] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(OKEY) || '[]') } catch { return [] } })
+  const [drag, setDrag] = useState('')
+  const saveOrder = (o: string[]) => { setOrder(o); try { localStorage.setItem(OKEY, JSON.stringify(o)) } catch { /* storage unavailable */ } }
+  const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? 1e6 : i }
+  const colTasks = (s: Task['status']) => tasks.filter(x => x.status === s).sort((a, b) => rank(a.id) - rank(b.id) || (a.due || '9').localeCompare(b.due || '9'))
+  // drop dragged task into column `s` before task `before` (or at the end); order = top is highest priority
+  const drop = (s: Task['status'], before?: string) => {
+    if (!drag || drag === before) { setDrag(''); return }
+    const t = tasks.find(x => x.id === drag); if (!t) { setDrag(''); return }
+    const ids = colTasks(s).map(x => x.id).filter(i => i !== drag)
+    const at = before ? ids.indexOf(before) : -1
+    if (at < 0) ids.push(drag); else ids.splice(at, 0, drag)
+    const rest = order.filter(i => !ids.includes(i))
+    saveOrder([...ids, ...rest])
+    if (t.status !== s) move(drag, s)
+    setDrag('')
+  }
+  const nudge = (s: Task['status'], id: string, d: -1 | 1) => {
+    const ids = colTasks(s).map(x => x.id); const i = ids.indexOf(id); const j = i + d
+    if (j < 0 || j >= ids.length) return
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    saveOrder([...ids, ...order.filter(o => !ids.includes(o))])
+  }
   const [nt, setNt] = useState({ t: '', owner: 'Merve Eser', due: '', ai: '' })
   const aiOpts = Array.from(new Map(tasks.filter(x => x.ai).map(x => [x.ai as string, x.aiTitle || x.t])).entries())
   useEffect(() => {
     let off = false
     api('/admin-tasks?company=' + encodeURIComponent(k)).then(r => {
       if (off) return
-      setTasks(apiRows<any>(r).map((x: any) => ({ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: B2F[x.status] || 'todo', mail: x.source_ref || '', manual: x.origin === 'manual', ai: x.linked_action_item_id || x.action_item_id || '', aiTitle: x.action_item_title || '' })))
+      setTasks(apiRows<any>(r).map((x: any) => ({ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: B2F[x.status] || 'todo', mail: x.source_ref || '', manual: x.origin === 'manual', ai: x.linked_action_item_id || x.action_item_id || '', aiTitle: x.action_item_title || '', desc: x.description || '' })))
       setLive(true); setNote('')
     }).catch(e => { if (!off) { setLive(false); setNote('Saved in this browser only: ' + (e as Error).message) } })
     return () => { off = true }
   }, [k])
   const save = (l: Task[]) => { setTasks(l); if (!live) { try { localStorage.setItem(TKEY(k), JSON.stringify(l)) } catch { /* storage unavailable */ } } }
   const fail = (e: unknown) => setNote((e as Error).message)
-  const move = (id: string, status: Task['status']) => { save(tasks.map(x => x.id === id ? { ...x, status } : x)); if (live) api('/admin-tasks/' + id, { method: 'PATCH', body: JSON.stringify({ status: F2B[status] }) }).catch(fail) }
+  const [confirm, setConfirm] = useState<{ id: string; comment: string } | null>(null)
+  const doMove = (id: string, status: Task['status'], comment = '') => {
+    const cur = tasks.find(x => x.id === id)
+    const line = comment.trim() ? 'Done ' + todayIso() + ': ' + comment.trim() : ''
+    const desc = line ? [cur?.desc, line].filter(Boolean).join('\n') : undefined
+    save(tasks.map(x => x.id === id ? { ...x, status, ...(desc !== undefined ? { desc } : {}) } : x))
+    if (live) api('/admin-tasks/' + id, { method: 'PATCH', body: JSON.stringify({ status: F2B[status], ...(desc !== undefined ? { description: desc } : {}) }) }).catch(fail)
+  }
+  // moving a task to Done always asks for a confirmation with a comment
+  const move = (id: string, status: Task['status']) => { if (status === 'done' && tasks.find(x => x.id === id)?.status !== 'done') setConfirm({ id, comment: '' }); else doMove(id, status) }
   const add = () => {
     if (!nt.t.trim()) return
     const body = { title: nt.t.trim(), company: k, assignee_name: nt.owner.trim() || 'Merve Eser', due_date: nt.due || null, ...(nt.ai ? { action_item_id: nt.ai } : {}) }
@@ -240,7 +273,16 @@ function TasksView({ k }: { k: string }) {
     const cols: [Task['status'], string, string][] = [['todo', 'To do', 'warn'], ['active', 'Active', ''], ['done', 'Done', 'ok']]
   const st = { font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' } as const
   const btn = { font: 'inherit', fontSize: 12, padding: '2px 8px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' } as const
+  const ct = confirm ? tasks.find(x => x.id === confirm.id) : undefined
   return <>
+    {confirm && ct && <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 16 }}>
+      <div style={{ background: 'var(--f-surface)', border: '1px solid var(--f-line)', borderRadius: 10, padding: 16, width: 'min(440px,100%)', color: 'var(--f-ink)' }}>
+        <div style={{ fontWeight: 600, marginBottom: 6 }}>Mark as done?</div>
+        <div style={{ overflowWrap: 'anywhere', marginBottom: 8 }}>{ct.t}</div>
+        <textarea id={'done-comment-' + k} autoComplete="off" autoFocus rows={3} placeholder="Comment, for example Paid on 15.12. via e-banking" value={confirm.comment} onChange={e => setConfirm({ ...confirm, comment: e.target.value })} style={{ ...st, width: '100%', boxSizing: 'border-box', resize: 'vertical' }} />
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
+          <button style={btn} onClick={() => setConfirm(null)}>Cancel</button>
+          <button style={{ ...btn, background: 'var(--f-accent)', color: '#fff', borderColor: 'var(--f-accent)' }} onClick={() => { doMove(confirm.id, 'done', confirm.comment); setConfirm(null) }}>OK</button></div></div></div>}
     <div className="kpis">
       <div className="kpi"><b>{post.length}</b><span>post received</span></div>
       {cols.map(c => <div className="kpi" key={c[0]}><b className={c[2]}>{tasks.filter(x => x.status === c[0]).length}</b><span>tasks {c[1].toLowerCase()}</span></div>)}
@@ -256,14 +298,17 @@ function TasksView({ k }: { k: string }) {
           <button className="on" onClick={add} style={{ ...st, background: 'var(--f-accent)', color: '#fff', borderColor: 'var(--f-accent)', cursor: 'pointer' }}>Add task</button>
           <datalist id="fad-owners"><option value="Merve Eser" /><option value="Christian" /><option value="Finance" /><option value="Admin assistant" /><option value="HR" /></datalist></div>
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
-          {cols.map(c => <div key={c[0]} style={{ background: 'var(--f-bg)', border: '1px solid var(--f-line)', borderRadius: 8, padding: 10, minWidth: 0 }}>
+          {cols.map(c => <div key={c[0]} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); drop(c[0]) }} style={{ background: 'var(--f-bg)', border: '1px solid var(--f-line)', borderRadius: 8, padding: 10, minWidth: 0, minHeight: 120 }}>
             <div style={{ fontWeight: 600, marginBottom: 8 }}>{c[1]} <span style={{ color: 'var(--f-muted)', fontWeight: 400 }}>{tasks.filter(x => x.status === c[0]).length}</span></div>
-            {tasks.filter(x => x.status === c[0]).sort((a, b) => (a.ai ? 0 : 1) - (b.ai ? 0 : 1) || (a.ai || '').localeCompare(b.ai || '') || (a.due || '9').localeCompare(b.due || '9')).map((x, i, arr) => <Fragment key={x.id}>
+            {colTasks(c[0]).map((x, i, arr) => <Fragment key={x.id}>
               {x.ai && (i === 0 || arr[i - 1].ai !== x.ai) && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--f-muted)', margin: '4px 0 6px', overflowWrap: 'anywhere' }}>Action item: {x.aiTitle || x.t}</div>}
-              <div style={{ background: 'var(--f-surface)', border: '1px solid var(--f-line)', borderRadius: 6, padding: 8, marginBottom: 8 }}>
+              <div draggable onDragStart={() => setDrag(x.id)} onDragEnd={() => setDrag('')} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(c[0], x.id) }} style={{ background: 'var(--f-surface)', border: '1px solid var(--f-line)', borderRadius: 6, padding: 8, marginBottom: 8, cursor: 'grab', opacity: drag === x.id ? 0.5 : 1 }}>
               <div style={{ overflowWrap: 'anywhere' }}>{x.t}</div>
               <div style={{ color: 'var(--f-muted)', fontSize: 12, margin: '4px 0' }}>{x.owner} · due {de(x.due)}{x.manual ? ' · added by hand' : ''}</div>
+              {x.desc && <div style={{ fontSize: 12, color: 'var(--f-muted)', overflowWrap: 'anywhere', whiteSpace: 'pre-line', marginBottom: 4 }}>{x.desc}</div>}
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button style={btn} aria-label="Higher priority" disabled={i === 0} onClick={() => nudge(c[0], x.id, -1)}>↑</button>
+                <button style={btn} aria-label="Lower priority" disabled={i === arr.length - 1} onClick={() => nudge(c[0], x.id, 1)}>↓</button>
                 {x.status !== 'todo' && <button style={btn} onClick={() => move(x.id, x.status === 'done' ? 'active' : 'todo')}>Back</button>}
                 {x.status !== 'done' && <button style={btn} onClick={() => move(x.id, x.status === 'todo' ? 'active' : 'done')}>{x.status === 'todo' ? 'Start' : 'Done'}</button>}
                 {x.manual && !live && <button style={btn} onClick={() => save(tasks.filter(y => y.id !== x.id))}>Delete</button>}</div></div></Fragment>)}
