@@ -4,7 +4,31 @@ import { useNavigate, useParams } from 'react-router-dom'
 import SwissAdminHub, { CH_SAMPLE } from './SwissAdminHub'
 import { api } from '../lib/api'
 import { rows as apiRows } from '../lib/format'
-import './finance-admin.css'
+
+const T = {
+  seg: 'flex flex-wrap gap-1.5 mb-3.5',
+  segBtn: (on: boolean) => 'font-[inherit] border px-3.5 py-1.5 rounded-md cursor-pointer min-h-9 ' + (on ? 'bg-f-accent border-f-accent text-white' : 'bg-f-surface border-f-line text-f-ink'),
+  card: 'bg-f-surface border border-f-line rounded-lg p-4 min-w-0',
+  grid: 'grid gap-3.5',
+  kpis: 'grid gap-3 mb-3.5 grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]',
+  kpi: 'bg-f-surface border border-f-line rounded-lg px-3.5 py-3 [&>b]:block [&>b]:text-[22px] [&>b]:font-semibold [&>b]:tabular-nums max-sm:[&>b]:text-lg [&>span]:text-f-muted [&>span]:text-xs',
+  h1: 'm-0 text-lg sm:text-[22px] font-semibold',
+  h3: 'text-[15px] font-semibold mt-0 mb-2.5 flex justify-between gap-2 items-baseline flex-wrap',
+  small: 'text-xs font-normal text-f-muted',
+  note: 'inline-block bg-f-soft text-f-accent rounded-full px-2.5 py-0.5 text-xs font-normal align-middle ml-auto',
+  lead: 'text-f-muted mt-1 mb-4 max-w-[70ch]',
+  muted: 'text-xs text-f-muted',
+  th: 'text-left px-2.5 py-2 text-xs font-semibold text-f-muted uppercase tracking-wider border-b border-f-line whitespace-nowrap',
+  td: 'text-left px-2.5 py-2 border-b border-f-line whitespace-nowrap',
+  n: 'text-right tabular-nums',
+  table: 'border-collapse w-full min-w-[560px]',
+  inp: 'font-[inherit] px-2.5 py-1.5 rounded-md border border-f-line bg-f-bg text-f-ink min-h-9 min-w-0',
+  btn: 'font-[inherit] text-xs px-2 py-0.5 rounded-md border border-f-line bg-f-surface text-f-ink cursor-pointer disabled:opacity-50',
+  btnLg: 'font-[inherit] px-2.5 py-1.5 rounded-md border border-f-line bg-f-surface text-f-ink cursor-pointer min-h-9',
+  primary: 'font-[inherit] px-2.5 py-1.5 rounded-md border border-f-accent bg-f-accent text-white cursor-pointer min-h-9',
+  primarySm: 'font-[inherit] text-xs px-2 py-0.5 rounded-md border border-f-accent bg-f-accent text-white cursor-pointer',
+  tone: { '': '', ok: 'text-f-ok', warn: 'text-f-warn', bad: 'text-f-bad' } as Record<string, string>,
+}
 
 // Sample data from the approved Finance & Admin mockup. Replace with live /crm and /ch endpoints later.
 type KV = [string, string]
@@ -72,9 +96,9 @@ const PAY: Record<string, [string, string, number, string, string][]> = {
   austria: [['Advisor OG', 'RE-0031', 280, '2026-12-31', 'review']] }
 
 const money = (n: number, c: string) => c + ' ' + n.toLocaleString('en-US')
-const Pill = ({ s, t }: { s: St; t: string }) => <span className={'pill ' + s}>{t}</span>
-const Head = ({ t, lead, note = 'sample data' }: { t: string; lead: string; note?: string }) => <><div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><h1 style={{ margin: 0 }}>{t}</h1>{note && <span className="note" style={{ marginLeft: 'auto' }}>{note}</span>}</div><p className="lead">{lead}</p></>
-const Table = ({ head, rows, num = [] }: { head: string[]; rows: (string | number | React.ReactElement)[][]; num?: number[] }) => <div className="card wide"><div className="tablewrap"><table><thead><tr>{head.map((h, i) => <th key={h} className={num.includes(i) ? 'n' : ''}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={num.includes(j) ? 'n' : ''}>{c}</td>)}</tr>)}</tbody></table></div></div>
+const Pill = ({ s, t }: { s: St; t: string }) => <span className={'inline-block rounded-full px-2.5 py-px text-xs border border-current ' + T.tone[s]}>{t}</span>
+const Head = ({ t, lead, note = 'sample data' }: { t: string; lead: string; note?: string }) => <><div className="flex flex-wrap items-baseline justify-between gap-3"><h1 className={T.h1}>{t}</h1>{note && <span className={T.note}>{note}</span>}</div><p className={T.lead}>{lead}</p></>
+const Table = ({ head, rows, num = [] }: { head: string[]; rows: (string | number | React.ReactElement)[][]; num?: number[] }) => <div className={T.card + ' col-span-full'}><div className="overflow-x-auto"><table className={T.table}><thead><tr>{head.map((h, i) => <th key={h} className={T.th + (num.includes(i) ? ' ' + T.n : '')}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={T.td + (num.includes(j) ? ' ' + T.n : '')}>{c}</td>)}</tr>)}</tbody></table></div></div>
 
 
 const MAIL_FIELDS: [string, string, string][] = [
@@ -133,39 +157,39 @@ function Setup({ k }: { k: string }) {
     finally { setBusy(false) }
   }
   useEffect(() => { if (!dirty) return; const t = window.setTimeout(() => { void save() }, 900); return () => window.clearTimeout(t) }, [dirty]) // eslint-disable-line react-hooks/exhaustive-deps
-  const inp = (id: string, label: string, def = '', hint?: string) => <label key={id} style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{label}{hint ? ' · ' + hint : ''}</span>
-    <input autoComplete="off" id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
-  const tabBtn = (id: 'company' | 'tech', label: string) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>
+  const inp = (id: string, label: string, def = '', hint?: string) => <label key={id} className="grid gap-1"><span className={T.muted}>{label}{hint ? ' · ' + hint : ''}</span>
+    <input autoComplete="off" id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} className={T.inp} /></label>
+  const tabBtn = (id: 'company' | 'tech', label: string) => <button key={id} className={T.segBtn(tab === id)} onClick={() => setTab(id)}>{label}</button>
   return <>
-    <div className="seg" style={{ marginBottom: 12 }}>{tabBtn('company', 'Company settings')}{tabBtn('tech', 'Technical setup')}</div>
-    {tab === 'tech' && <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr)', maxWidth: 760 }}>
-      <div className="card"><h3>Mail scan webhook<small>starts the mail scan for this company</small></h3><div style={{ display: 'grid', gap: 10 }}>
-        <div style={{ fontSize: 13 }}>Status: <b>{hookSet === null ? 'unknown (backend setting not available yet)' : hookSet ? 'set' : 'not set'}</b></div>
-        <label style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>Webhook URL · stored in the backend only, never shown again after saving</span>
-          <input id={'cs-' + k + '-scan_webhook_url'} type="password" autoComplete="off" placeholder={hookSet ? 'set, type a new URL to replace it' : 'https://...'} value={val('scan_webhook_url')} onChange={e => set('scan_webhook_url', e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
+    <div className={T.seg}>{tabBtn('company', 'Company settings')}{tabBtn('tech', 'Technical setup')}</div>
+    {tab === 'tech' && <div className={T.grid + ' grid-cols-1 max-w-[760px]'}>
+      <div className={T.card}><h3 className={T.h3}>Mail scan webhook<small className={T.small}>starts the mail scan for this company</small></h3><div className="grid gap-2.5">
+        <div className="text-[13px]">Status: <b>{hookSet === null ? 'unknown (backend setting not available yet)' : hookSet ? 'set' : 'not set'}</b></div>
+        <label className="grid gap-1"><span className={T.muted}>Webhook URL · stored in the backend only, never shown again after saving</span>
+          <input id={'cs-' + k + '-scan_webhook_url'} type="password" autoComplete="off" placeholder={hookSet ? 'set, type a new URL to replace it' : 'https://...'} value={val('scan_webhook_url')} onChange={e => set('scan_webhook_url', e.target.value)} className={T.inp} /></label>
       </div></div></div>}
-    {tab === 'company' && <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', alignItems: 'start' }}>
-      <div className="card"><h3>Company data<small>{c.legal}</small></h3><div style={{ display: 'grid', gap: 10 }}>{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}{live && ['Seat', 'Address', 'Share capital', 'Phone'].map(n => inp('prof_' + n, n))}</div></div>
-      <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}{live && inp('sales_mailbox', 'Sales mailbox', '', 'address for sales mail')}
-        <div style={{ fontSize: 12, color: 'var(--f-muted)', borderTop: '1px solid var(--f-line)', paddingTop: 8 }}>The mail scan webhook is set under Technical setup.</div></div></div>
-      {live && <div className="card"><h3>Post routing<small>who sees new post first</small></h3><div style={{ display: 'grid', gap: 10 }}>
-        <label style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>New mail and action items</span>
-          <select id={'cs-' + k + '-post_routing'} value={val('post_routing', 'approval')} onChange={e => set('post_routing', e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }}>
+    {tab === 'company' && <div className={T.grid + ' items-start grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))]'}>
+      <div className={T.card}><h3 className={T.h3}>Company data<small className={T.small}>{c.legal}</small></h3><div className="grid gap-2.5">{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}{live && ['Seat', 'Address', 'Share capital', 'Phone'].map(n => inp('prof_' + n, n))}</div></div>
+      <div className={T.card}><h3 className={T.h3}>Mail setup<small className={T.small}>how post and invoices arrive</small></h3><div className="grid gap-2.5">{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}{live && inp('sales_mailbox', 'Sales mailbox', '', 'address for sales mail')}
+        <div className={T.muted + ' border-t border-f-line pt-2'}>The mail scan webhook is set under Technical setup.</div></div></div>
+      {live && <div className={T.card}><h3 className={T.h3}>Post routing<small className={T.small}>who sees new post first</small></h3><div className="grid gap-2.5">
+        <label className="grid gap-1"><span className={T.muted}>New mail and action items</span>
+          <select id={'cs-' + k + '-post_routing'} value={val('post_routing', 'approval')} onChange={e => set('post_routing', e.target.value)} className={T.inp}>
             <option value="approval">First to me as a draft, I release and assign them</option>
             <option value="direct">Directly to the office management</option></select></label>
         {inp('office_manager', 'Office management', 'Merve Eser', 'name of the person who reviews the post')}</div></div>}
-      <div className="card"><h3>NobleProg setup<small>country specifics</small></h3><div style={{ display: 'grid', gap: 10 }}>{NP_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
-      <div className="card"><h3>Mail distribution lists<small>all lists this company uses, for example training, AI</small></h3>
-        <div style={{ display: 'grid', gap: 8 }}>{lists.map((l, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 6, paddingBottom: 8, borderBottom: '1px solid var(--f-line)' }}>
-          <input autoComplete="off" id={'cs-' + k + '-list-a-' + i} placeholder="address, for example training@..." value={l.addr} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, addr: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
-          <input autoComplete="off" id={'cs-' + k + '-list-p-' + i} placeholder="purpose, for example customer training requests" value={l.purpose} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, purpose: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
-          <button onClick={() => editLists(lists.filter((_, j) => j !== i))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Remove</button></div>)}
-          <div><button onClick={() => editLists([...lists, { addr: '', purpose: '' }])} style={{ font: 'inherit', padding: '6px 12px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Add list</button></div></div></div>
-      <div className="card"><h3>Banks and advisors<small>{c.cur}</small></h3><div style={{ display: 'grid', gap: 10 }}>{[...c.banks, ...c.adv].map(r => inp('b_' + r[0], r[0], r[1].startsWith('not set') || r[1].startsWith('Name') ? '' : r[1]))}</div></div>
+      <div className={T.card}><h3 className={T.h3}>NobleProg setup<small className={T.small}>country specifics</small></h3><div className="grid gap-2.5">{NP_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
+      <div className={T.card}><h3 className={T.h3}>Mail distribution lists<small className={T.small}>all lists this company uses, for example training, AI</small></h3>
+        <div className="grid gap-2">{lists.map((l, i) => <div key={i} className="grid grid-cols-1 gap-1.5 pb-2 border-b border-f-line">
+          <input autoComplete="off" id={'cs-' + k + '-list-a-' + i} placeholder="address, for example training@..." value={l.addr} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, addr: e.target.value } : x))} className={T.inp} />
+          <input autoComplete="off" id={'cs-' + k + '-list-p-' + i} placeholder="purpose, for example customer training requests" value={l.purpose} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, purpose: e.target.value } : x))} className={T.inp} />
+          <button onClick={() => editLists(lists.filter((_, j) => j !== i))} className={T.btnLg}>Remove</button></div>)}
+          <div><button onClick={() => editLists([...lists, { addr: '', purpose: '' }])} className={T.btnLg}>Add list</button></div></div></div>
+      <div className={T.card}><h3 className={T.h3}>Banks and advisors<small className={T.small}>{c.cur}</small></h3><div className="grid gap-2.5">{[...c.banks, ...c.adv].map(r => inp('b_' + r[0], r[0], r[1].startsWith('not set') || r[1].startsWith('Name') ? '' : r[1]))}</div></div>
     </div>}
-    <div className="seg" style={{ marginTop: 14, alignItems: 'center', gap: 12 }}>
-      <button className="on" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save setup'}</button>
-      <span style={{ color: msg ? 'var(--f-bad, #c0392b)' : 'var(--f-muted)', fontSize: 12 }}>{msg ? msg : saved ? (live ? 'Saved in the backend.' : 'Saved in this browser.') : live ? 'Changes are also saved automatically.' : 'Stored in this browser only.'}</span></div>
+    <div className={T.seg + ' mt-3.5 items-center gap-3'}>
+      <button className={T.segBtn(true)} onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save setup'}</button>
+      <span className={'text-xs ' + (msg ? 'text-f-bad' : 'text-f-muted')}>{msg ? msg : saved ? (live ? 'Saved in the backend.' : 'Saved in this browser.') : live ? 'Changes are also saved automatically.' : 'Stored in this browser only.'}</span></div>
   </>
 }
 
@@ -176,7 +200,7 @@ const curOf = (ent: string) => ent === 'all' ? 'EUR' : CO[ent].cur
 
 function ContractsView({ ent }: { ent: string }) {
   const cr = rowsOf(CONTRACTS, ent)
-  return <><div className="kpis"><div className="kpi"><b>{cr.length}</b><span>contracts</span></div><div className="kpi"><b className="warn">{cr.filter(x => x[7] === 'warn').length}</b><span>deadline within 90 days</span></div><div className="kpi"><b className="bad">{cr.filter(x => x[7] === 'bad').length}</b><span>notice date close</span></div></div>
+  return <><div className={T.kpis}><div className={T.kpi}><b>{cr.length}</b><span>contracts</span></div><div className={T.kpi}><b className={T.tone.warn}>{cr.filter(x => x[7] === 'warn').length}</b><span>deadline within 90 days</span></div><div className={T.kpi}><b className={T.tone.bad}>{cr.filter(x => x[7] === 'bad').length}</b><span>notice date close</span></div></div>
     <Table head={['Company', 'Contract', 'Partner', 'Type', 'Per month', 'Ends', 'Notice', 'Status']} num={[4]} rows={cr.map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4] ? money(x[4], CO[x[0]].cur) : '-', x[5], x[6], <Pill s={x[7]} t={x[7] === 'ok' ? 'ok' : x[7] === 'warn' ? 'soon' : 'act now'} />])} /></>
 }
 const InsuranceView = ({ ent }: { ent: string }) => <Table head={['Company', 'Cover', 'Insurer', 'Policy', 'Premium per year', 'Renews', 'Sum insured']} num={[4]} rows={rowsOf(INSURANCE, ent).map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4] ? money(x[4], CO[x[0]].cur) : '-', x[5], x[6]])} />
@@ -185,20 +209,20 @@ function OpexView({ ent }: { ent: string }) {
   const keys = ent === 'all' ? KEYS : [ent]
   const all = keys.flatMap(k => (OPEX[k] || []).map(r => [k, ...r] as [string, string, string, number, string, string]))
   const cur = curOf(ent); const sum = all.reduce((a, r) => a + r[3], 0)
-  return <><div className="kpis"><div className="kpi"><b>{money(sum, cur)}</b><span>per month{ent === 'all' ? ' (amounts as booked, not converted)' : ''}</span></div><div className="kpi"><b>{money(sum * 12, cur)}</b><span>per year</span></div><div className="kpi"><b>{all.length}</b><span>cost items</span></div></div>
+  return <><div className={T.kpis}><div className={T.kpi}><b>{money(sum, cur)}</b><span>per month{ent === 'all' ? ' (amounts as booked, not converted)' : ''}</span></div><div className={T.kpi}><b>{money(sum * 12, cur)}</b><span>per year</span></div><div className={T.kpi}><b>{all.length}</b><span>cost items</span></div></div>
     <Table head={['Company', 'Item', 'Type', 'Amount', 'Cycle', 'Ends or renews']} num={[3]} rows={all.map(r => [CO[r[0]].name, r[1], r[2], money(r[3], CO[r[0]].cur), r[4], r[5]])} /></>
 }
 function LiquidityView({ ent }: { ent: string }) {
   const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']; const v = [42, 31, 18, -6, 12, 27]
-  if (ent === 'all') return <><div className="kpis"><div className="kpi"><b>EUR 42k</b><span>cash today, all entities (sample)</span></div><div className="kpi"><b className="bad">EUR -6k</b><span>lowest point, April</span></div><div className="kpi"><b>EUR 27k</b><span>end of June</span></div></div>
-    <div className="card"><h3>Cash position, group<small>EUR thousand, entities added up</small></h3><div className="bars">{v.map((x, i) => <div className="bar" key={i}><span>{x}</span><i className={x < 0 ? 'neg' : ''} style={{ height: Math.max(4, Math.abs(x) / 45 * 130) }} /><span>{m[i]}</span></div>)}</div></div></>
+  if (ent === 'all') return <><div className={T.kpis}><div className={T.kpi}><b>EUR 42k</b><span>cash today, all entities (sample)</span></div><div className={T.kpi}><b className={T.tone.bad}>EUR -6k</b><span>lowest point, April</span></div><div className={T.kpi}><b>EUR 27k</b><span>end of June</span></div></div>
+    <div className={T.card}><h3 className={T.h3}>Cash position, group<small className={T.small}>EUR thousand, entities added up</small></h3><div className="flex items-end gap-1 sm:gap-2.5 h-[170px] pt-2">{v.map((x, i) => <div className="flex-1 min-w-0 flex flex-col items-center justify-end gap-1 h-full text-[11px] text-f-muted" key={i}><span>{x}</span><i className={'block w-full max-w-11 rounded-t-sm ' + (x < 0 ? 'bg-f-bad' : 'bg-f-accent')} style={{ height: Math.max(4, Math.abs(x) / 45 * 130) }} /><span>{m[i]}</span></div>)}</div></div></>
   const c = CO[ent]; const pays = PAY[ent] || []; const tot = pays.reduce((a, x) => a + x[2], 0)
-  return <><div className="kpis"><div className="kpi"><b>{money(12000, c.cur)}</b><span>balance today (sample)</span></div><div className="kpi"><b>{money(tot, c.cur)}</b><span>open payables</span></div><div className="kpi"><b>{money(12000 - tot, c.cur)}</b><span>after payment</span></div></div>
-    <div className="card"><h3>Weekly outlook<small>sample</small></h3><div className="bars">{[8, 6, -2, 4, 9, 7].map((x, i) => <div className="bar" key={i}><span>{x}</span><i className={x < 0 ? 'neg' : ''} style={{ height: Math.max(4, Math.abs(x) * 12) }} /><span>W{i + 1}</span></div>)}</div></div></>
+  return <><div className={T.kpis}><div className={T.kpi}><b>{money(12000, c.cur)}</b><span>balance today (sample)</span></div><div className={T.kpi}><b>{money(tot, c.cur)}</b><span>open payables</span></div><div className={T.kpi}><b>{money(12000 - tot, c.cur)}</b><span>after payment</span></div></div>
+    <div className={T.card}><h3 className={T.h3}>Weekly outlook<small className={T.small}>sample</small></h3><div className="flex items-end gap-1 sm:gap-2.5 h-[170px] pt-2">{[8, 6, -2, 4, 9, 7].map((x, i) => <div className="flex-1 min-w-0 flex flex-col items-center justify-end gap-1 h-full text-[11px] text-f-muted" key={i}><span>{x}</span><i className={'block w-full max-w-11 rounded-t-sm ' + (x < 0 ? 'bg-f-bad' : 'bg-f-accent')} style={{ height: Math.max(4, Math.abs(x) * 12) }} /><span>W{i + 1}</span></div>)}</div></div></>
 }
 function PnlView({ ent }: { ent: string }) {
   const pl: [string, number, boolean][] = [['Revenue', 520, false], ['Cost of delivery (trainers)', -310, false], ['Gross profit', 210, true], ['Personnel', -95, false], ['OPEX', -48, false], ['Operating result', 67, true]]
-  return <div className="card"><h3>{ent === 'all' ? 'Group, quarter' : CO[ent].name + ', quarter'}<small>thousand, sample figures</small></h3><div className="tablewrap"><table><thead><tr><th>Line</th><th className="n">Amount</th></tr></thead><tbody>{pl.map(x => <tr key={x[0]}><td>{x[2] ? <b>{x[0]}</b> : x[0]}</td><td className="n">{x[2] ? <b>{x[1]}</b> : x[1]}</td></tr>)}</tbody></table></div></div>
+  return <div className={T.card}><h3 className={T.h3}>{ent === 'all' ? 'Group, quarter' : CO[ent].name + ', quarter'}<small className={T.small}>thousand, sample figures</small></h3><div className="overflow-x-auto"><table className={T.table}><thead><tr><th className={T.th}>Line</th><th className={T.th + ' ' + T.n}>Amount</th></tr></thead><tbody>{pl.map(x => <tr key={x[0]}><td className={T.td}>{x[2] ? <b>{x[0]}</b> : x[0]}</td><td className={T.td + ' ' + T.n}>{x[2] ? <b>{x[1]}</b> : x[1]}</td></tr>)}</tbody></table></div></div>
 }
 
 
@@ -285,48 +309,46 @@ function TasksView({ k, viewAs = '' }: { k: string; viewAs?: string }) {
     setNt({ t: '', owner: nt.owner, due: '', ai: nt.ai })
   }
     const cols: [Task['status'], string, string][] = [['draft', 'Draft', ''], ['assigned', 'Assigned', 'warn'], ['active', 'Active', ''], ['done', 'Done', 'ok']]
-  const st = { font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' } as const
-  const btn = { font: 'inherit', fontSize: 12, padding: '2px 8px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' } as const
   const ct = confirm ? tasks.find(x => x.id === confirm.id) : undefined
   return <>
-    {confirm && ct && <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 16 }}>
-      <div style={{ background: 'var(--f-surface)', border: '1px solid var(--f-line)', borderRadius: 10, padding: 16, width: 'min(440px,100%)', color: 'var(--f-ink)' }}>
-        <div style={{ fontWeight: 600, marginBottom: 6 }}>Mark as done?</div>
-        <div style={{ overflowWrap: 'anywhere', marginBottom: 8 }}>{ct.t}</div>
-        <textarea id={'done-comment-' + k} autoComplete="off" autoFocus rows={3} placeholder="Comment, for example Paid on 15.12. via e-banking" value={confirm.comment} onChange={e => setConfirm({ ...confirm, comment: e.target.value })} style={{ ...st, width: '100%', boxSizing: 'border-box', resize: 'vertical' }} />
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
-          <button style={btn} onClick={() => setConfirm(null)}>Cancel</button>
-          <button style={{ ...btn, background: 'var(--f-accent)', color: '#fff', borderColor: 'var(--f-accent)' }} onClick={() => { doMove(confirm.id, 'done', confirm.comment); setConfirm(null) }}>OK</button></div></div></div>}
-    <div className="kpis">
-      <div className="kpi"><b>{post.length}</b><span>post received</span></div>
-      {cols.map(c => <div className="kpi" key={c[0]}><b className={c[2]}>{tasks.filter(x => x.status === c[0]).length}</b><span>tasks {c[1].toLowerCase()}</span></div>)}
+    {confirm && ct && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+      <div className="bg-f-surface border border-f-line rounded-[10px] p-4 w-[min(440px,100%)] text-f-ink">
+        <div className="font-semibold mb-1.5">Mark as done?</div>
+        <div className="break-words mb-2">{ct.t}</div>
+        <textarea id={'done-comment-' + k} autoComplete="off" autoFocus rows={3} placeholder="Comment, for example Paid on 15.12. via e-banking" value={confirm.comment} onChange={e => setConfirm({ ...confirm, comment: e.target.value })} className={T.inp + ' w-full resize-y'} />
+        <div className="flex justify-end gap-2 mt-2.5">
+          <button className={T.btn} onClick={() => setConfirm(null)}>Cancel</button>
+          <button className={T.primarySm} onClick={() => { doMove(confirm.id, 'done', confirm.comment); setConfirm(null) }}>OK</button></div></div></div>}
+    <div className={T.kpis}>
+      <div className={T.kpi}><b>{post.length}</b><span>post received</span></div>
+      {cols.map(c => <div className={T.kpi} key={c[0]}><b className={T.tone[c[2]]}>{tasks.filter(x => x.status === c[0]).length}</b><span>tasks {c[1].toLowerCase()}</span></div>)}
     </div>
-    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', alignItems: 'start' }}>
-      <div className="card" style={{ gridColumn: '1/-1' }}><h3>All tasks<small>actions from post and tasks defined by hand{live ? '' : ' (not connected to the backend)'}</small></h3>
-        {note && <div className="muted small" style={{ marginBottom: 8 }}>{note}</div>}
+    <div className={T.grid + ' items-start grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))]'}>
+      <div className={T.card + ' col-span-full'}><h3 className={T.h3}>All tasks<small className={T.small}>actions from post and tasks defined by hand{live ? '' : ' (not connected to the backend)'}</small></h3>
+        {note && <div className={T.muted + ' mb-2'}>{note}</div>}
         <div className="grid grid-cols-1 gap-2 mb-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto]">
-          <input autoComplete="off" id={'nt-t-' + k} placeholder="New task, for example Compare accident insurance offers" value={nt.t} onChange={e => setNt({ ...nt, t: e.target.value })} onKeyDown={e => e.key === 'Enter' && add()} style={st} />
-          <input autoComplete="off" id={'nt-o-' + k} list="fad-owners" placeholder="Owner" value={nt.owner} onChange={e => setNt({ ...nt, owner: e.target.value })} style={st} />
-          <input autoComplete="off" id={'nt-d-' + k} type="date" value={nt.due} onChange={e => setNt({ ...nt, due: e.target.value })} style={st} />
-          <select id={'nt-a-' + k} value={nt.ai} onChange={e => setNt({ ...nt, ai: e.target.value })} style={st}><option value="">No action item</option>{aiOpts.map(o => <option key={o[0]} value={o[0]}>{o[1]}</option>)}</select>
-          <button className="on" onClick={add} style={{ ...st, background: 'var(--f-accent)', color: '#fff', borderColor: 'var(--f-accent)', cursor: 'pointer' }}>Add task</button>
+          <input autoComplete="off" id={'nt-t-' + k} placeholder="New task, for example Compare accident insurance offers" value={nt.t} onChange={e => setNt({ ...nt, t: e.target.value })} onKeyDown={e => e.key === 'Enter' && add()} className={T.inp} />
+          <input autoComplete="off" id={'nt-o-' + k} list="fad-owners" placeholder="Owner" value={nt.owner} onChange={e => setNt({ ...nt, owner: e.target.value })} className={T.inp} />
+          <input autoComplete="off" id={'nt-d-' + k} type="date" value={nt.due} onChange={e => setNt({ ...nt, due: e.target.value })} className={T.inp} />
+          <select id={'nt-a-' + k} value={nt.ai} onChange={e => setNt({ ...nt, ai: e.target.value })} className={T.inp}><option value="">No action item</option>{aiOpts.map(o => <option key={o[0]} value={o[0]}>{o[1]}</option>)}</select>
+          <button className={T.primary} onClick={add}>Add task</button>
           <datalist id="fad-owners"><option value="Merve Eser" /><option value="Christian" /><option value="Finance" /><option value="Admin assistant" /><option value="HR" /></datalist></div>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
-          {cols.map(c => <div key={c[0]} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); drop(c[0]) }} style={{ background: 'var(--f-bg)', border: '1px solid var(--f-line)', borderRadius: 8, padding: 10, minWidth: 0, minHeight: 120 }}>
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>{c[1]} <span style={{ color: 'var(--f-muted)', fontWeight: 400 }}>{tasks.filter(x => x.status === c[0]).length}</span></div>
+        <div className={T.grid + ' grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]'}>
+          {cols.map(c => <div key={c[0]} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); drop(c[0]) }} className="bg-f-bg border border-f-line rounded-lg p-2.5 min-w-0 min-h-[120px]">
+            <div className="font-semibold mb-2">{c[1]} <span className="text-f-muted font-normal">{tasks.filter(x => x.status === c[0]).length}</span></div>
             {colTasks(c[0]).map((x, i, arr) => <Fragment key={x.id}>
-              {x.ai && (i === 0 || arr[i - 1].ai !== x.ai) && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--f-muted)', margin: '4px 0 6px', overflowWrap: 'anywhere' }}>Action item: {x.aiTitle || x.t}</div>}
-              <div draggable onDragStart={() => setDrag(x.id)} onDragEnd={() => setDrag('')} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(c[0], x.id) }} style={{ background: 'var(--f-surface)', border: '1px solid var(--f-line)', borderRadius: 6, padding: 8, marginBottom: 8, cursor: 'grab', opacity: drag === x.id ? 0.5 : 1 }}>
-              <div style={{ overflowWrap: 'anywhere' }}>{x.t}</div>
-              <div style={{ color: 'var(--f-muted)', fontSize: 12, margin: '4px 0' }}>{x.owner} · due {de(x.due)}{x.manual ? ' · added by hand' : ''}</div>
-              {x.desc && <div style={{ fontSize: 12, color: 'var(--f-muted)', overflowWrap: 'anywhere', whiteSpace: 'pre-line', marginBottom: 4 }}>{x.desc}</div>}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button style={btn} aria-label="Higher priority" disabled={i === 0} onClick={() => nudge(c[0], x.id, -1)}>↑</button>
-                <button style={btn} aria-label="Lower priority" disabled={i === arr.length - 1} onClick={() => nudge(c[0], x.id, 1)}>↓</button>
-                {(x.status === 'active' || x.status === 'done') && <button style={btn} onClick={() => move(x.id, x.status === 'done' ? 'active' : 'assigned')}>Back</button>}
-                {x.status === 'draft' && <button style={btn} onClick={() => move(x.id, 'assigned')}>Release</button>}
-                {(x.status === 'assigned' || x.status === 'active') && <button style={btn} onClick={() => move(x.id, x.status === 'assigned' ? 'active' : 'done')}>{x.status === 'assigned' ? 'Start' : 'Done'}</button>}
-                {x.manual && !live && <button style={btn} onClick={() => save(tasks.filter(y => y.id !== x.id))}>Delete</button>}</div></div></Fragment>)}
+              {x.ai && (i === 0 || arr[i - 1].ai !== x.ai) && <div className="text-xs font-semibold text-f-muted mt-1 mb-1.5 break-words">Action item: {x.aiTitle || x.t}</div>}
+              <div draggable onDragStart={() => setDrag(x.id)} onDragEnd={() => setDrag('')} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(c[0], x.id) }} className={'bg-f-surface border border-f-line rounded-md p-2 mb-2 cursor-grab ' + (drag === x.id ? 'opacity-50' : '')}>
+              <div className="break-words">{x.t}</div>
+              <div className={T.muted + ' my-1'}>{x.owner} · due {de(x.due)}{x.manual ? ' · added by hand' : ''}</div>
+              {x.desc && <div className={T.muted + ' break-words whitespace-pre-line mb-1'}>{x.desc}</div>}
+              <div className="flex flex-wrap gap-1.5">
+                <button className={T.btn} aria-label="Higher priority" disabled={i === 0} onClick={() => nudge(c[0], x.id, -1)}>↑</button>
+                <button className={T.btn} aria-label="Lower priority" disabled={i === arr.length - 1} onClick={() => nudge(c[0], x.id, 1)}>↓</button>
+                {(x.status === 'active' || x.status === 'done') && <button className={T.btn} onClick={() => move(x.id, x.status === 'done' ? 'active' : 'assigned')}>Back</button>}
+                {x.status === 'draft' && <button className={T.btn} onClick={() => move(x.id, 'assigned')}>Release</button>}
+                {(x.status === 'assigned' || x.status === 'active') && <button className={T.btn} onClick={() => move(x.id, x.status === 'assigned' ? 'active' : 'done')}>{x.status === 'assigned' ? 'Start' : 'Done'}</button>}
+                {x.manual && !live && <button className={T.btn} onClick={() => save(tasks.filter(y => y.id !== x.id))}>Delete</button>}</div></div></Fragment>)}
           </div>)}
         </div>
       </div>
@@ -349,8 +371,8 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
   }, [k])
   return <>
     <Head t={c.name} lead={'Legal entity ' + (legalLive || c.legal) + '. Everything on these tabs belongs to this company only.'} note={k === 'switzerland' ? 'live where available' : 'sample data'} />
-    {adminMode && <div className="muted small" style={{ margin: '4px 0 8px' }}><label htmlFor="view-as">View as </label><select id="view-as" value={viewAs} onChange={e => pickViewAs(e.target.value)} style={{ font: 'inherit', padding: '2px 6px' }}><option value="">Me (admin, sees everything)</option><option value="Merve Eser">Merve Eser (office management)</option></select>{viewAs && <b style={{ marginLeft: 8 }}>Showing the data as {viewAs} sees it.</b>}</div>}
-    <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
+    {adminMode && <div className={T.muted + ' mt-1 mb-2'}><label htmlFor="view-as">View as </label><select id="view-as" value={viewAs} onChange={e => pickViewAs(e.target.value)} className={T.inp + ' !py-0.5 !px-1.5 !min-h-0'}><option value="">Me (admin, sees everything)</option><option value="Merve Eser">Merve Eser (office management)</option></select>{viewAs && <b className="ml-2">Showing the data as {viewAs} sees it.</b>}</div>}
+    <div className={T.seg}>{views.map(([id, l]) => <button key={id} className={T.segBtn(v === id)} onClick={() => setV(id)}>{l}</button>)}</div>
     {v === 'overview' && <SwissAdminHub entity={k} currency={c.cur} view="inbox" hideTabs viewAs={viewAs} />}
     {v === 'tasks' && <TasksView k={k} viewAs={viewAs} />}
     {v === 'setup' && <Setup k={k} />}
@@ -370,7 +392,7 @@ function Group({ v, setV }: { v: string; setV: (v: string) => void }) {
   const views: [string, string][] = [['overview', 'Dashboard'], ['liquidity', 'Liquidity planning'], ['pnl', 'Profit & Loss'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX']]
   return <>
     <Head t="Group view" lead="All legal entities side by side. Operations run as one team, the books are kept per legal entity. Amounts stay in each entity's own currency." />
-    <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
+    <div className={T.seg}>{views.map(([id, l]) => <button key={id} className={T.segBtn(v === id)} onClick={() => setV(id)}>{l}</button>)}</div>
     {v === 'overview' && <Table head={['Legal entity', 'Currency', 'Open payables', 'Employees', 'Contracts', 'Policies']} num={[2, 3, 4, 5]} rows={KEYS.map(k => [CO[k].name, CO[k].cur, money((PAY[k] || []).reduce((a, x) => a + x[2], 0), CO[k].cur), HR.find(h => h[0] === k)?.[1] ?? 0, CONTRACTS.filter(x => x[0] === k).length, INSURANCE.filter(x => x[0] === k).length])} />}
     {v === 'liquidity' && <LiquidityView ent="all" />}
     {v === 'pnl' && <PnlView ent="all" />}
@@ -384,26 +406,25 @@ function Group({ v, setV }: { v: string; setV: (v: string) => void }) {
 export default function FinanceAdmin() {
   const { ent = 'germany', view = 'overview' } = useParams(); const nav = useNavigate()
   const known = ent === 'group' || KEYS.includes(ent)
-  if (!known) return <div className="fad"><main style={{ gridColumn: '1/-1' }}><Head t="Unknown company" lead="This company is not set up in this browser. Add it in the Admin Hub first." note="" /></main></div>
+  if (!known) return <div className="grid grid-cols-1 min-h-full text-f-ink text-sm leading-normal"><main className="min-w-0 bg-f-bg rounded-lg p-3 md:px-6 md:pt-5 md:pb-10"><Head t="Unknown company" lead="This company is not set up in this browser. Add it in the Admin Hub first." note="" /></main></div>
   const go = (v: string) => nav('/finance-admin/' + ent + '/' + v)
   const switchTo = (k: string) => nav('/finance-admin/' + k + '/' + (k === 'group' && !['overview', 'liquidity', 'pnl', 'contracts', 'insurance', 'hr', 'opex'].includes(view) ? 'overview' : view))
-  return <div className="fad one"><main>
-    <div className="seg" role="tablist" aria-label="Company" style={{ borderBottom: '1px solid var(--f-line)', paddingBottom: 12 }}>
-      <span style={{ color: 'var(--f-muted)', alignSelf: 'center', marginRight: 4 }}>Company</span>
-      {['group', ...KEYS].map(k => <button key={k} role="tab" aria-selected={ent === k} className={ent === k ? 'on' : ''} onClick={() => switchTo(k)}>{k === 'group' ? 'All companies' : CO[k].name}</button>)}<AddCompany /></div>
+  return <div className="grid grid-cols-1 min-h-full text-f-ink text-sm leading-normal"><main className="min-w-0 bg-f-bg rounded-lg p-3 md:px-6 md:pt-5 md:pb-10">
+    <div className={T.seg + ' border-b border-f-line pb-3'} role="tablist" aria-label="Company">
+      <span className="text-f-muted self-center mr-1">Company</span>
+      {['group', ...KEYS].map(k => <button key={k} role="tab" aria-selected={ent === k} className={T.segBtn(ent === k)} onClick={() => switchTo(k)}>{k === 'group' ? 'All companies' : CO[k].name}</button>)}<AddCompany /></div>
     {ent === 'group' ? <Group v={view} setV={go} /> : <Entity key={ent} k={ent} v={view} setV={go} />}</main></div>
 }
 
 function AddCompany() {
   const nav = useNavigate(); const [open, setOpen] = useState(false); const [nc, setNc] = useState({ name: '', code: '', cur: 'EUR' })
   const add = () => { const name = nc.name.trim(); if (!name) return; const key = 'x-' + (nc.code.trim().toLowerCase() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); const list = [...readExtras().filter(e => e.key !== key), { key, name, cur: nc.cur.trim() || 'EUR', code: nc.code.trim() }]; try { localStorage.setItem(EXTRA_KEY, JSON.stringify(list)) } catch { /* storage unavailable */ } registerExtras(list); window.dispatchEvent(new Event('fad-extras')); setOpen(false); setNc({ name: '', code: '', cur: 'EUR' }); nav('/finance-admin/' + key) }
-  const st = { font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' } as const
   return <>
-    <button onClick={() => setOpen(o => !o)} style={{ marginLeft: 'auto' }}>+ Add company</button>
-    {open && <div className="card" style={{ flexBasis: '100%', maxWidth: 520, display: 'grid', gap: 8 }}>
-      <input autoComplete="off" id="fad-new-name" placeholder="Name, for example NobleProg Georgia" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} style={st} />
-      <input autoComplete="off" id="fad-new-code" placeholder="Country code, for example GE" value={nc.code} onChange={e => setNc({ ...nc, code: e.target.value })} style={st} />
-      <input autoComplete="off" id="fad-new-cur" placeholder="Currency" value={nc.cur} onChange={e => setNc({ ...nc, cur: e.target.value })} style={st} />
-      <div className="seg" style={{ margin: 0 }}><button className="on" onClick={add}>Create</button></div></div>}
+    <button onClick={() => setOpen(o => !o)} className={T.segBtn(false) + ' ml-auto'}>+ Add company</button>
+    {open && <div className={T.card + ' basis-full max-w-[520px] grid gap-2'}>
+      <input autoComplete="off" id="fad-new-name" placeholder="Name, for example NobleProg Georgia" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} className={T.inp} />
+      <input autoComplete="off" id="fad-new-code" placeholder="Country code, for example GE" value={nc.code} onChange={e => setNc({ ...nc, code: e.target.value })} className={T.inp} />
+      <input autoComplete="off" id="fad-new-cur" placeholder="Currency" value={nc.cur} onChange={e => setNc({ ...nc, cur: e.target.value })} className={T.inp} />
+      <div className={T.seg + ' !mb-0'}><button className={T.segBtn(true)} onClick={add}>Create</button></div></div>}
   </>
 }

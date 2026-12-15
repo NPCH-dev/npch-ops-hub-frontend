@@ -32,3 +32,12 @@
   --shadow-card: var(--shadow-sm);
   --radius-ui: 6px;
 }
+
+/* Finance & Admin hub palette (its own look, switches with the light/dark theme). */
+:root { --f-bg:#0f121b;--f-surface:#171b27;--f-ink:#e6e9f2;--f-muted:#9aa3b8;--f-line:#272d3d;--f-accent:#7d9bff;--f-soft:#222c4d;--f-ok:#4cc27f;--f-warn:#e0a94a;--f-bad:#ef7b6e;--f-side:#111420;--f-side-ink:#c9cfdd;--f-side-on:#fff;--f-side-hi:#262d47; }
+:root[data-theme="light"] { --f-bg:#f4f5f7;--f-surface:#fff;--f-ink:#1b2130;--f-muted:#667085;--f-line:#dfe3ea;--f-accent:#2f5bd8;--f-soft:#e6ecfc;--f-ok:#1f8a4c;--f-warn:#b7791f;--f-bad:#c0392b; }
+@theme inline {
+  --color-f-bg: var(--f-bg); --color-f-surface: var(--f-surface); --color-f-ink: var(--f-ink); --color-f-muted: var(--f-muted);
+  --color-f-line: var(--f-line); --color-f-accent: var(--f-accent); --color-f-soft: var(--f-soft);
+  --color-f-ok: var(--f-ok); --color-f-warn: var(--f-warn); --color-f-bad: var(--f-bad);
+}
