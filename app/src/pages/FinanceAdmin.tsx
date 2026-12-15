@@ -116,9 +116,9 @@ function Setup({ k }: { k: string }) {
     return () => { off = true }
   }, [k])
   const val = (id: string, def = '') => vals[id] ?? def
-  const [busy, setBusy] = useState(false)
-  const set = (id: string, v: string) => { setVals(o => ({ ...o, [id]: v })); setSaved(false) }
-  const editLists = (l: { addr: string; purpose: string }[]) => { setLists(l); setSaved(false) }
+  const [dirty, setDirty] = useState(0); const [busy, setBusy] = useState(false)
+  const set = (id: string, v: string) => { setVals(o => ({ ...o, [id]: v })); setSaved(false); setDirty(n => n + 1) }
+  const editLists = (l: { addr: string; purpose: string }[]) => { setLists(l); setSaved(false); setDirty(n => n + 1) }
   const save = async () => {
     try { localStorage.setItem(KEY(k), JSON.stringify({ ...vals, lists: JSON.stringify(lists) })) } catch { /* storage unavailable */ }
     if (!live) { setSaved(true); return }
@@ -129,6 +129,7 @@ function Setup({ k }: { k: string }) {
     catch (e) { setSaved(false); setMsg('Not saved to the backend: ' + (e as Error).message) }
     finally { setBusy(false) }
   }
+  useEffect(() => { if (!dirty) return; const t = window.setTimeout(() => { void save() }, 900); return () => window.clearTimeout(t) }, [dirty]) // eslint-disable-line react-hooks/exhaustive-deps
   const inp = (id: string, label: string, def = '', hint?: string) => <label key={id} style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{label}{hint ? ' · ' + hint : ''}</span>
     <input id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
   return <>
@@ -147,7 +148,7 @@ function Setup({ k }: { k: string }) {
     </div>
     <div className="seg" style={{ marginTop: 14, alignItems: 'center', gap: 12 }}>
       <button className="on" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save setup'}</button>
-      <span style={{ color: msg ? 'var(--f-bad, #c0392b)' : 'var(--f-muted)', fontSize: 12 }}>{msg ? msg : saved ? (live ? 'Saved in the backend.' : 'Saved in this browser.') : live ? 'Unsaved changes are kept until you click Save setup.' : 'Stored in this browser only.'}</span></div>
+      <span style={{ color: msg ? 'var(--f-bad, #c0392b)' : 'var(--f-muted)', fontSize: 12 }}>{msg ? msg : saved ? (live ? 'Saved in the backend.' : 'Saved in this browser.') : live ? 'Changes are also saved automatically.' : 'Stored in this browser only.'}</span></div>
   </>
 }
 
