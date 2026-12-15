@@ -196,7 +196,7 @@ function PnlView({ ent }: { ent: string }) {
 }
 
 
-type Task = { id: string; t: string; owner: string; due: string; status: 'todo' | 'active' | 'done'; mail: string; manual: boolean; ai?: string; aiTitle?: string; desc?: string }
+type Task = { id: string; t: string; owner: string; due: string; status: 'todo' | 'active' | 'done'; mail: string; manual: boolean; ai?: string; aiTitle?: string; desc?: string; so?: number | null }
 type PostItem = { id: string; from: string; subject: string; cat: string; date: string; summary: string; deadline: string }
 const TKEY = (k: string) => 'npch_admin_tasks_' + k
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -219,8 +219,15 @@ function TasksView({ k }: { k: string }) {
   const OKEY = 'npch_task_order_' + k
   const [order, setOrder] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(OKEY) || '[]') } catch { return [] } })
   const [drag, setDrag] = useState('')
-  const saveOrder = (o: string[]) => { setOrder(o); try { localStorage.setItem(OKEY, JSON.stringify(o)) } catch { /* storage unavailable */ } }
-  const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? 1e6 : i }
+  const saveOrder = (o: string[], col?: Task['status']) => {
+    if (live && col) {
+      setTasks(l => l.map(x => { const i = o.indexOf(x.id); return x.status === col && i >= 0 ? { ...x, so: i } : x }))
+      api('/admin-tasks/order', { method: 'PUT', body: JSON.stringify({ company: k, status: F2B[col], ids: o.filter(id => tasks.find(x => x.id === id)) }) }).catch(e => setNote((e as Error).message))
+      return
+    }
+    setOrder(o); try { localStorage.setItem(OKEY, JSON.stringify(o)) } catch { /* storage unavailable */ }
+  }
+  const rank = (id: string) => { if (live) { const so = tasks.find(x => x.id === id)?.so; return so == null ? 1e6 : so } const i = order.indexOf(id); return i < 0 ? 1e6 : i }
   const colTasks = (s: Task['status']) => tasks.filter(x => x.status === s).sort((a, b) => rank(a.id) - rank(b.id) || (a.due || '9').localeCompare(b.due || '9'))
   // drop dragged task into column `s` before task `before` (or at the end); order = top is highest priority
   const drop = (s: Task['status'], before?: string) => {
@@ -230,7 +237,7 @@ function TasksView({ k }: { k: string }) {
     const at = before ? ids.indexOf(before) : -1
     if (at < 0) ids.push(drag); else ids.splice(at, 0, drag)
     const rest = order.filter(i => !ids.includes(i))
-    saveOrder([...ids, ...rest])
+    saveOrder(live ? ids : [...ids, ...rest], live ? s : undefined)
     if (t.status !== s) move(drag, s)
     setDrag('')
   }
@@ -238,7 +245,7 @@ function TasksView({ k }: { k: string }) {
     const ids = colTasks(s).map(x => x.id); const i = ids.indexOf(id); const j = i + d
     if (j < 0 || j >= ids.length) return
     ;[ids[i], ids[j]] = [ids[j], ids[i]]
-    saveOrder([...ids, ...order.filter(o => !ids.includes(o))])
+    saveOrder([...ids, ...(live ? [] : order.filter(o => !ids.includes(o)))], s)
   }
   const [nt, setNt] = useState({ t: '', owner: 'Merve Eser', due: '', ai: '' })
   const aiOpts = Array.from(new Map(tasks.filter(x => x.ai).map(x => [x.ai as string, x.aiTitle || x.t])).entries())
@@ -246,7 +253,7 @@ function TasksView({ k }: { k: string }) {
     let off = false
     api('/admin-tasks?company=' + encodeURIComponent(k)).then(r => {
       if (off) return
-      setTasks(apiRows<any>(r).map((x: any) => ({ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: B2F[x.status] || 'todo', mail: x.source_ref || '', manual: x.origin === 'manual', ai: x.linked_action_item_id || x.action_item_id || '', aiTitle: x.action_item_title || '', desc: x.description || '' })))
+      setTasks(apiRows<any>(r).map((x: any) => ({ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: B2F[x.status] || 'todo', mail: x.source_ref || '', manual: x.origin === 'manual', ai: x.linked_action_item_id || x.action_item_id || '', aiTitle: x.action_item_title || '', desc: x.description || '', so: x.sort_order ?? null })))
       setLive(true); setNote('')
     }).catch(e => { if (!off) { setLive(false); setNote('Saved in this browser only: ' + (e as Error).message) } })
     return () => { off = true }

@@ -152,6 +152,7 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
     return { read: false, dec: '' }
   }
   const confirmRead = (m: Mail) => { const k = m.message_id || m.id; setRev(r => ({ ...r, [k]: { read: true, dec: r[k]?.dec || '' } })); live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/confirm-read', { method: 'POST' }); qc.invalidateQueries({ queryKey: ['ch-review', entity] }) }) }
+  const archive = (m: Mail) => { const k = m.message_id || m.id; live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/archive', { method: 'POST', body: JSON.stringify({ note: '' }) }); setMails(l => l.filter(x => x.id !== m.id)); setSel(''); qc.invalidateQueries({ queryKey: ['ch-mails', entity] }) }) }
   const decide = (m: Mail, d: 'accepted' | 'none') => { const k = m.message_id || m.id; setRev(r => ({ ...r, [k]: { read: true, dec: d } })); live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/decide-actions', { method: 'POST', body: JSON.stringify({ decision: d }) }); qc.invalidateQueries({ queryKey: ['ch-review', entity] }); qc.invalidateQueries({ queryKey: ['ch-actions', entity] }) }) }
 
   useEffect(() => { if (mailsQ.data) { setMails(mailsQ.data.data); setSel(s => s || mailsQ.data!.data[0]?.id || '') } }, [mailsQ.data])
@@ -250,6 +251,7 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
               </div>}
               {!done && <div className="muted small">Confirm that you read the mail, then either accept the suggested action items or state explicitly that there are none.</div>}
             </div> })()}
+            {!sample && (() => { const r = revOf(cur); return <div className="row" style={{ margin: '8px 0' }}><button disabled={!(r.read && r.dec)} title={r.read && r.dec ? 'Move this mail and its PDF to the archive' : 'Finish the review first'} onClick={() => archive(cur)}>Archive mail</button></div> })()}
             <h4>Action items for this mail</h4>
             {acts.filter(a => a.mail === cur.id).map(a => <ActRow key={a.id} a={a} onToggle={toggle} />)}
             {!acts.some(a => a.mail === cur.id) && <div className="muted">No action needed.</div>}
