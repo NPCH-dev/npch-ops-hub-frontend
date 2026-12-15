@@ -94,7 +94,7 @@ const SETUP_MAP: [string, string][] = [
   ['prof_Register', 'commercial_register_no'], ['prof_Tax number', 'uid'], ['prof_VAT (MWST)', 'vat_number'], ['prof_VAT ID', 'vat_number'],
   ['prof_Founded', 'registered_on'], ['prof_Share capital', 'share_capital'], ['prof_Phone', 'phone'],
   ['post_mailbox', 'mail_post'], ['invoice_mailbox', 'mail_invoices'], ['sales_mailbox', 'mail_sales'],
-  ['np_country_code', 'country_code'], ['np_website', 'website'], ['scan_webhook_url', 'scan_webhook_url'],
+  ['np_country_code', 'country_code'], ['np_website', 'website'], ['scan_webhook_url', 'scan_webhook_url'], ['post_routing', 'post_routing'], ['office_manager', 'office_manager'],
 ]
 const KEY = (k: string) => 'npch_company_setup_' + k
 function loadSetup(k: string): Record<string, string> { try { return JSON.parse(localStorage.getItem(KEY(k)) || '{}') } catch { return {} } }
@@ -148,6 +148,12 @@ function Setup({ k }: { k: string }) {
       <div className="card"><h3>Company data<small>{c.legal}</small></h3><div style={{ display: 'grid', gap: 10 }}>{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}{live && ['Seat', 'Address', 'Share capital', 'Phone'].map(n => inp('prof_' + n, n))}</div></div>
       <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}{live && inp('sales_mailbox', 'Sales mailbox', '', 'address for sales mail')}
         <div style={{ fontSize: 12, color: 'var(--f-muted)', borderTop: '1px solid var(--f-line)', paddingTop: 8 }}>The mail scan webhook is set under Technical setup.</div></div></div>
+      {live && <div className="card"><h3>Post routing<small>who sees new post first</small></h3><div style={{ display: 'grid', gap: 10 }}>
+        <label style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>New mail and action items</span>
+          <select id={'cs-' + k + '-post_routing'} value={val('post_routing', 'approval')} onChange={e => set('post_routing', e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }}>
+            <option value="approval">First to me as a draft, I release and assign them</option>
+            <option value="direct">Directly to the office management</option></select></label>
+        {inp('office_manager', 'Office management', 'Merve Eser', 'name of the person who reviews the post')}</div></div>}
       <div className="card"><h3>NobleProg setup<small>country specifics</small></h3><div style={{ display: 'grid', gap: 10 }}>{NP_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
       <div className="card"><h3>Mail distribution lists<small>all lists this company uses, for example training, AI</small></h3>
         <div style={{ display: 'grid', gap: 8 }}>{lists.map((l, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 6, paddingBottom: 8, borderBottom: '1px solid var(--f-line)' }}>
@@ -214,7 +220,7 @@ function loadTasks(k: string): Task[] { try { const r = localStorage.getItem(TKE
 const B2F: Record<string, Task['status']> = { draft: 'draft', open: 'assigned', assigned: 'assigned', in_progress: 'active', active: 'active', done: 'done' }
 // legacy backend values until the backend status model (draft/assigned/active/done) is deployed; it accepts both
 const F2B: Record<Task['status'], string> = { draft: 'draft', assigned: 'open', active: 'in_progress', done: 'done' }
-function TasksView({ k }: { k: string }) {
+function TasksView({ k, viewAs = '' }: { k: string; viewAs?: string }) {
   const post = postFor(k); const [tasks, setTasks] = useState<Task[]>(() => loadTasks(k))
   const [live, setLive] = useState(false); const [note, setNote] = useState('')
   const OKEY = 'npch_task_order_' + k
@@ -252,13 +258,13 @@ function TasksView({ k }: { k: string }) {
   const aiOpts = Array.from(new Map(tasks.filter(x => x.ai).map(x => [x.ai as string, x.aiTitle || x.t])).entries())
   useEffect(() => {
     let off = false
-    api('/admin-tasks?company=' + encodeURIComponent(k)).then(r => {
+    api('/admin-tasks?company=' + encodeURIComponent(k) + (viewAs ? '&as_user=' + encodeURIComponent(viewAs) : '')).then(r => {
       if (off) return
       setTasks(apiRows<any>(r).map((x: any) => ({ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: B2F[x.status] || 'assigned', mail: x.source_ref || '', manual: x.origin === 'manual', ai: x.linked_action_item_id || x.action_item_id || '', aiTitle: x.action_item_title || '', desc: x.description || '', so: x.sort_order ?? null })))
       setLive(true); setNote('')
     }).catch(e => { if (!off) { setLive(false); setNote('Saved in this browser only: ' + (e as Error).message) } })
     return () => { off = true }
-  }, [k])
+  }, [k, viewAs])
   const save = (l: Task[]) => { setTasks(l); if (!live) { try { localStorage.setItem(TKEY(k), JSON.stringify(l)) } catch { /* storage unavailable */ } } }
   const fail = (e: unknown) => setNote((e as Error).message)
   const [confirm, setConfirm] = useState<{ id: string; comment: string } | null>(null)
@@ -332,6 +338,9 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
   const c = CO[k]
   const views = ENT_VIEWS
   const [legalLive, setLegalLive] = useState('')
+  const adminMode = (() => { try { return localStorage.getItem('npch_admin_mode') === '1' } catch { return false } })()
+  const [viewAs, setViewAs] = useState(() => { try { return localStorage.getItem('npch_view_as') || '' } catch { return '' } })
+  const pickViewAs = (v: string) => { setViewAs(v); try { localStorage.setItem('npch_view_as', v) } catch { /* storage unavailable */ } }
   useEffect(() => {
     let off = false
     setLegalLive('')
@@ -340,9 +349,10 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
   }, [k])
   return <>
     <Head t={c.name} lead={'Legal entity ' + (legalLive || c.legal) + '. Everything on these tabs belongs to this company only.'} note={k === 'switzerland' ? 'live where available' : 'sample data'} />
+    {adminMode && <div className="muted small" style={{ margin: '4px 0 8px' }}><label htmlFor="view-as">View as </label><select id="view-as" value={viewAs} onChange={e => pickViewAs(e.target.value)} style={{ font: 'inherit', padding: '2px 6px' }}><option value="">Me (admin, sees everything)</option><option value="Merve Eser">Merve Eser (office management)</option></select>{viewAs && <b style={{ marginLeft: 8 }}>Showing the data as {viewAs} sees it.</b>}</div>}
     <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
-    {v === 'overview' && <SwissAdminHub entity={k} currency={c.cur} view="inbox" hideTabs />}
-    {v === 'tasks' && <TasksView k={k} />}
+    {v === 'overview' && <SwissAdminHub entity={k} currency={c.cur} view="inbox" hideTabs viewAs={viewAs} />}
+    {v === 'tasks' && <TasksView k={k} viewAs={viewAs} />}
     {v === 'setup' && <Setup k={k} />}
     {v === 'payables' && <SwissAdminHub entity={k} currency={c.cur} view="payables" hideTabs />}
     {v === 'liquidity' && <SwissAdminHub entity={k} currency={c.cur} view="liquidity" hideTabs />}

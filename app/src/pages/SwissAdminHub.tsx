@@ -5,7 +5,7 @@ import { api, apiBlob, ApiError } from '../lib/api'
 import { rows } from '../lib/format'
 import './swiss-admin-hub.css'
 
-type Mail = { id: string; message_id?: string; from: string; via: string; subject: string; received: string; cat: string; unread: boolean; att: { n: string; p: number }[]; wants: string; amount: number | null; amountNote: string; deadline: string | null; conf: string; payable: string | null; body: string }
+type Mail = { id: string; message_id?: string; review_state?: string; assigned_to?: string; from: string; via: string; subject: string; received: string; cat: string; unread: boolean; att: { n: string; p: number }[]; wants: string; amount: number | null; amountNote: string; deadline: string | null; conf: string; payable: string | null; body: string }
 type Act = { id: string; mail: string; t: string; due: string; owner: string; done: boolean }
 type Pay = { id: string; cred: string; ref: string; inv: string; due: string; net: number; vatR: number; status: string; owner: string; iban: string; qr: string; terms: string; mail: string | null; paidOn?: string }
 type Fc = { label: string; date: string; amt: number }
@@ -123,15 +123,15 @@ const EMPTY = { mails: [] as Mail[], actions: [] as Act[], payables: [] as Pay[]
 const VIEWS = [['inbox', 'Inbox'], ['payables', 'Payables'], ['liquidity', 'Liquidity'], ['payments', 'Payments'], ['agent', 'Agent']] as const
 type View = typeof VIEWS[number][0]
 
-type Props = { entity?: string; currency?: string; view?: View; hideTabs?: boolean }
-export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF', view: viewProp, hideTabs }: Props = {}) {
+type Props = { entity?: string; currency?: string; view?: View; hideTabs?: boolean; viewAs?: string }
+export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF', view: viewProp, hideTabs, viewAs = '' }: Props = {}) {
   CUR = currency
   const S = entity === 'switzerland' ? SAMPLE : EMPTY
   const live0 = entity === 'switzerland'
   const qc = useQueryClient()
   const [viewI, setView] = useState<View>('inbox')
   const view = viewProp ?? viewI
-  const mailsQ = useQuery({ queryKey: ['ch-mails', entity], queryFn: () => live0 ? load('/ch/mails', S.mails) : Promise.resolve({ data: S.mails, sample: true }) })
+  const mailsQ = useQuery({ queryKey: ['ch-mails', entity, viewAs], queryFn: () => live0 ? load('/ch/mails' + (viewAs ? '?as_user=' + encodeURIComponent(viewAs) : ''), S.mails) : Promise.resolve({ data: S.mails, sample: true }) })
   const actsQ = useQuery({ queryKey: ['ch-actions', entity], queryFn: () => live0 ? load('/ch/actions', S.actions) : Promise.resolve({ data: S.actions, sample: true }) })
   const payQ = useQuery({ queryKey: ['ch-payables', entity], queryFn: () => live0 ? load('/ch/payables', S.payables) : Promise.resolve({ data: S.payables, sample: true }) })
   const sample = !!(mailsQ.data?.sample || payQ.data?.sample)
@@ -153,6 +153,12 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
   }
   const confirmRead = (m: Mail) => { const k = m.message_id || m.id; setRev(r => ({ ...r, [k]: { read: true, dec: r[k]?.dec || '' } })); live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/confirm-read', { method: 'POST' }); qc.invalidateQueries({ queryKey: ['ch-review', entity] }) }) }
   const archive = (m: Mail) => { const k = m.message_id || m.id; live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/archive', { method: 'POST', body: JSON.stringify({ note: '' }) }); setMails(l => l.filter(x => x.id !== m.id)); setSel(''); qc.invalidateQueries({ queryKey: ['ch-mails', entity] }) }) }
+  const [assignee, setAssignee] = useState('Merve Eser')
+  const drafts = mails.filter(m => m.review_state === 'draft')
+  const keyOf = (m: Mail) => m.message_id || m.id
+  const releaseOne = (m: Mail) => live(async () => { await api('/ch/mails/' + encodeURIComponent(keyOf(m)) + '/release', { method: 'POST', body: JSON.stringify({ assignee_name: assignee }) }); setMails(l => l.map(x => x.id === m.id ? { ...x, review_state: 'assigned', assigned_to: assignee } : x)); qc.invalidateQueries({ queryKey: ['ch-actions', entity] }) })
+  const releaseAll = () => live(async () => { await api('/ch/mails/release-bulk', { method: 'POST', body: JSON.stringify({ message_ids: drafts.map(keyOf), assignee_name: assignee }) }); setMails(l => l.map(x => x.review_state === 'draft' ? { ...x, review_state: 'assigned', assigned_to: assignee } : x)); qc.invalidateQueries({ queryKey: ['ch-actions', entity] }) })
+  const rejectOne = (m: Mail) => live(async () => { await api('/ch/mails/' + encodeURIComponent(keyOf(m)) + '/reject', { method: 'POST', body: JSON.stringify({ note: 'Rejected at review' }) }); setMails(l => l.filter(x => x.id !== m.id)); setSel('') })
   const decide = (m: Mail, d: 'accepted' | 'none') => { const k = m.message_id || m.id; setRev(r => ({ ...r, [k]: { read: true, dec: d } })); live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/decide-actions', { method: 'POST', body: JSON.stringify({ decision: d }) }); qc.invalidateQueries({ queryKey: ['ch-review', entity] }); qc.invalidateQueries({ queryKey: ['ch-actions', entity] }) }) }
 
   useEffect(() => { if (mailsQ.data) { setMails(mailsQ.data.data); setSel(s => s || mailsQ.data!.data[0]?.id || '') } }, [mailsQ.data])
@@ -205,6 +211,8 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
       <div className="toolbar">
         {!hideTabs && <h2>Swiss Admin Hub</h2>}
         <button disabled={scanning} onClick={scan}>{scanning ? 'Reading…' : 'Scan now'}</button>
+        {!sample && drafts.length > 0 && <span className="row" style={{ marginLeft: 12 }}><input autoComplete="off" id="assignee-bulk" list="sah-assignees" value={assignee} onChange={e => setAssignee(e.target.value)} aria-label="Assign to" style={{ width: 150 }} /><button className="on" onClick={releaseAll}>Release all {drafts.length} drafts</button></span>}
+        <datalist id="sah-assignees"><option value="Merve Eser" /><option value="Christian" /></datalist>
       </div>
       {sample && <div className="sah-note">{live0 ? 'Sample data. The backend endpoints under /ch are not available yet, so changes are not saved.' : 'Sample data. No mailbox is connected for this company yet, so changes are not saved.'}</div>}
       {err && <div className="error">{err}</div>}
@@ -220,13 +228,18 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
           {list.map(m => <button key={m.id} className={'sah-mail' + (m.unread ? ' unread' : '') + (m.id === sel ? ' sel' : '')} onClick={() => pick(m.id)}>
             <div className="l1"><span>{m.from}</span><span className="muted">{fmtS(m.received)}</span></div>
             <div className="subj">{m.subject}</div>
-            <div><Chip k={CATS[m.cat]?.[1]}>{CATS[m.cat]?.[0] ?? m.cat}</Chip> <span className="muted small">{m.via}</span></div>
+            <div>{m.review_state === 'draft' && <Chip k="warn">Draft</Chip>} <Chip k={CATS[m.cat]?.[1]}>{CATS[m.cat]?.[0] ?? m.cat}</Chip> <span className="muted small">{m.via}</span></div>
           </button>)}
           {!list.length && <div className="muted">Nothing in this filter.</div>}
         </div>
         <div className="sah-col sah-detail">
           {cur ? <>
             <h3>{cur.subject}</h3>
+            {!sample && cur.review_state === 'draft' && <div className="sah-review"><div className="hd"><Chip k="warn">Draft</Chip> <b>Only you can see this mail and its action items.</b></div>
+              <div className="row"><input autoComplete="off" id="assignee-one" list="sah-assignees" value={assignee} onChange={e => setAssignee(e.target.value)} aria-label="Assign to" style={{ width: 160 }} />
+                <button className="on" onClick={() => releaseOne(cur)}>Release and assign</button>
+                <button onClick={() => rejectOne(cur)}>Reject</button></div></div>}
+            {cur.review_state && cur.review_state !== 'draft' && cur.assigned_to && <div className="muted small">Assigned to {cur.assigned_to}</div>}
             <div className="sah-meta"><span>From <b>{cur.from}</b></span><span>Via {cur.via}</span><span>{cur.received}</span><Chip k={CATS[cur.cat]?.[1]}>{CATS[cur.cat]?.[0] ?? cur.cat}</Chip></div>
             {cur.cat === 'suspicious' && <div className="sah-warn"><b>Probably not an official fee.</b> The sender is a private company that mimics a registry notice. Do not pay and do not return the form.</div>}
             <div className="sah-sum">
