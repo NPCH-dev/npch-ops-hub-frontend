@@ -95,10 +95,16 @@ export default function Layout() {
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
   }
 
+  function closeMobileNav() {
+    if (window.innerWidth > 768) return
+    sbRef.current?.classList.remove('sidebar-open-mobile'); document.getElementById('overlay')?.classList.remove('show')
+  }
+
   function onClick(e: React.MouseEvent) {
     const t = e.target as HTMLElement
     const a = t.closest('a[href^="#/"]') as HTMLAnchorElement | null
-    if (a) { e.preventDefault(); nav(a.getAttribute('href')!.slice(1)); return }
+    if (a) { e.preventDefault(); nav(a.getAttribute('href')!.slice(1)); closeMobileNav(); return }
+    if (t.closest('#overlay')) { closeMobileNav(); return }
     const tab = t.closest('.tn-tab[data-tab]') as HTMLElement | null
     if (tab) { nav(TAB_TARGET[tab.dataset.tab!] || '/today'); return }
     const lbl = t.closest('.sb-nav-label') as HTMLElement | null

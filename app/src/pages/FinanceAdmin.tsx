@@ -304,7 +304,7 @@ function TasksView({ k, viewAs = '' }: { k: string; viewAs?: string }) {
     <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', alignItems: 'start' }}>
       <div className="card" style={{ gridColumn: '1/-1' }}><h3>All tasks<small>actions from post and tasks defined by hand{live ? '' : ' (not connected to the backend)'}</small></h3>
         {note && <div className="muted small" style={{ marginBottom: 8 }}>{note}</div>}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) auto', gap: 8, marginBottom: 12 }}>
+        <div className="grid grid-cols-1 gap-2 mb-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto]">
           <input autoComplete="off" id={'nt-t-' + k} placeholder="New task, for example Compare accident insurance offers" value={nt.t} onChange={e => setNt({ ...nt, t: e.target.value })} onKeyDown={e => e.key === 'Enter' && add()} style={st} />
           <input autoComplete="off" id={'nt-o-' + k} list="fad-owners" placeholder="Owner" value={nt.owner} onChange={e => setNt({ ...nt, owner: e.target.value })} style={st} />
           <input autoComplete="off" id={'nt-d-' + k} type="date" value={nt.due} onChange={e => setNt({ ...nt, due: e.target.value })} style={st} />

@@ -45,3 +45,5 @@
 .sah-review:not(.done){border-color:var(--warn,#d9a441)}
 .sah-review .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sah-review button:disabled{opacity:.5;cursor:not-allowed}
+.sah-agent{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+@media(max-width:600px){.sah-inbox{grid-template-columns:minmax(0,1fr)}.sah-sum dl{grid-template-columns:1fr}.sah-run{grid-template-columns:1fr}.sah-stm .line{grid-template-columns:1fr}.sah-tabs{flex-wrap:nowrap;overflow-x:auto}.sah-tabs button{white-space:nowrap;flex-shrink:0}.sah-drop{padding:16px}.sah-row{gap:8px}.sah select,.sah input{max-width:100%}}
