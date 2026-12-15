@@ -222,7 +222,7 @@ function TasksView({ k }: { k: string }) {
     let off = false
     api('/admin-tasks?company=' + encodeURIComponent(k)).then(r => {
       if (off) return
-      setTasks(apiRows<any>(r).map((x: any) => ({ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: B2F[x.status] || 'todo', mail: x.source_ref || '', manual: x.origin === 'manual', ai: x.action_item_id || '', aiTitle: x.action_item_title || '' })))
+      setTasks(apiRows<any>(r).map((x: any) => ({ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: B2F[x.status] || 'todo', mail: x.source_ref || '', manual: x.origin === 'manual', ai: x.linked_action_item_id || x.action_item_id || '', aiTitle: x.action_item_title || '' })))
       setLive(true); setNote('')
     }).catch(e => { if (!off) { setLive(false); setNote('Saved in this browser only: ' + (e as Error).message) } })
     return () => { off = true }
@@ -233,7 +233,7 @@ function TasksView({ k }: { k: string }) {
   const add = () => {
     if (!nt.t.trim()) return
     const body = { title: nt.t.trim(), company: k, assignee_name: nt.owner.trim() || 'Merve Eser', due_date: nt.due || null, ...(nt.ai ? { action_item_id: nt.ai } : {}) }
-    if (live) { api<any>('/admin-tasks', { method: 'POST', body: JSON.stringify(body) }).then(x => setTasks(l => [{ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: 'todo', mail: '', manual: true, ai: x.action_item_id || nt.ai, aiTitle: x.action_item_title || (aiOpts.find(o => o[0] === nt.ai)?.[1] ?? '') }, ...l])).catch(fail) }
+    if (live) { api<any>('/admin-tasks', { method: 'POST', body: JSON.stringify(body) }).then(x => setTasks(l => [{ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: 'todo', mail: '', manual: true, ai: x.linked_action_item_id || x.action_item_id || nt.ai, aiTitle: x.action_item_title || (aiOpts.find(o => o[0] === nt.ai)?.[1] ?? '') }, ...l])).catch(fail) }
     else save([{ id: 'n' + Date.now(), t: body.title, owner: body.assignee_name, due: nt.due, status: 'todo', mail: '', manual: true }, ...tasks])
     setNt({ t: '', owner: nt.owner, due: '', ai: nt.ai })
   }
