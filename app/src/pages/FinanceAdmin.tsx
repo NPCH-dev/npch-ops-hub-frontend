@@ -90,21 +90,48 @@ const NP_FIELDS: [string, string, string][] = [
   ['np_language', 'Working language', 'for example German, Georgian, Chinese'],
   ['np_timezone', 'Time zone', 'for example Europe/Berlin'],
 ]
+const SETUP_MAP: [string, string][] = [
+  ['prof_Legal name', 'legal_name'], ['prof_Legal form', 'legal_form'], ['prof_Seat', 'seat'], ['prof_Address', 'address'],
+  ['prof_Register', 'commercial_register_no'], ['prof_Tax number', 'uid'], ['prof_VAT (MWST)', 'vat_number'], ['prof_VAT ID', 'vat_number'],
+  ['prof_Founded', 'registered_on'], ['prof_Share capital', 'share_capital'], ['prof_Phone', 'phone'],
+  ['post_mailbox', 'mail_post'], ['invoice_mailbox', 'mail_invoices'], ['sales_mailbox', 'mail_sales'],
+  ['np_country_code', 'country_code'], ['np_website', 'website'],
+]
 const KEY = (k: string) => 'npch_company_setup_' + k
 function loadSetup(k: string): Record<string, string> { try { return JSON.parse(localStorage.getItem(KEY(k)) || '{}') } catch { return {} } }
 
 function Setup({ k }: { k: string }) {
   const c = CO[k]; const [vals, setVals] = useState<Record<string, string>>(() => loadSetup(k)); const [saved, setSaved] = useState(false)
   const [lists, setLists] = useState<{ addr: string; purpose: string }[]>(() => { try { return JSON.parse(loadSetup(k).lists || '[]') } catch { return [] } })
+  const [live, setLive] = useState(false); const [msg, setMsg] = useState('')
+  useEffect(() => {
+    let off = false
+    api<any>('/admin/companies/' + encodeURIComponent(k) + '/settings').then(r => {
+      if (off) return
+      const v: Record<string, string> = {}
+      for (const [id, col] of SETUP_MAP) { const x = r?.[col]; if (x !== null && x !== undefined && x !== '') v[id] = String(x) }
+      setVals(o => ({ ...o, ...v }))
+      const dl = r?.distribution_lists; if (Array.isArray(dl)) setLists(dl.map((x: any) => ({ addr: x.addr || '', purpose: x.purpose || '' })))
+      setLive(true); setMsg('')
+    }).catch(e => { if (!off) { setLive(false); setMsg('Backend settings not available: ' + (e as Error).message) } })
+    return () => { off = true }
+  }, [k])
   const val = (id: string, def = '') => vals[id] ?? def
   const set = (id: string, v: string) => { setVals(o => ({ ...o, [id]: v })); setSaved(false) }
-  const save = () => { try { localStorage.setItem(KEY(k), JSON.stringify({ ...vals, lists: JSON.stringify(lists) })); setSaved(true) } catch { /* storage unavailable */ } }
+  const save = async () => {
+    try { localStorage.setItem(KEY(k), JSON.stringify({ ...vals, lists: JSON.stringify(lists) })) } catch { /* storage unavailable */ }
+    if (!live) { setSaved(true); return }
+    const body: Record<string, unknown> = { distribution_lists: lists.filter(l => l.addr.trim()) }
+    for (const [id, col] of SETUP_MAP) { if (id in vals) body[col] = col === 'share_capital' ? (vals[id] ? parseInt(vals[id].replace(/\D/g, ''), 10) || null : null) : (vals[id] || null) }
+    try { await api('/admin/companies/' + encodeURIComponent(k) + '/settings', { method: 'PUT', body: JSON.stringify(body) }); setSaved(true); setMsg('') }
+    catch (e) { setSaved(false); setMsg('Not saved to the backend: ' + (e as Error).message) }
+  }
   const inp = (id: string, label: string, def = '', hint?: string) => <label key={id} style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{label}{hint ? ' · ' + hint : ''}</span>
     <input id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
   return <>
     <div className="grid">
-      <div className="card"><h3>Company data<small>{c.legal}</small></h3><div style={{ display: 'grid', gap: 10 }}>{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}</div></div>
-      <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}
+      <div className="card"><h3>Company data<small>{c.legal}</small></h3><div style={{ display: 'grid', gap: 10 }}>{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}{live && ['Seat', 'Address', 'Share capital', 'Phone'].map(n => inp('prof_' + n, n))}</div></div>
+      <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}{live && inp('sales_mailbox', 'Sales mailbox', '', 'address for sales mail')}
         <div style={{ fontSize: 12, color: 'var(--f-muted)', borderTop: '1px solid var(--f-line)', paddingTop: 8 }}>Mail scan webhook (backend setting CH_SCAN_WEBHOOK_URL): <b style={{ color: 'var(--f-ink)' }}>not set</b>. It is kept in the backend environment, not in the browser. Scan now needs it.</div></div></div>
       <div className="card"><h3>NobleProg setup<small>country specifics</small></h3><div style={{ display: 'grid', gap: 10 }}>{NP_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
       <div className="card wide"><h3>Mail distribution lists<small>all lists this company uses, for example training, AI</small></h3>
@@ -116,7 +143,7 @@ function Setup({ k }: { k: string }) {
       <div className="card"><h3>Banks and advisors<small>{c.cur}</small></h3><div style={{ display: 'grid', gap: 10 }}>{[...c.banks, ...c.adv].map(r => inp('b_' + r[0], r[0], r[1].startsWith('not set') || r[1].startsWith('Name') ? '' : r[1]))}</div></div>
     </div>
     <div className="seg" style={{ marginTop: 14, alignItems: 'center' }}><button className="on" onClick={save}>Save setup</button>
-      <span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{saved ? 'Saved in this browser.' : 'Stored in this browser only until the backend endpoint for company setup exists.'}</span></div>
+      <span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{msg ? msg : saved ? (live ? 'Saved in the backend.' : 'Saved in this browser.') : live ? 'Loaded from the backend. Save to store changes.' : 'Stored in this browser only.'}</span></div>
   </>
 }
 
