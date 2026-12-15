@@ -34,7 +34,11 @@ export async function api<T = unknown>(path: string, opts: RequestInit = {}): Pr
   if (token) headers.Authorization = `Bearer ${token}`
   if (opts.body && !(opts.body instanceof FormData) && !headers['Content-Type']) headers['Content-Type'] = 'application/json'
   const res = await fetch(apiBase() + path, { ...opts, headers })
-  if (res.status === 401) { clearToken(); onUnauthorized(); throw new ApiError('Session expired, please sign in again', 401) }
+  if (res.status === 401) {
+    // Only end the session if the stored login is the one this request used; another tab may already have a newer one.
+    if (getToken() === token) { clearToken(); onUnauthorized() }
+    throw new ApiError('Session expired, please sign in again', 401)
+  }
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`
     try { const j = await res.json(); detail = typeof j.detail === 'string' ? j.detail : (j.message || detail) } catch { /* no body */ }
