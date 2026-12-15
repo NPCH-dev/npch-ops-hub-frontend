@@ -196,7 +196,7 @@ function PnlView({ ent }: { ent: string }) {
 }
 
 
-type Task = { id: string; t: string; owner: string; due: string; status: 'todo' | 'active' | 'done'; mail: string; manual: boolean; ai?: string; aiTitle?: string; desc?: string; so?: number | null }
+type Task = { id: string; t: string; owner: string; due: string; status: 'draft' | 'assigned' | 'active' | 'done'; mail: string; manual: boolean; ai?: string; aiTitle?: string; desc?: string; so?: number | null }
 type PostItem = { id: string; from: string; subject: string; cat: string; date: string; summary: string; deadline: string }
 const TKEY = (k: string) => 'npch_admin_tasks_' + k
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -206,13 +206,14 @@ function postFor(k: string): PostItem[] {
   return (MAILS[k] || []).map((m, i) => ({ id: k + i, from: m[0], subject: m[1], cat: m[2].toLowerCase(), date: todayIso(), summary: m[1], deadline: m[3] }))
 }
 function seedTasks(k: string): Task[] {
-  if (k === 'switzerland') return CH_SAMPLE.actions.map(a => ({ id: a.id, t: a.t, owner: a.owner, due: a.due, status: a.done ? 'done' : 'todo', mail: a.mail, manual: false }))
-  return (MAILS[k] || []).filter(m => m[4] === 'todo').map((m, i) => ({ id: k + 't' + i, t: 'Handle: ' + m[1], owner: 'Finance', due: m[3] || todayIso(), status: 'todo' as const, mail: k + (MAILS[k] || []).indexOf(m), manual: false }))
+  if (k === 'switzerland') return CH_SAMPLE.actions.map(a => ({ id: a.id, t: a.t, owner: a.owner, due: a.due, status: a.done ? 'done' : 'assigned', mail: a.mail, manual: false }))
+  return (MAILS[k] || []).filter(m => m[4] === 'todo').map((m, i) => ({ id: k + 't' + i, t: 'Handle: ' + m[1], owner: 'Finance', due: m[3] || todayIso(), status: 'assigned' as const, mail: k + (MAILS[k] || []).indexOf(m), manual: false }))
 }
 function loadTasks(k: string): Task[] { try { const r = localStorage.getItem(TKEY(k)); if (r) return JSON.parse(r) } catch { /* ignore */ } return seedTasks(k) }
 
-const B2F: Record<string, Task['status']> = { open: 'todo', in_progress: 'active', done: 'done' }
-const F2B: Record<Task['status'], string> = { todo: 'open', active: 'in_progress', done: 'done' }
+const B2F: Record<string, Task['status']> = { draft: 'draft', open: 'assigned', assigned: 'assigned', in_progress: 'active', active: 'active', done: 'done' }
+// legacy backend values until the backend status model (draft/assigned/active/done) is deployed; it accepts both
+const F2B: Record<Task['status'], string> = { draft: 'draft', assigned: 'open', active: 'in_progress', done: 'done' }
 function TasksView({ k }: { k: string }) {
   const post = postFor(k); const [tasks, setTasks] = useState<Task[]>(() => loadTasks(k))
   const [live, setLive] = useState(false); const [note, setNote] = useState('')
@@ -253,7 +254,7 @@ function TasksView({ k }: { k: string }) {
     let off = false
     api('/admin-tasks?company=' + encodeURIComponent(k)).then(r => {
       if (off) return
-      setTasks(apiRows<any>(r).map((x: any) => ({ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: B2F[x.status] || 'todo', mail: x.source_ref || '', manual: x.origin === 'manual', ai: x.linked_action_item_id || x.action_item_id || '', aiTitle: x.action_item_title || '', desc: x.description || '', so: x.sort_order ?? null })))
+      setTasks(apiRows<any>(r).map((x: any) => ({ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: B2F[x.status] || 'assigned', mail: x.source_ref || '', manual: x.origin === 'manual', ai: x.linked_action_item_id || x.action_item_id || '', aiTitle: x.action_item_title || '', desc: x.description || '', so: x.sort_order ?? null })))
       setLive(true); setNote('')
     }).catch(e => { if (!off) { setLive(false); setNote('Saved in this browser only: ' + (e as Error).message) } })
     return () => { off = true }
@@ -273,11 +274,11 @@ function TasksView({ k }: { k: string }) {
   const add = () => {
     if (!nt.t.trim()) return
     const body = { title: nt.t.trim(), company: k, assignee_name: nt.owner.trim() || 'Merve Eser', due_date: nt.due || null, ...(nt.ai ? { action_item_id: nt.ai } : {}) }
-    if (live) { api<any>('/admin-tasks', { method: 'POST', body: JSON.stringify(body) }).then(x => setTasks(l => [{ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: 'todo', mail: '', manual: true, ai: x.linked_action_item_id || x.action_item_id || nt.ai, aiTitle: x.action_item_title || (aiOpts.find(o => o[0] === nt.ai)?.[1] ?? '') }, ...l])).catch(fail) }
-    else save([{ id: 'n' + Date.now(), t: body.title, owner: body.assignee_name, due: nt.due, status: 'todo', mail: '', manual: true }, ...tasks])
+    if (live) { api<any>('/admin-tasks', { method: 'POST', body: JSON.stringify(body) }).then(x => setTasks(l => [{ id: String(x.id), t: x.title, owner: x.assignee_name || '', due: x.due_date || '', status: 'assigned', mail: '', manual: true, ai: x.linked_action_item_id || x.action_item_id || nt.ai, aiTitle: x.action_item_title || (aiOpts.find(o => o[0] === nt.ai)?.[1] ?? '') }, ...l])).catch(fail) }
+    else save([{ id: 'n' + Date.now(), t: body.title, owner: body.assignee_name, due: nt.due, status: 'assigned', mail: '', manual: true }, ...tasks])
     setNt({ t: '', owner: nt.owner, due: '', ai: nt.ai })
   }
-    const cols: [Task['status'], string, string][] = [['todo', 'To do', 'warn'], ['active', 'Active', ''], ['done', 'Done', 'ok']]
+    const cols: [Task['status'], string, string][] = [['draft', 'Draft', ''], ['assigned', 'Assigned', 'warn'], ['active', 'Active', ''], ['done', 'Done', 'ok']]
   const st = { font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' } as const
   const btn = { font: 'inherit', fontSize: 12, padding: '2px 8px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' } as const
   const ct = confirm ? tasks.find(x => x.id === confirm.id) : undefined
@@ -316,8 +317,9 @@ function TasksView({ k }: { k: string }) {
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button style={btn} aria-label="Higher priority" disabled={i === 0} onClick={() => nudge(c[0], x.id, -1)}>↑</button>
                 <button style={btn} aria-label="Lower priority" disabled={i === arr.length - 1} onClick={() => nudge(c[0], x.id, 1)}>↓</button>
-                {x.status !== 'todo' && <button style={btn} onClick={() => move(x.id, x.status === 'done' ? 'active' : 'todo')}>Back</button>}
-                {x.status !== 'done' && <button style={btn} onClick={() => move(x.id, x.status === 'todo' ? 'active' : 'done')}>{x.status === 'todo' ? 'Start' : 'Done'}</button>}
+                {(x.status === 'active' || x.status === 'done') && <button style={btn} onClick={() => move(x.id, x.status === 'done' ? 'active' : 'assigned')}>Back</button>}
+                {x.status === 'draft' && <button style={btn} onClick={() => move(x.id, 'assigned')}>Release</button>}
+                {(x.status === 'assigned' || x.status === 'active') && <button style={btn} onClick={() => move(x.id, x.status === 'assigned' ? 'active' : 'done')}>{x.status === 'assigned' ? 'Start' : 'Done'}</button>}
                 {x.manual && !live && <button style={btn} onClick={() => save(tasks.filter(y => y.id !== x.id))}>Delete</button>}</div></div></Fragment>)}
           </div>)}
         </div>
@@ -329,8 +331,15 @@ function TasksView({ k }: { k: string }) {
 function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => void }) {
   const c = CO[k]
   const views = ENT_VIEWS
+  const [legalLive, setLegalLive] = useState('')
+  useEffect(() => {
+    let off = false
+    setLegalLive('')
+    api<any>('/admin/companies/' + encodeURIComponent(k) + '/settings').then(r => { if (!off && r?.legal_name) setLegalLive(String(r.legal_name)) }).catch(() => { /* keep the placeholder text */ })
+    return () => { off = true }
+  }, [k])
   return <>
-    <Head t={c.name} lead={'Legal entity ' + c.legal + '. Everything on these tabs belongs to this company only.'} note={k === 'switzerland' ? 'live where available' : 'sample data'} />
+    <Head t={c.name} lead={'Legal entity ' + (legalLive || c.legal) + '. Everything on these tabs belongs to this company only.'} note={k === 'switzerland' ? 'live where available' : 'sample data'} />
     <div className="seg">{views.map(([id, l]) => <button key={id} className={v === id ? 'on' : ''} onClick={() => setV(id)}>{l}</button>)}</div>
     {v === 'overview' && <SwissAdminHub entity={k} currency={c.cur} view="inbox" hideTabs />}
     {v === 'tasks' && <TasksView k={k} />}
