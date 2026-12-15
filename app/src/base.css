@@ -1,0 +1,130 @@
+
+[hidden] { display: none !important; }
+:root {
+  /* Backgrounds — HubSpot Light (default) */
+  --bg:       #f5f8fa;
+  --bg2:      #ffffff;
+  --bg3:      #eaf0f6;
+  --bg4:      #dde6ed;
+  /* Borders */
+  --border:   #cbd6e2;
+  --border2:  #b0c1d4;
+  /* Text — HubSpot dark navy tones */
+  --fg:       #1b2a3b;
+  --fg2:      #516f90;
+  --fg3:      #99acc2;
+  /* Accent — NobleProg Blue (replaces HubSpot Orange) */
+  --accent:   #0057B8;
+  --accent2:  #004fa5;
+  --accent-fg:#ffffff;
+  --accent-bg: rgba(0,87,184,.10);
+  /* Status colors */
+  --green:    #00a37a;
+  --green-bg: rgba(0,163,122,.10);
+  --yellow:   #d4a017;
+  --yellow-bg:rgba(212,160,23,.12);
+  --red:      #e84646;
+  --red-bg:   rgba(232,70,70,.10);
+  --purple:   #7c5cbf;
+  --purple-bg:rgba(124,92,191,.10);
+  --orange:   #e67e22;
+  --cyan:     #0091ae;
+  /* Layout */
+  --radius:   3px;
+  --radius-sm:3px;
+  --sidebar-w:240px;
+  --ai-panel-w: 340px;
+  --header-h: 76px;
+  --topnav-h: 44px;
+  /* Sidebar — HubSpot dark navy */
+  --sidebar-bg:     #1b2a3b;
+  --sidebar-fg:     #8fa8c0;
+  --sidebar-act:    #ffffff;
+  --sidebar-act-bg: rgba(255,255,255,.12);
+  --sidebar-hover:  rgba(255,255,255,.07);
+  --sidebar-div:    rgba(255,255,255,.08);
+  --header-bg:      #ffffff;
+  --card-bg:        #ffffff;
+  --pattern-dot:    rgba(0,0,0,0);
+  /* Shadows — HubSpot style */
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.08), 0 0 0 1px rgba(0,0,0,.04);
+  --shadow:    0 2px 8px rgba(0,0,0,.10), 0 0 0 1px rgba(0,0,0,.04);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg:#0f1721;--bg2:#162032;--bg3:#1a2840;--bg4:#1e2f4a;
+  --border:#2a3f56;--border2:#3a5270;
+  --fg:#dce8f4;--fg2:#7ea8c9;--fg3:#4e7090;
+  --header-bg:#162032;--card-bg:#162032;
+  --sidebar-bg:#0f1721;
+  --sidebar-fg:#4e7090;--sidebar-act:#dce8f4;
+  --sidebar-act-bg:rgba(255,255,255,.10);
+  --sidebar-hover:rgba(255,255,255,.05);
+  --sidebar-div:rgba(255,255,255,.07);
+  --accent-bg:rgba(0,87,184,.20);
+  --green-bg:rgba(0,163,122,.15);--yellow-bg:rgba(212,160,23,.15);
+  --red-bg:rgba(232,70,70,.15);--purple-bg:rgba(124,92,191,.15);
+  --shadow-sm:0 1px 3px rgba(0,0,0,.3);--shadow:0 2px 8px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+:root[data-theme="light"] {
+  --bg:#f5f8fa;--bg2:#ffffff;--bg3:#eaf0f6;--bg4:#dde6ed;
+  --border:#cbd6e2;--border2:#b0c1d4;--fg:#1b2a3b;--fg2:#516f90;--fg3:#99acc2;
+  --header-bg:#ffffff;--card-bg:#ffffff;
+  --sidebar-bg:#1b2a3b;
+  --sidebar-fg:#8fa8c0;--sidebar-act:#ffffff;--sidebar-act-bg:rgba(255,255,255,.12);
+  --sidebar-hover:rgba(255,255,255,.07);--sidebar-div:rgba(255,255,255,.08);
+  --accent-bg:rgba(0,87,184,.10);--green-bg:rgba(0,163,122,.10);
+  --yellow-bg:rgba(212,160,23,.12);--red-bg:rgba(232,70,70,.10);--purple-bg:rgba(124,92,191,.10);
+  color-scheme:light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  background-color: var(--bg);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+}
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--fg3); }
+* { scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  text-align: left; padding: 8px 14px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  color: var(--fg3); font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .06em;
+  white-space: nowrap;
+}
+th:first-child { border-left: none; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--fg); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--bg3); cursor: pointer; }
+@media (max-width: 768px) {
+  :root { --sidebar-w: 280px; }
+}
+
+* { box-sizing: border-box; }
+label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; }
+input { background:var(--bg); border:1px solid var(--border); color:var(--fg); border-radius:6px; padding:8px 10px; font:inherit; }
+button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 14px; cursor:pointer; font:inherit; }
+button:disabled { opacity:.5; cursor:default; }
+table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); } th { color:var(--muted); font-weight:500; font-size:12px; }
+select,textarea{background:var(--bg);border:1px solid var(--border);color:var(--fg);border-radius:6px;padding:7px 9px;font:inherit}
+
+
+html, body { max-width: 100%; overflow-x: hidden; }
+img, svg, video, canvas { max-width: 100%; }
+@media (max-width: 768px) {
+  :root { --header-h: 56px; }
+  table { font-size: 12px; }
+  th, td { padding: 7px 8px; }
+  button, select, input { min-height: 36px; }
+}

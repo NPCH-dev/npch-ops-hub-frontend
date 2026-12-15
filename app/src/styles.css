@@ -1,13 +1,11 @@
-/* Tailwind v4 without preflight: the legacy CSS keeps control of base styles until it is retired. */
+/* Tailwind v4 without preflight: base.css holds tokens and element defaults only (class-based legacy rules were removed). */
 /* Cascade order: the old hand-written CSS sits in the lowest layer so Tailwind utilities always win over it. */
 @layer legacy, theme, base, components, utilities;
-@import "./index.css" layer(legacy);
-@import "./legacy/legacy.css" layer(legacy);
-@import "./legacy-bridge.css" layer(legacy);
+@import "./base.css" layer(legacy);
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 
-/* Design tokens of the app (defined in legacy.css, switch with data-theme) exposed as Tailwind colors. */
+/* Design tokens of the app (defined in base.css, switch with data-theme) exposed as Tailwind colors. */
 @theme inline {
   --color-page: var(--bg);
   --color-surface: var(--bg2);
