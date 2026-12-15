@@ -94,7 +94,7 @@ const SETUP_MAP: [string, string][] = [
   ['prof_Register', 'commercial_register_no'], ['prof_Tax number', 'uid'], ['prof_VAT (MWST)', 'vat_number'], ['prof_VAT ID', 'vat_number'],
   ['prof_Founded', 'registered_on'], ['prof_Share capital', 'share_capital'], ['prof_Phone', 'phone'],
   ['post_mailbox', 'mail_post'], ['invoice_mailbox', 'mail_invoices'], ['sales_mailbox', 'mail_sales'],
-  ['np_country_code', 'country_code'], ['np_website', 'website'],
+  ['np_country_code', 'country_code'], ['np_website', 'website'], ['scan_webhook_url', 'scan_webhook_url'],
 ]
 const KEY = (k: string) => 'npch_company_setup_' + k
 function loadSetup(k: string): Record<string, string> { try { return JSON.parse(localStorage.getItem(KEY(k)) || '{}') } catch { return {} } }
@@ -103,6 +103,7 @@ function Setup({ k }: { k: string }) {
   const c = CO[k]; const [vals, setVals] = useState<Record<string, string>>(() => loadSetup(k)); const [saved, setSaved] = useState(false)
   const [lists, setLists] = useState<{ addr: string; purpose: string }[]>(() => { try { return JSON.parse(loadSetup(k).lists || '[]') } catch { return [] } })
   const [live, setLive] = useState(false); const [msg, setMsg] = useState('')
+  const [tab, setTab] = useState<'company' | 'tech'>('company'); const [hookSet, setHookSet] = useState<boolean | null>(null)
   useEffect(() => {
     let off = false
     api<any>('/admin/companies/' + encodeURIComponent(k) + '/settings').then(r => {
@@ -111,6 +112,7 @@ function Setup({ k }: { k: string }) {
       for (const [id, col] of SETUP_MAP) { const x = r?.[col]; if (x !== null && x !== undefined && x !== '') v[id] = String(x) }
       setVals(o => ({ ...o, ...v }))
       const dl = r?.distribution_lists; if (Array.isArray(dl)) setLists(dl.map((x: any) => ({ addr: x.addr || '', purpose: x.purpose || '' })))
+      setHookSet(typeof r?.scan_webhook_set === 'boolean' ? r.scan_webhook_set : null)
       setLive(true); setMsg('')
     }).catch(e => { if (!off) { setLive(false); setMsg('Backend settings not available: ' + (e as Error).message) } })
     return () => { off = true }
@@ -120,23 +122,32 @@ function Setup({ k }: { k: string }) {
   const set = (id: string, v: string) => { setVals(o => ({ ...o, [id]: v })); setSaved(false); setDirty(n => n + 1) }
   const editLists = (l: { addr: string; purpose: string }[]) => { setLists(l); setSaved(false); setDirty(n => n + 1) }
   const save = async () => {
-    try { localStorage.setItem(KEY(k), JSON.stringify({ ...vals, lists: JSON.stringify(lists) })) } catch { /* storage unavailable */ }
+    try { localStorage.setItem(KEY(k), JSON.stringify({ ...vals, scan_webhook_url: '', lists: JSON.stringify(lists) })) } catch { /* storage unavailable */ }
     if (!live) { setSaved(true); return }
     setBusy(true)
     const body: Record<string, unknown> = { distribution_lists: lists.filter(l => l.addr.trim()) }
     for (const [id, col] of SETUP_MAP) { if (id in vals) body[col] = col === 'share_capital' ? (vals[id] ? parseInt(vals[id].replace(/\D/g, ''), 10) || null : null) : (vals[id] || null) }
-    try { await api('/admin/companies/' + encodeURIComponent(k) + '/settings', { method: 'PUT', body: JSON.stringify(body) }); setSaved(true); setMsg('') }
+    try { await api('/admin/companies/' + encodeURIComponent(k) + '/settings', { method: 'PUT', body: JSON.stringify(body) }); setSaved(true); setMsg('')
+      if ('scan_webhook_url' in body) { setHookSet(!!body.scan_webhook_url); setVals(o => ({ ...o, scan_webhook_url: '' })) } }
     catch (e) { setSaved(false); setMsg('Not saved to the backend: ' + (e as Error).message) }
     finally { setBusy(false) }
   }
   useEffect(() => { if (!dirty) return; const t = window.setTimeout(() => { void save() }, 900); return () => window.clearTimeout(t) }, [dirty]) // eslint-disable-line react-hooks/exhaustive-deps
   const inp = (id: string, label: string, def = '', hint?: string) => <label key={id} style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{label}{hint ? ' · ' + hint : ''}</span>
     <input id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
+  const tabBtn = (id: 'company' | 'tech', label: string) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>
   return <>
-    <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr)', maxWidth: 760 }}>
+    <div className="seg" style={{ marginBottom: 12 }}>{tabBtn('company', 'Company settings')}{tabBtn('tech', 'Technical setup')}</div>
+    {tab === 'tech' && <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr)', maxWidth: 760 }}>
+      <div className="card"><h3>Mail scan webhook<small>starts the mail scan for this company</small></h3><div style={{ display: 'grid', gap: 10 }}>
+        <div style={{ fontSize: 13 }}>Status: <b>{hookSet === null ? 'unknown (backend setting not available yet)' : hookSet ? 'set' : 'not set'}</b></div>
+        <label style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>Webhook URL · stored in the backend only, never shown again after saving</span>
+          <input id={'cs-' + k + '-scan_webhook_url'} type="password" autoComplete="off" placeholder={hookSet ? 'set, type a new URL to replace it' : 'https://...'} value={val('scan_webhook_url')} onChange={e => set('scan_webhook_url', e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
+      </div></div></div>}
+    {tab === 'company' && <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr)', maxWidth: 760 }}>
       <div className="card"><h3>Company data<small>{c.legal}</small></h3><div style={{ display: 'grid', gap: 10 }}>{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}{live && ['Seat', 'Address', 'Share capital', 'Phone'].map(n => inp('prof_' + n, n))}</div></div>
       <div className="card"><h3>Mail setup<small>how post and invoices arrive</small></h3><div style={{ display: 'grid', gap: 10 }}>{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}{live && inp('sales_mailbox', 'Sales mailbox', '', 'address for sales mail')}
-        <div style={{ fontSize: 12, color: 'var(--f-muted)', borderTop: '1px solid var(--f-line)', paddingTop: 8 }}>Mail scan webhook (backend setting CH_SCAN_WEBHOOK_URL): <b style={{ color: 'var(--f-ink)' }}>not set</b>. It is kept in the backend environment, not in the browser. Scan now needs it.</div></div></div>
+        <div style={{ fontSize: 12, color: 'var(--f-muted)', borderTop: '1px solid var(--f-line)', paddingTop: 8 }}>The mail scan webhook is set under Technical setup.</div></div></div>
       <div className="card"><h3>NobleProg setup<small>country specifics</small></h3><div style={{ display: 'grid', gap: 10 }}>{NP_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
       <div className="card"><h3>Mail distribution lists<small>all lists this company uses, for example training, AI</small></h3>
         <div style={{ display: 'grid', gap: 8 }}>{lists.map((l, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 6, paddingBottom: 8, borderBottom: '1px solid var(--f-line)' }}>
@@ -145,7 +156,7 @@ function Setup({ k }: { k: string }) {
           <button onClick={() => editLists(lists.filter((_, j) => j !== i))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Remove</button></div>)}
           <div><button onClick={() => editLists([...lists, { addr: '', purpose: '' }])} style={{ font: 'inherit', padding: '6px 12px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Add list</button></div></div></div>
       <div className="card"><h3>Banks and advisors<small>{c.cur}</small></h3><div style={{ display: 'grid', gap: 10 }}>{[...c.banks, ...c.adv].map(r => inp('b_' + r[0], r[0], r[1].startsWith('not set') || r[1].startsWith('Name') ? '' : r[1]))}</div></div>
-    </div>
+    </div>}
     <div className="seg" style={{ marginTop: 14, alignItems: 'center', gap: 12 }}>
       <button className="on" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save setup'}</button>
       <span style={{ color: msg ? 'var(--f-bad, #c0392b)' : 'var(--f-muted)', fontSize: 12 }}>{msg ? msg : saved ? (live ? 'Saved in the backend.' : 'Saved in this browser.') : live ? 'Changes are also saved automatically.' : 'Stored in this browser only.'}</span></div>
