@@ -22,7 +22,7 @@ export default function AiPanel({ onClose }: { onClose: () => void }) {
     <aside className="aipanel">
       <div className="aihead"><b>✦ AI Assistant</b><button className="ghost" onClick={onClose} aria-label="Close">✕</button></div>
       <div className="aimsgs">{msgs.map((m, i) => <div key={i} className={'aimsg ' + m.role}>{m.content}</div>)}{busy && <div className="aimsg assistant muted">…</div>}<div ref={end} /></div>
-      <div className="aiinput"><input value={text} placeholder="Ask me anything…" onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} /><button onClick={send} disabled={busy}>↑</button></div>
+      <div className="aiinput"><input autoComplete="off" value={text} placeholder="Ask me anything…" onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} /><button onClick={send} disabled={busy}>↑</button></div>
     </aside>
   )
 }

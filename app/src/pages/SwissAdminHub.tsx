@@ -278,8 +278,8 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
 
       {view === 'liquidity' && <div>
         <div className="sah-row">
-          <label>Opening balance (CHF)<input type="number" value={bal} onChange={e => setBal(+e.target.value || 0)} /></label>
-          <label>Minimum buffer (CHF)<input type="number" value={buf} onChange={e => setBuf(+e.target.value || 0)} /></label>
+          <label>Opening balance (CHF)<input autoComplete="off" type="number" value={bal} onChange={e => setBal(+e.target.value || 0)} /></label>
+          <label>Minimum buffer (CHF)<input autoComplete="off" type="number" value={buf} onChange={e => setBuf(+e.target.value || 0)} /></label>
           <label className="row"><input type="checkbox" checked={useFc} onChange={e => setUseFc(e.target.checked)} /> Include forecast items</label>
         </div>
         <div className="card" style={{ overflowX: 'auto' }}>

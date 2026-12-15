@@ -47,7 +47,7 @@ export default function NewOrder() {
     onError: e => setErr((e as Error).message),
   })
 
-  const field = (k: keyof typeof f, name: string, type = 'text') => <label>{name}<input type={type} value={f[k]} onChange={set(k)} /></label>
+  const field = (k: keyof typeof f, name: string, type = 'text') => <label>{name}<input autoComplete="off" type={type} value={f[k]} onChange={set(k)} /></label>
   return (
     <form className="narrow stack" onSubmit={e => { e.preventDefault(); setErr(''); create.mutate() }}>
       <div className="toolbar"><Link to="/orders">← Orders</Link><h2>New order{b ? ` from booking ${b.booking_ref ?? ''}` : ''}</h2></div>

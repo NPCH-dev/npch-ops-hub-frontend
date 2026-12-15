@@ -105,7 +105,7 @@ export default function OrderDetail() {
           </div>
           {saveMaster.error && <div className="error">{(saveMaster.error as Error).message}</div>}
           {editing
-            ? <div className="grid">{Object.keys(form).map(k => <label key={k} className="card">{MASTER_LABELS[k] ?? k}<input type={NUMERIC.includes(k) ? 'number' : 'text'} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} /></label>)}</div>
+            ? <div className="grid">{Object.keys(form).map(k => <label key={k} className="card">{MASTER_LABELS[k] ?? k}<input autoComplete="off" type={NUMERIC.includes(k) ? 'number' : 'text'} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} /></label>)}</div>
             : <div className="grid">{fields.map(([k, v]) => <div key={k} className="card"><div className="muted">{k}</div><div>{fmt(v)}</div></div>)}</div>}
         </div>
       )}
@@ -114,7 +114,7 @@ export default function OrderDetail() {
         <div>
           <div className="row">
             <select value={noteType} onChange={e => setNoteType(e.target.value)}>{['note', 'call', 'task', 'meeting'].map(t => <option key={t}>{t}</option>)}</select>
-            <input style={{ flex: 1 }} value={text} onChange={e => setText(e.target.value)} placeholder="Add a note, call, task or meeting…" />
+            <input autoComplete="off" style={{ flex: 1 }} value={text} onChange={e => setText(e.target.value)} placeholder="Add a note, call, task or meeting…" />
             <button disabled={!text.trim() || save.isPending} onClick={() => { save.mutate({ activities: me(activities, { id: rid(), type: noteType, text: text.trim(), author: who, at: new Date().toISOString() }) }); setText('') }}>Save</button>
           </div>
           {[...activities].reverse().map(a => <div key={a.id} className="card"><b>{a.type}</b> · {a.author} · {new Date(a.at).toLocaleString('de-DE')}<div>{a.text}</div></div>)}
@@ -125,7 +125,7 @@ export default function OrderDetail() {
       {tab === 'Comments' && (
         <div>
           <div className="row">
-            <input style={{ flex: 1 }} value={text} onChange={e => setText(e.target.value)} placeholder="Write a comment…" />
+            <input autoComplete="off" style={{ flex: 1 }} value={text} onChange={e => setText(e.target.value)} placeholder="Write a comment…" />
             <button disabled={!text.trim() || save.isPending} onClick={() => { save.mutate({ comments: me(comments, { id: rid(), author: who, authorEmail: user?.email, role: user?.role, text: text.trim(), createdAt: new Date().toISOString() }) }); setText('') }}>Post</button>
           </div>
           {[...comments].reverse().map(c => (

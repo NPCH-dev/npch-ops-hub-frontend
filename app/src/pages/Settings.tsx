@@ -28,14 +28,14 @@ export default function Settings() {
       <div className="toolbar"><h2>Settings</h2></div>
       <form className="card stack" onSubmit={saveProfile}>
         <h3>Profile</h3>
-        <label>Email<input value={user?.email ?? ''} disabled /></label>
-        <label>Name<input value={name} onChange={e => setName(e.target.value)} /></label>
+        <label>Email<input autoComplete="off" value={user?.email ?? ''} disabled /></label>
+        <label>Name<input autoComplete="off" value={name} onChange={e => setName(e.target.value)} /></label>
         <label>New password (leave empty to keep)<input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /></label>
         <div className="row"><button>Save profile</button><span className="muted">{msg}</span></div>
       </form>
       <div className="card stack">
         <h3>API connection</h3>
-        <label>API base URL (empty = default)<input value={url} placeholder={apiBase()} onChange={e => setUrl(e.target.value)} /></label>
+        <label>API base URL (empty = default)<input autoComplete="off" value={url} placeholder={apiBase()} onChange={e => setUrl(e.target.value)} /></label>
         <div className="row"><button onClick={saveUrl}>Save</button><button className="ghost" onClick={test}>Test connection</button><span className="muted">{health}</span></div>
       </div>
     </div>

@@ -106,9 +106,9 @@ export default function RolesAccess() {
         <div className="modal" onClick={() => setDraft(null)}>
           <form className="card dialog" onClick={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); saveRole.mutate(draft) }}>
             <h3>{draft.id ? 'Edit role' : 'New role'}</h3>
-            <label>Display name<input value={draft.display_name} onChange={e => setDraft({ ...draft, display_name: e.target.value })} /></label>
-            <label>Key (lowercase, no spaces)<input value={draft.name} disabled={!!draft.id} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
-            <label>Description<input value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></label>
+            <label>Display name<input autoComplete="off" value={draft.display_name} onChange={e => setDraft({ ...draft, display_name: e.target.value })} /></label>
+            <label>Key (lowercase, no spaces)<input autoComplete="off" value={draft.name} disabled={!!draft.id} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
+            <label>Description<input autoComplete="off" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></label>
             {err && <div className="error">{err}</div>}
             <div className="row end"><button type="button" className="ghost" onClick={() => setDraft(null)}>Cancel</button><button disabled={saveRole.isPending}>Save</button></div>
           </form>

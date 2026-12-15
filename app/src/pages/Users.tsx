@@ -70,8 +70,8 @@ export default function Users() {
         <div className="modal" onClick={() => setDraft(null)}>
           <form className="card dialog" onClick={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); save.mutate(draft) }}>
             <h3>{draft.id ? 'Edit user' : 'New user'}</h3>
-            <label>Name<input value={draft.full_name} onChange={e => setDraft({ ...draft, full_name: e.target.value })} /></label>
-            <label>Email<input type="email" value={draft.email} onChange={e => setDraft({ ...draft, email: e.target.value })} /></label>
+            <label>Name<input autoComplete="off" value={draft.full_name} onChange={e => setDraft({ ...draft, full_name: e.target.value })} /></label>
+            <label>Email<input autoComplete="off" type="email" value={draft.email} onChange={e => setDraft({ ...draft, email: e.target.value })} /></label>
             <label>{draft.id ? 'New password (leave empty to keep)' : 'Password'}<input type="password" autoComplete="new-password" value={draft.password} onChange={e => setDraft({ ...draft, password: e.target.value })} /></label>
             {draft.id && <label className="row"><input type="checkbox" checked={draft.is_active} onChange={e => setDraft({ ...draft, is_active: e.target.checked })} /> Active</label>}
             <div className="muted small">Roles</div>

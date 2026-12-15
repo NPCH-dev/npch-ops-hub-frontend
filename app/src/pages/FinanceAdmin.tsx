@@ -134,7 +134,7 @@ function Setup({ k }: { k: string }) {
   }
   useEffect(() => { if (!dirty) return; const t = window.setTimeout(() => { void save() }, 900); return () => window.clearTimeout(t) }, [dirty]) // eslint-disable-line react-hooks/exhaustive-deps
   const inp = (id: string, label: string, def = '', hint?: string) => <label key={id} style={{ display: 'grid', gap: 4 }}><span style={{ color: 'var(--f-muted)', fontSize: 12 }}>{label}{hint ? ' · ' + hint : ''}</span>
-    <input id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
+    <input autoComplete="off" id={'cs-' + k + '-' + id} value={val(id, def)} onChange={e => set(id, e.target.value)} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} /></label>
   const tabBtn = (id: 'company' | 'tech', label: string) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>
   return <>
     <div className="seg" style={{ marginBottom: 12 }}>{tabBtn('company', 'Company settings')}{tabBtn('tech', 'Technical setup')}</div>
@@ -151,8 +151,8 @@ function Setup({ k }: { k: string }) {
       <div className="card"><h3>NobleProg setup<small>country specifics</small></h3><div style={{ display: 'grid', gap: 10 }}>{NP_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}</div></div>
       <div className="card"><h3>Mail distribution lists<small>all lists this company uses, for example training, AI</small></h3>
         <div style={{ display: 'grid', gap: 8 }}>{lists.map((l, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 6, paddingBottom: 8, borderBottom: '1px solid var(--f-line)' }}>
-          <input id={'cs-' + k + '-list-a-' + i} placeholder="address, for example training@..." value={l.addr} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, addr: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
-          <input id={'cs-' + k + '-list-p-' + i} placeholder="purpose, for example customer training requests" value={l.purpose} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, purpose: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
+          <input autoComplete="off" id={'cs-' + k + '-list-a-' + i} placeholder="address, for example training@..." value={l.addr} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, addr: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
+          <input autoComplete="off" id={'cs-' + k + '-list-p-' + i} placeholder="purpose, for example customer training requests" value={l.purpose} onChange={e => editLists(lists.map((x, j) => j === i ? { ...x, purpose: e.target.value } : x))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-bg)', color: 'var(--f-ink)' }} />
           <button onClick={() => editLists(lists.filter((_, j) => j !== i))} style={{ font: 'inherit', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Remove</button></div>)}
           <div><button onClick={() => editLists([...lists, { addr: '', purpose: '' }])} style={{ font: 'inherit', padding: '6px 12px', borderRadius: 6, border: '1px solid var(--f-line)', background: 'var(--f-surface)', color: 'var(--f-ink)', cursor: 'pointer' }}>Add list</button></div></div></div>
       <div className="card"><h3>Banks and advisors<small>{c.cur}</small></h3><div style={{ display: 'grid', gap: 10 }}>{[...c.banks, ...c.adv].map(r => inp('b_' + r[0], r[0], r[1].startsWith('not set') || r[1].startsWith('Name') ? '' : r[1]))}</div></div>
@@ -249,9 +249,9 @@ function TasksView({ k }: { k: string }) {
       <div className="card" style={{ gridColumn: '1/-1' }}><h3>All tasks<small>actions from post and tasks defined by hand{live ? '' : ' (not connected to the backend)'}</small></h3>
         {note && <div className="muted small" style={{ marginBottom: 8 }}>{note}</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) auto', gap: 8, marginBottom: 12 }}>
-          <input id={'nt-t-' + k} placeholder="New task, for example Compare accident insurance offers" value={nt.t} onChange={e => setNt({ ...nt, t: e.target.value })} onKeyDown={e => e.key === 'Enter' && add()} style={st} />
-          <input id={'nt-o-' + k} list="fad-owners" placeholder="Owner" value={nt.owner} onChange={e => setNt({ ...nt, owner: e.target.value })} style={st} />
-          <input id={'nt-d-' + k} type="date" value={nt.due} onChange={e => setNt({ ...nt, due: e.target.value })} style={st} />
+          <input autoComplete="off" id={'nt-t-' + k} placeholder="New task, for example Compare accident insurance offers" value={nt.t} onChange={e => setNt({ ...nt, t: e.target.value })} onKeyDown={e => e.key === 'Enter' && add()} style={st} />
+          <input autoComplete="off" id={'nt-o-' + k} list="fad-owners" placeholder="Owner" value={nt.owner} onChange={e => setNt({ ...nt, owner: e.target.value })} style={st} />
+          <input autoComplete="off" id={'nt-d-' + k} type="date" value={nt.due} onChange={e => setNt({ ...nt, due: e.target.value })} style={st} />
           <select id={'nt-a-' + k} value={nt.ai} onChange={e => setNt({ ...nt, ai: e.target.value })} style={st}><option value="">No action item</option>{aiOpts.map(o => <option key={o[0]} value={o[0]}>{o[1]}</option>)}</select>
           <button className="on" onClick={add} style={{ ...st, background: 'var(--f-accent)', color: '#fff', borderColor: 'var(--f-accent)', cursor: 'pointer' }}>Add task</button>
           <datalist id="fad-owners"><option value="Merve Eser" /><option value="Christian" /><option value="Finance" /><option value="Admin assistant" /><option value="HR" /></datalist></div>
@@ -330,9 +330,9 @@ function AddCompany() {
   return <>
     <button onClick={() => setOpen(o => !o)} style={{ marginLeft: 'auto' }}>+ Add company</button>
     {open && <div className="card" style={{ flexBasis: '100%', maxWidth: 520, display: 'grid', gap: 8 }}>
-      <input id="fad-new-name" placeholder="Name, for example NobleProg Georgia" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} style={st} />
-      <input id="fad-new-code" placeholder="Country code, for example GE" value={nc.code} onChange={e => setNc({ ...nc, code: e.target.value })} style={st} />
-      <input id="fad-new-cur" placeholder="Currency" value={nc.cur} onChange={e => setNc({ ...nc, cur: e.target.value })} style={st} />
+      <input autoComplete="off" id="fad-new-name" placeholder="Name, for example NobleProg Georgia" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} style={st} />
+      <input autoComplete="off" id="fad-new-code" placeholder="Country code, for example GE" value={nc.code} onChange={e => setNc({ ...nc, code: e.target.value })} style={st} />
+      <input autoComplete="off" id="fad-new-cur" placeholder="Currency" value={nc.cur} onChange={e => setNc({ ...nc, cur: e.target.value })} style={st} />
       <div className="seg" style={{ margin: 0 }}><button className="on" onClick={add}>Create</button></div></div>}
   </>
 }
