@@ -13346,6 +13346,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="color:var(--fg3)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="search" class="ck-filter-input" id="ck-search" placeholder="Search tasks…" oninput="filterBoard()">
           <span style="font-size:12px;color:var(--fg3)" id="ck-task-count"></span>
+          <span id="ck-filter-sel" style="display:inline-flex;gap:6px;margin-left:12px"></span>
           <span id="ck-type-chips" style="display:inline-flex;gap:6px;margin-left:auto"></span>
         </div>
 
@@ -15575,7 +15576,15 @@ const CK_TYPES = {
   order: { label:'Order tasks', statuses:['not_started','in_progress','review','blocked','done'] },
   admin: { label:'Admin tasks', statuses:['assigned','active','done'] }
 };
-let CK_TYPE_FILTER = 'all';
+let CK_TYPE_FILTER = 'all', CK_F_CUST = '', CK_F_PRIO = '';
+// No priority is stored on the tasks yet, so it is derived from the due date: overdue/today = High, within 3 days = Medium, otherwise Low
+function ckPrioFromDue(due, status) {
+  if (status === 'done' || !due) return 'low';
+  const d = new Date(String(due).slice(0, 10) + 'T00:00:00'), t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const days = Math.round((d - t0) / 86400000);
+  return days <= 0 ? 'high' : days <= 3 ? 'medium' : 'low';
+}
+window.ckSetFilter = function(k, v) { if (k === 'cust') CK_F_CUST = v; else CK_F_PRIO = v; renderBoard(); };
 function ckTypeOf(t) { return t && t.type === 'admin' ? 'admin' : 'order'; }
 const CK_PRIO_LABEL  = { low:'Low', medium:'Medium', high:'High', critical:'Critical' };
 const CK_STATUS_ORDER = ['not_started','in_progress','review','done','blocked'];
@@ -15799,7 +15808,7 @@ async function loadCockpitBoard() {
         if (vu || am) sc = window.wtScope(wtArr);
         else { const dv = ckVisibleDepts(); sc = wtArr.filter(t => window.wtIsMine(t) || dv.includes(deptOf[t.role] || '')); } }
       const stMap = { open:'not_started', blocked:'blocked', done:'done', in_progress:'in_progress', review:'review' };
-      sc.forEach(t => { CK_TASKS.push({ id:'wt-' + t.id, wt_id:t.id, wt_order:t.order_id, title: t.title + (custOf[t.order_id] ? ' — ' + custOf[t.order_id] : ''), type:'order', rt: t.result_type || 'none', status: stMap[t.status] || 'not_started', priority:'normal',
+      sc.forEach(t => { CK_TASKS.push({ id:'wt-' + t.id, wt_id:t.id, wt_order:t.order_id, title: t.title, customer: custOf[t.order_id] || '', type:'order', rt: t.result_type || 'none', status: stMap[t.status] || 'not_started', priority: ckPrioFromDue(t.due_date, t.status),
         assignee: t.assignee_name || '', due_date: t.due_date ? String(t.due_date).slice(0, 10) : '', order_id: custOf[t.order_id] || '', dept: deptOf[t.role] || 'Coordination', phase: t.status_key || '' }); });
     } catch {}
     // Admin Hub tasks (own status flow: assigned / active / done)
@@ -15808,7 +15817,7 @@ async function loadCockpitBoard() {
       const list = (Array.isArray(at) ? at : (at && (at.tasks || at.items)) || []).filter(t => t.status !== 'draft').map(t => Object.assign({}, t, { role: t.module === 'finance' ? 'finance' : 'office_management' }));
       const sc2 = window.wtScope ? window.wtScope(list) : list;
       const aMap = { open:'assigned', in_progress:'active' };
-      sc2.forEach(t => CK_TASKS.push({ id:'ad-' + t.id, admin_id:t.id, type:'admin', title: t.title + (t.company ? ' — ' + String(t.company).toUpperCase() : ''), status: aMap[t.status] || t.status || 'assigned', priority:'normal',
+      sc2.forEach(t => CK_TASKS.push({ id:'ad-' + t.id, admin_id:t.id, type:'admin', title: t.title, customer: t.company ? String(t.company).toUpperCase() : '', status: aMap[t.status] || t.status || 'assigned', priority: ckPrioFromDue(t.due_date, t.status),
         assignee: t.assignee_name || '', due_date: t.due_date ? String(t.due_date).slice(0, 10) : '', order_id: t.company ? String(t.company).toUpperCase() : '', dept:'Admin Hub', phase: t.module || '' }));
     } catch {}
     (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived).forEach(r => {
@@ -15823,8 +15832,11 @@ async function loadCockpitBoard() {
 function ckGetGrouped() {
   let tasks = CK_TASKS;
   if (CK_TYPE_FILTER !== 'all') tasks = tasks.filter(t => ckTypeOf(t) === CK_TYPE_FILTER);
+  if (CK_F_CUST) tasks = tasks.filter(t => (t.customer || '') === CK_F_CUST);
+  if (CK_F_PRIO) tasks = tasks.filter(t => (t.priority || '') === CK_F_PRIO);
   if (CK_SEARCH) tasks = tasks.filter(t => (t.title||'').toLowerCase().includes(CK_SEARCH)
     || (t.assignee||'').toLowerCase().includes(CK_SEARCH)
+    || (t.customer||'').toLowerCase().includes(CK_SEARCH)
     || (t.order_id||'').toLowerCase().includes(CK_SEARCH));
 
   // Mine view: in dev mode show tasks for the simulated role's dept; in prod filter by current user
@@ -15876,6 +15888,12 @@ window.ckSetType = function(k) { CK_TYPE_FILTER = k; renderBoard(); };
 function renderBoard() {
   const body = document.getElementById('ck-board-body');
   if (!body) return;
+  const fs = document.getElementById('ck-filter-sel');
+  if (fs) {
+    const custs = [...new Set(CK_TASKS.map(t => t.customer).filter(Boolean))].sort();
+    fs.innerHTML = `<select class="ck-status-sel" style="max-width:200px" onchange="ckSetFilter('cust',this.value)"><option value="">All customers</option>${custs.map(c => `<option value="${escHtml(c)}"${c === CK_F_CUST ? ' selected' : ''}>${escHtml(c)}</option>`).join('')}</select>`
+      + `<select class="ck-status-sel" onchange="ckSetFilter('prio',this.value)"><option value="">All priorities</option>${['critical','high','medium','low'].map(p => `<option value="${p}"${p === CK_F_PRIO ? ' selected' : ''}>${CK_PRIO_LABEL[p]}</option>`).join('')}</select>`;
+  }
   const chips = document.getElementById('ck-type-chips');
   if (chips) chips.innerHTML = [['all','All types'], ['order','Order tasks'], ['admin','Admin tasks']].map(([k, l]) => `<button class="ck-type-chip${CK_TYPE_FILTER === k ? ' on' : ''}" onclick="ckSetType('${k}')">${l}</button>`).join('');
   const fbar = document.getElementById('ck-filter-bar');
@@ -15971,6 +15989,7 @@ function renderBoardTable(body) {
     <thead><tr>
       <th style="width:30px"></th>
       <th>Title</th>
+      <th style="width:230px">Customer</th>
       <th style="width:130px">Status</th>
       <th style="width:110px">Assignee</th>
       <th style="width:95px">Due</th>
@@ -15982,7 +16001,7 @@ function renderBoardTable(body) {
     const icon = col ? '▶' : '▼';
     const escG = group.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
     h += `<tr class="ck-group-header" onclick="ckToggleGroup('${escG}')">
-      <td colspan="6"><span class="ck-group-toggle">
+      <td colspan="7"><span class="ck-group-toggle">
         <span style="font-size:9px;color:var(--fg3);min-width:10px">${icon}</span>
         <span>${group}</span>
         <span style="font-size:11px;color:var(--fg3);font-weight:400;background:var(--bg3);padding:1px 7px;border-radius:10px">${tasks.length}</span>
@@ -15998,6 +16017,7 @@ function renderBoardTable(body) {
         h += `<tr class="ck-item-row" onclick="openTaskDetail('${escId}')">
           <td><input type="checkbox" onclick="event.stopPropagation()" style="accent-color:var(--accent)"></td>
           <td style="color:var(--fg);font-weight:500">${t.title||'Untitled'}</td>
+          <td style="color:var(--fg2);font-size:12px">${escHtml(t.customer || '—')}</td>
           <td onclick="event.stopPropagation()"><select class="ck-status-sel" onchange="ckSetStatus('${escId}', this.value)">${CK_TYPES[ckTypeOf(t)].statuses.map(x => `<option value="${x}"${x === t.status ? ' selected' : ''}>${CK_STATUS_LABEL[x]}</option>`).join('')}</select></td>
           <td style="color:var(--fg3);font-size:12px">${t.assignee||'—'}</td>
           <td style="color:${overdue?'#ef4444':'var(--fg3)'};font-size:12px${overdue?';font-weight:600':''}">${dueStr}</td>
@@ -16005,7 +16025,7 @@ function renderBoardTable(body) {
         </tr>`;
       });
       const escG2 = group.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-      h += `<tr class="ck-add-row"><td colspan="6">
+      h += `<tr class="ck-add-row"><td colspan="7">
         <button class="ck-add-row-btn" onclick="openNewTaskDialog('${escG2}')">
           <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           Add item
@@ -16049,6 +16069,7 @@ function renderBoardKanban(body) {
       const escId = (t.id||'').replace(/'/g,"\\'");
       h += `<div class="ck-kanban-card" draggable="true" ondragstart="ckDragStart(event,'${escId}')" onclick="openTaskDetail('${escId}')" style="cursor:grab">
         <div class="ck-kanban-card-title">${t.title||'Untitled'}</div>
+        ${t.customer ? `<div style="font-size:11px;color:var(--fg3);margin:2px 0 4px">${escHtml(t.customer)}</div>` : ''}
         <div class="ck-kanban-card-meta">
           ${t.priority ? `<span style="display:inline-flex;align-items:center;gap:4px"><span class="ck-prio ${t.priority}"></span>${CK_PRIO_LABEL[t.priority]||t.priority}</span>` : ''}
           ${dueStr ? `<span style="color:${overdue?'#ef4444':'var(--fg3)'}">${dueStr}</span>` : ''}
