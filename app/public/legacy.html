@@ -1577,6 +1577,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
   .ob-archived-toggle{display:none}
   body.admin-mode .ob-archived-toggle{display:flex}
 @keyframes spin{to{transform:rotate(360deg)}}
+.ib-scan-bar{height:3px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent,#2563eb),transparent);background-size:200% 100%;animation:ibScan 1.2s linear infinite}
+@keyframes ibScan{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
 </style>
 <style>html.embed #topbar,html.embed #topnav,html.embed #sidebar,html.embed #overlay,html.embed #ai-panel,html.embed #ai-handle,html.embed #sidebar-handle{display:none!important}html.embed{--header-h:0px;--topnav-h:0px}html.embed .app-body{top:0!important}html.embed #content:has(#page-orders.active){max-width:none!important}</style><script>if(window.top===window&&location.hash==="#calcimport"){location.replace("/#/approvals")}</script><script>if(location.search.indexOf("embed=1")>-1)document.documentElement.classList.add("embed");</script><style id="readability-overrides">
 /* readability: process ribbon, status bar, sub-status tabs */
@@ -13447,7 +13450,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <div class="card-header" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             My Inbox
             <span style="font-size:12px;font-weight:400;color:var(--fg3)">Suggestions from the mailbox scan for your orders. Nothing is sent or created without your click.</span>
+            <span style="flex:1"></span>
+            <span id="ck-inbox-stamp" style="font-size:11px;font-weight:400;color:var(--fg3)"></span>
+            <button class="btn btn-sm" id="ck-inbox-refresh" type="button" title="Read the mailbox again now" onclick="ckInboxScan(true)">Refresh</button>
           </div>
+          <div id="ck-inbox-bar" style="display:none;padding:10px 16px 0"><div style="font-size:12px;color:var(--fg2);margin-bottom:6px">Scanning the mailbox for new action items… this takes a few minutes. The list updates by itself.</div><div class="ib-scan-bar"></div></div>
           <div class="card-body" id="cockpit-inbox-list"></div>
         </div>
       </div>
@@ -17101,6 +17108,35 @@ window.ckInboxRender = async function(){
         <div style="font-size:12px;margin-top:4px"><span style="color:var(--fg3)">Suggestion:</span> <b>${esc(m.suggestion)}</b>${m.order_id ? ' <a href="#" onclick="openOrderById(\'' + esc(m.order_id) + '\',\'' + esc(m.order_status_at_scan || '') + '\');return false" style="color:var(--accent)">· ' + esc(m.order_seq || m.order_customer || 'order') + '</a>' : ''}${m.fulfils_expected_step ? ' <span style="color:#22c55e">· fulfils the expected step</span>' : ''}</div></div>
       <div style="display:flex;gap:6px"><button class="btn btn-sm btn-primary" onclick="ckInboxAct('${esc(m.id)}','accept')">Accept</button><button class="btn btn-sm" onclick="ckInboxAct('${esc(m.id)}','dismiss')">Dismiss</button></div></div>`).join('') : '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No open suggestions. They appear here when the mailbox scan finds something for your orders.</div>';
 };
+
+// Scan control: the cockpit starts the n8n mailbox scan (the backend allows one every 10 minutes) and shows progress.
+window.ckInboxScan = async function(force){
+  if(window._ckScanBusy) return;
+  const bar = document.getElementById('ck-inbox-bar'), stamp = document.getElementById('ck-inbox-stamp'), btn = document.getElementById('ck-inbox-refresh');
+  if(!bar) return;
+  const fmt = iso => { try { return new Date(iso).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }); } catch (e) { return ''; } };
+  const idle = fin => { bar.style.display = 'none'; if(btn) btn.disabled = false; if(stamp) stamp.textContent = fin ? 'Updated ' + fmt(fin) : ''; };
+  window._ckScanBusy = true;
+  try {
+    const r = await api('/inbox-scan/trigger' + (force ? '?force=true' : ''), { method:'POST' });
+    if(r && r.state === 'running'){
+      bar.style.display = 'block'; if(btn) btn.disabled = true; if(stamp) stamp.textContent = '';
+      const t0 = Date.now(); let n = 0;
+      while(Date.now() - t0 < 7 * 60 * 1000){
+        await new Promise(res => setTimeout(res, 5000)); n++;
+        if(!document.getElementById('ck-inbox-bar')) { window._ckScanBusy = false; return; }
+        let st = null; try { st = await api('/inbox-scan/status'); } catch (e) {}
+        if(st && st.state === 'idle'){ idle(st.finished_at); ckInboxRender(); window._ckScanBusy = false; return; }
+        if(n % 4 === 0) ckInboxRender();
+      }
+      idle(null); ckInboxRender();
+    } else { idle(r && r.finished_at); }
+  } catch (e) {
+    idle(null);
+    if(force) showToast(/503|not set/i.test(String(e && e.message)) ? 'The mailbox scan is not set up on the server yet.' : 'Could not start the mailbox scan: ' + ((e && e.message) || e));
+  }
+  window._ckScanBusy = false;
+};
 window.ckInboxAct = async function(id, a){
   try { const r = await api('/inbox-suggestions/' + encodeURIComponent(id), { method:'PATCH', body: JSON.stringify({ action: a }) }); showToast(a === 'accept' ? (r && r.work_task_id ? 'Accepted. Task created.' : 'Accepted.') : 'Dismissed.'); }
   catch (e) { showToast('Could not save: ' + ((e && e.message) || e)); }
@@ -17123,6 +17159,7 @@ async function ckViewRoles() {
 
 async function ckLoadOverview() {
   try { ckInboxRender(); } catch (e) {}
+  try { ckInboxScan(false); } catch (e) {}
   const setEl = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   const html = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
   const esc = v => (typeof escHtml === 'function' ? escHtml(String(v == null ? '' : v)) : String(v == null ? '' : v));
