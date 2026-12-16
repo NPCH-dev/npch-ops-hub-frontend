@@ -3744,11 +3744,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           });
         }
 
+        window.ordersShowAll = function(){ window._ordersMine = false; render(MOCK); };
         function render(data){
+          if(window._ordersMine){ data = data.filter(o => window.wtIsMine({assignee_name:o.sales}) || window.wtIsMine({assignee_name:o.coordinator}) || window.wtIsMine({assignee_name:o.trainer})); }
           const sorted = sortedData(data);
           const tbody = document.getElementById('orders-tbody');
           const count = data.length;
           document.getElementById('ob-count').textContent = count + ' order' + (count!==1?'s':'');
+          if(window._ordersMine){ const c = document.getElementById('ob-count'); c.innerHTML = count + ' order' + (count!==1?'s':'') + ' · only yours · <a href="#" onclick="ordersShowAll();return false" style="color:var(--accent)">show all</a>'; }
           if(!count){
             tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--fg3);padding:40px">No orders found</td></tr>`;
             return;
@@ -5218,7 +5221,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const due = t.due_date ? String(t.due_date).slice(0, 10) : '';
             const late = due && due < todayIso;
             const mine = window.wtIsMine(t);
-            return `<div class="mb-prio-item" style="cursor:pointer" onclick="openOrderById('${plbEsc(t.order_id)}')">
+            return `<div class="mb-prio-item" style="cursor:pointer" onclick="openOrderById('${plbEsc(t.order_id)}','${plbEsc(t.status_key || '')}')">
               <div class="mb-prio-dot ${late ? 'red' : 'blue'}"></div>
               <div class="mb-prio-body"><div class="mb-prio-name">${plbEsc(t.title)}</div><div class="mb-prio-meta">${plbEsc(o ? o.customer : 'Order')} · ${plbEsc(t.status_key || '')}</div></div>
               <div style="display:flex;align-items:center;gap:10px;font-size:11px"><span style="color:${mine ? 'var(--accent)' : 'var(--fg3)'}">${plbEsc(mine ? 'You' : (t.assignee_name || 'Unassigned'))}</span><span style="color:${late ? '#ef4444' : 'var(--fg3)'}">${due ? due.split('-').reverse().join('.') : 'no due date'}</span></div></div>`;
@@ -12200,19 +12203,24 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
         window.ordersLoadLive = ordersLoadLive;
         // Open an order by its id from anywhere (cockpit, today, work board): loads the order list first if it is not there yet
-        window.openOrderById = async function(id){
+        // After the order is open: go to its Operations view and select the process step we are in (or the step of the task)
+        function ordersFocus(ix, statusKey){
+          try { if(typeof window.smSetTab === 'function') window.smSetTab('ops'); } catch(e){}
+          try { const o = MOCK[ix]; const si = (typeof STATUS_SP_IDX !== 'undefined') ? (STATUS_SP_IDX[statusKey || (o && o.status)] ?? STATUS_SP_IDX[o && o.status]) : undefined; if(si !== undefined && window.viewStep) window.viewStep(si); } catch(e){}
+        }
+        window.openOrderById = async function(id, statusKey){
           if(!id) return;
-          try { if(document.documentElement.classList.contains('embed') && window.parent !== window && (location.hash || '').replace('#','').split('?')[0] !== 'orders'){ sessionStorage.setItem('npch_open_order', id); window.parent.location.hash = '#/orders'; return; } } catch(e){}
+          try { if(document.documentElement.classList.contains('embed') && window.parent !== window && (location.hash || '').replace('#','').split('?')[0] !== 'orders'){ sessionStorage.setItem('npch_open_order', id); if(statusKey) sessionStorage.setItem('npch_open_status', statusKey); window.parent.location.hash = '#/orders'; return; } } catch(e){}
           navigate('orders');
           let ix = MOCK.findIndex(o => o.id === id);
           if(ix < 0){ try { await ordersLoadLive(); } catch(e){} ix = MOCK.findIndex(o => o.id === id); }
           if(ix < 0){ showToast('Order not found'); return; }
-          setTimeout(() => { try { showDetail(ix); } catch(e){} }, 150);
+          setTimeout(() => { try { showDetail(ix); ordersFocus(ix, statusKey); } catch(e){} }, 150);
         };
-        window._ordersInit = function(){ render(MOCK); updateKPIs(); applyNavAccess(); ordersLoadLive(); };
+        window._ordersInit = function(){ try { if(sessionStorage.getItem('npch_orders_mine')){ window._ordersMine = true; sessionStorage.removeItem('npch_orders_mine'); } } catch(e){} render(MOCK); updateKPIs(); applyNavAccess(); ordersLoadLive(); };
         window._ordersInit();
         (async () => { let id = ''; try { id = sessionStorage.getItem('npch_open_order') || ''; sessionStorage.removeItem('npch_open_order'); } catch(e){}
-          if(id){ try { await ordersLoadLive(); } catch(e){} const ix = MOCK.findIndex(o => o.id === id); if(ix >= 0) setTimeout(() => { try { showDetail(ix); } catch(e){} }, 150); else showToast('Order not found'); } })();
+          if(id){ try { await ordersLoadLive(); } catch(e){} const ix = MOCK.findIndex(o => o.id === id); if(ix >= 0) setTimeout(() => { try { showDetail(ix); let sk = ''; try { sk = sessionStorage.getItem('npch_open_status') || ''; sessionStorage.removeItem('npch_open_status'); } catch(e){} ordersFocus(ix, sk); } catch(e){} }, 150); else showToast('Order not found'); } })();
       })();
       </script>
 
@@ -16229,8 +16237,8 @@ function ckDetTab(tab) {
 function openTaskDetail(taskId) {
   if (String(taskId).indexOf('ap-') === 0) { { const rr = (window._currentUser?.role || '').toLowerCase(); if (rr === 'admin' || rr === 'management') { window.apChooseCoordinator(String(taskId).slice(3)); return; } } try { if (document.documentElement.classList.contains('embed') && window.parent !== window) { window.parent.location.hash = '#/approvals'; return; } } catch (e) {} navigate('approvals'); return; }
   const wt = CK_TASKS.find(x => x.id === taskId);
-  if (wt && wt.type === 'process') { window.openOrderById(wt.wt_order); return; }
-  if (wt && wt.wt_id) { window.openOrderById(wt.wt_order); return; }
+  if (wt && wt.type === 'process') { window.openOrderById(wt.wt_order, wt.phase); return; }
+  if (wt && wt.wt_id) { window.openOrderById(wt.wt_order, wt.phase); return; }
   if (wt && wt.admin_id) { location.hash = '#/swiss-admin'; return; }
   const t = CK_TASKS.find(x => x.id === taskId);
   if (!t) return;
@@ -16962,6 +16970,21 @@ async function ckLoadPerformanceInner() {
   box.innerHTML = banner + chips + (salesMode ? h + ckPerfMock() : coordMode ? h + ckPerfRoleMock('coordination') : ckPerfRoleMock(gen));
 }
 
+window.ckOpenTaskOnBoard = function(id) { switchCockpitTab('board'); switchBoardView('dept'); setTimeout(() => openTaskDetail(id), 250); };
+async function ckViewRoles() {
+  let vu = '', vr = ''; try { vu = localStorage.getItem('npch_view_as') || ''; vr = localStorage.getItem('npch_view_role') || ''; } catch (e) {}
+  if (vr) return [vr];
+  if (vu) {
+    try { let ur; try { ur = await api('/admin/users'); } catch (e1) { ur = await api('/users'); } const arr = Array.isArray(ur) ? ur : (ur && (ur.items || ur.users)) || [];
+      const f = vu.trim().toLowerCase(); const nmOf = x => String(x.full_name || x.name || '').trim().toLowerCase();
+      const u = arr.find(x => nmOf(x) === f) || arr.find(x => nmOf(x).split(' ')[0] === f.split(' ')[0]);
+      if (u) return (u.roles || []).map(r => String(r.name || r).toLowerCase()).concat(String(u.role || '').toLowerCase().split(/[,\s]+/)).filter((r, i, a) => r && a.indexOf(r) === i);
+    } catch (e) {}
+    return [];
+  }
+  try { return String((window._currentUser && window._currentUser.role) || '').split(',').map(r => r.trim().toLowerCase()).filter(Boolean); } catch (e) { return []; }
+}
+
 async function ckLoadOverview() {
   const setEl = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   const html = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
@@ -16983,10 +17006,10 @@ async function ckLoadOverview() {
   const finRole = seeAll || /finance|management/.test(String((vu ? '' : (window._currentUser && window._currentUser.role)) || ''));
   window._ckFinKpi = { finRole, out };
   // Clickable entry points: every KPI card leads to the list behind it
-  const goOrders = () => { try { if (document.documentElement.classList.contains('embed') && window.parent !== window) { window.parent.location.hash = '#/orders'; return; } } catch (e) {} navigate('orders'); };
+  const goOrders = () => { try { sessionStorage.setItem('npch_orders_mine', '1'); } catch (e) {} try { if (document.documentElement.classList.contains('embed') && window.parent !== window) { window.parent.location.hash = '#/orders'; return; } } catch (e) {} navigate('orders'); };
   const link = (id, fn) => { const el = document.getElementById(id); const card = el && el.parentElement; if (card) { card.style.cursor = 'pointer'; card.title = 'Open the list behind this number'; card.onclick = fn; } };
   link('ck-orders', goOrders);
-  link('ck-tasks', () => { switchCockpitTab('board'); switchBoardView('mine'); });
+  link('ck-tasks', () => { switchCockpitTab('board'); switchBoardView('dept'); });
   link('ck-outstanding', () => { location.hash = 'delivery'; });
   // Role strip: a few figures from My Performance, click opens the full tab
   try {
@@ -16995,8 +17018,16 @@ async function ckLoadOverview() {
     const salesO = running.filter(r => seeAll || nm(r.extra.sales));
     const coordO = running.filter(r => seeAll || nm(r.extra.coordinator));
     const eurS = n => '€' + Math.round(n).toLocaleString('en-US');
+    const vroles = await ckViewRoles();
+    const has = r => vroles.includes(r);
+    const adminOnlyRole = vroles.length && !has('sales') && !has('coordination') && !has('recruitment') && !has('management') && !has('admin') && (has('finance') || has('office_management') || has('hr'));
     let items;
-    if (salesO.length || !coordO.length) {
+    if (adminOnlyRole) {
+      const todayS = new Date().toISOString().slice(0, 10);
+      const at = (CK_TASKS || []).filter(t => t.type === 'admin' && (seeAll || nm(t.assignee)));
+      const openA = at.filter(t => t.status !== 'done');
+      items = [['Open admin tasks', openA.length], ['Overdue', openA.filter(t => t.due_date && t.due_date < todayS).length], ['Due this week', openA.filter(t => t.due_date && t.due_date >= todayS && t.due_date <= new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)).length], ['Done', at.length - openA.length]];
+    } else if (!has('coordination') && !has('recruitment') ? (salesO.length || !coordO.length || has('sales')) : (has('sales') && salesO.length)) {
       const mo = salesO.filter(r => inM(pd(r.extra.orderDate || r.extra.date) || pd(r.created_at)));
       const rev = mo.reduce((x, r) => x + (+r.extra.amountNum || 0), 0);
       let tg = 0; try { tg = parseFloat(localStorage.getItem('npch_target_' + window.wtMeName()) || '0') || 0; } catch (e) {}
@@ -17021,7 +17052,7 @@ async function ckLoadOverview() {
   html('cockpit-tasks-list', tl.length ? tl.slice(0, 8).map(t => {
     const late = t.due_date && t.due_date < today;
     const kind = t.type === 'process' ? 'Process step' : t.type === 'admin' ? 'Admin' : 'Order task';
-    return `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openTaskDetail('${esc(t.id)}')">
+    return `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="ckOpenTaskOnBoard('${esc(t.id)}')">
       <div style="width:7px;height:7px;border-radius:50%;background:${late ? '#ef4444' : 'var(--accent)'};flex-shrink:0"></div>
       <div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:500;color:var(--fg)">${esc(t.title)}</div><div style="font-size:11px;color:var(--fg3)">${esc(t.customer || '')} · ${kind}${seeAll && t.assignee ? ' · ' + esc(t.assignee) : ''}</div></div>
       <div style="font-size:11px;color:${late ? '#ef4444' : 'var(--fg3)'}">${t.due_date ? t.due_date.split('-').reverse().join('.') : ''}</div></div>`;
