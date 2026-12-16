@@ -4975,10 +4975,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { type:'cc_intel', grp:'Customer cards', label:'📇 Account intelligence' },
           { type:'cc_activities', grp:'Customer cards', label:'📇 Activities' },
           { type:'mailpreview', grp:'Other', label:'✉️ Mail preview' },
+          { type:'tasklist', grp:'Other', label:'✅ Task list of this step' },
           { type:'signoff',  grp:'Other',  label:'✅ Sign-off' },
           { type:'action',   grp:'Other',  label:'▶ Action button' },
         ];
-        const PLB_ICON = { custcard:'📇', mailpreview:'✉️', orderfield:'▤', calc:'🧮', date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶', task_email:'✉️', task_document:'📄', task_event:'📅', task_inform:'📣', task_approval:'✔️', task_checklist:'☑️', task_comment:'💬' };
+        const PLB_ICON = { tasklist:'✅', custcard:'📇', mailpreview:'✉️', orderfield:'▤', calc:'🧮', date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶', task_email:'✉️', task_document:'📄', task_event:'📅', task_inform:'📣', task_approval:'✔️', task_checklist:'☑️', task_comment:'💬' };
         const PLB_TASKS = { task_email:{name:'E-mail', result:'email'}, task_document:{name:'Document', result:'document'}, task_event:{name:'Calendar entry', result:'calendar'}, task_inform:{name:'Inform person', result:'comment'}, task_approval:{name:'Approval', result:'comment'}, task_checklist:{name:'Checklist', result:'none'}, task_comment:{name:'Comment', result:'comment'} };
         const PLB_COLL = { 'Layout':true, 'Inputs':true, 'Display fields':true, 'Tasks':true, 'Customer cards':true, 'Other':true };
         const PLB_SCOLL = {};
@@ -5075,6 +5076,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const q = s => String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
           const v = b.key ? plbVal(seq, status, b.key) : undefined;
           const id = 'plb_' + seq + '_' + (b.key || Math.random().toString(36).slice(2));
+          if(b.type === 'tasklist') return window.wtTaskListHtml(oIdx, status, seq, b);
           if(PLB_TASKS[b.type]){
             const fk = f => b.key + '__' + f, fv = f => plbVal(seq, status, fk(f));
             const sv = (f, el) => `onchange="plbSet('${q(seq)}','${q(status)}','${q(fk(f))}',${el},false)"`;
@@ -5305,6 +5307,32 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const fid = u.slice(11), nm = t.result_text || 'document';
           return `<a href="#" style="color:var(--accent,#60a5fa)" onclick="event.preventDefault();wtDownload(${oIdx},'${fid}','${String(nm).replace(/'/g,"\\'")}')">📎 ${plbEsc(nm)}</a>`;
         }
+        window.wtTaskListHtml = function(oIdx, status, seq, blk){
+          const id = wtOrder(oIdx); if(!id) return '';
+          const st = wtState(id);
+          if(!st.loaded){ if(!st.loading) wtLoad(id).then(wtRerender); return blk ? '<div class="od-sm-field"><div class="od-sm-value" style="color:var(--fg3)">Loading tasks…</div></div>' : ''; }
+          let blockKeys = {};
+          try { const lay = PLB_CACHE['SP-0' + ((STATUS_SP_IDX[status] || 0) + 1) + '/' + status] || PLB_CACHE[(window._plbStage || 'SP-02') + '/' + status]; if(lay && lay !== 'loading') (lay.sections || []).forEach(sc => (sc.blocks || []).forEach(b => { if(plbIsTaskBlock(b)) blockKeys[status + '.' + b.key] = 1; })); } catch(_){}
+          const list = st.tasks.filter(t => t.status_key === status && !blockKeys[t.template_key]);
+          if(!list.length) return blk ? '<div class="od-sm-field"><div class="od-sm-label">' + plbEsc(blk.label || 'Tasks of this step') + '</div><div class="od-sm-value" style="color:var(--fg3)">No tasks for this step.</div></div>' : '';
+          const q = x => String(x).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+          const today = new Date().toISOString().slice(0, 10);
+          const rows = list.map(t => {
+            const due = t.due_date ? String(t.due_date).slice(0, 10) : '', blocked = t.status === 'blocked', done = t.status === 'done';
+            const late = due && !done && due < today;
+            const badge = done ? '<span style="color:#22c55e">✔ Done</span>' : blocked ? '<span style="color:var(--fg3)">⏸ Waiting</span>' : late ? '<span style="color:#ef4444">● Overdue</span>' : '<span style="color:#f59e0b">● Open</span>';
+            const file = (t.result_type === 'document' && !blocked) ? `<span style="display:inline-flex;align-items:center;gap:8px">${wtFileHtml(t, oIdx)}${done ? '' : `<button class="btn btn-sm" onclick="wtUpload('${t.id}',${oIdx})">${String(t.result_url || '').indexOf('field-file:') === 0 ? 'Replace file' : 'Upload file'}</button>`}</span>` : '';
+            const res = done && !(String(t.result_url || '').indexOf('field-file:') === 0) ? `<span style="color:var(--fg3)">${plbEsc(t.result_text || '')}</span>` : '';
+            return `<div style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;margin:6px 0;background:var(--bg2)"><div style="font-size:12.5px;font-weight:600;margin-bottom:6px">${plbEsc(t.title)}</div><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12px"><span style="min-width:84px">${badge}</span><label style="display:flex;align-items:center;gap:4px;color:var(--fg3)">Assignee <input class="sp02-inline-input" style="width:150px;height:28px;box-sizing:border-box" value="${plbEsc(t.assignee_name || '')}" ${done ? 'disabled' : ''} onchange="wtPatch('${t.id}',{assignee_name:this.value},${oIdx})"></label><label style="display:flex;align-items:center;gap:4px;color:var(--fg3)">Due <input type="date" class="sp02-inline-input" style="width:140px;height:28px;box-sizing:border-box" value="${due}" ${(done || blocked) ? 'disabled' : ''} onchange="wtPatch('${t.id}',{due_date:this.value},${oIdx})"></label>${file}${res}<span style="flex:1"></span>${done ? '' : `<button class="btn btn-primary btn-sm" ${blocked ? 'disabled' : ''} onclick="wtCompleteGeneric('${t.id}',${oIdx})">Complete task</button>`}</div></div>`;
+          }).join('');
+          return `<div class="plb-sec" style="grid-column:1/-1;margin-top:12px"><div style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--fg3);margin-bottom:4px">${plbEsc((blk && blk.label) || 'Tasks of this step')}</div>${rows}</div>`;
+        };
+        window.wtCompleteGeneric = function(taskId, oIdx){
+          const id = wtOrder(oIdx); const t = (wtState(id).tasks.find(x => x.id === taskId)) || {};
+          const body = { status:'done' };
+          if(String(t.result_url || '').indexOf('field-file:') === 0){ body.result_url = t.result_url; body.result_text = t.result_text; }
+          wtPatch(taskId, body, oIdx);
+        };
         function wtCoordHtml(oIdx){
           const id = wtOrder(oIdx); if(!id) return '';
           const st = wtState(id);
@@ -5401,7 +5429,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const _cur = STATUS_SEQUENCE.indexOf((MOCK[oIdx] || {}).status), _me = STATUS_SEQUENCE.indexOf(status);
           const _past = _cur >= 0 && _me >= 0 && _cur > _me;
           const acts = (layout.actions || []).map(a => window.plbActionHtml(a, oIdx, seq, status, _past)).join('');
-          return `<div class="plb-host" data-oidx="${oIdx}" data-seq="${seq}" data-status="${status}">${secs}${acts}</div>`;
+          let _auto = '';
+          try { const _hasTl = (layout.sections || []).some(sc => (sc.blocks || []).some(bb => bb.type === 'tasklist')); if(!_hasTl) _auto = window.wtTaskListHtml(oIdx, status, seq, null); } catch(_){}
+          return `<div class="plb-host" data-oidx="${oIdx}" data-seq="${seq}" data-status="${status}">${secs}${_auto}${acts}</div>`;
         }
         // Starting layout built from the hand-built step view (fields, tasks, advance action)
         // Tasks that carry a status belong to exactly that status; hide/remove them everywhere else
@@ -5853,6 +5883,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(type === 'text') return { type, key:k, label:'New text field', placeholder:'' };
             if(type === 'textarea') return { type, key:k, label:'Notes', placeholder:'' };
             if(type === 'mailpreview') return { type, label:'Mail preview', subject:'Booking confirmed: {customer}', template:'Hello team,\n\nthe booking for {customer} ({training}) was confirmed.\n\n{summaryLine}' };
+            if(type === 'tasklist') return { type, label:'Tasks of this step' };
             if(type === 'orderfield') return { type, label:'New field', source:'customer', format:'text' };
             if(type === 'calc') return { type, label:'Training calculator' };
             if(type === 'date') return { type, key:k, label:'New date' };
