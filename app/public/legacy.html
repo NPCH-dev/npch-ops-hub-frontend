@@ -2437,6 +2437,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <!-- SLA Process Timeline / SP-Stepper -->
           <div id="od-sla-timeline"></div>
           <div class="od-ribbon" id="od-ribbon" style="display:none"></div>
+          <div id="od-sales-stream" style="display:none"></div>
           <!-- Status bar -->
           <div class="od-status-bar" id="od-status-bar"></div>
           <!-- Sub-Status Tabs: ALL possible stati of the viewing SP-Stage (Option B per CLAUDE.md) -->
@@ -4013,6 +4014,24 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <span class="od-rsp-cnt">${done}/${sp.tasks.length}</span>
             </div>`;
           }).join('');
+          renderSalesStream(oIdx, currentSp);
+        }
+
+        // ── Sales stream: SP-01 follow-up (contract, PO, Gate 2) runs in parallel once Coordination has started SP-02 ──
+        function renderSalesStream(oIdx, currentSp){
+          const el = document.getElementById('od-sales-stream'); if(!el) return;
+          const o = MOCK[oIdx];
+          if(!o || !(currentSp > 0) || /CANCEL|LOST/.test(o.status || '')){ el.style.display = 'none'; el.innerHTML = ''; return; }
+          const contractReq = o.contractRequired !== false, poReq = o.poRequired === true;
+          const done = id => !!(getTask(oIdx, 'SP-01', id)?.done);
+          const items = [['Cost breakdown', true, done('t4')], ['Contract signed', contractReq, done('t5')], ['PO received', poReq, done('t6')]].filter(r => r[1]);
+          const ok = items.every(r => r[2]);
+          const chip = r => `<span style="padding:2px 8px;border-radius:10px;font-size:11px;border:1px solid ${r[2] ? 'var(--green,#22c55e)' : '#f59e0b'};color:${r[2] ? 'var(--green,#22c55e)' : '#f59e0b'}">${r[2] ? '✓' : '○'} ${r[0]}</span>`;
+          el.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 14px;border-bottom:1px solid var(--border);background:var(--bg2);font-size:11px;cursor:pointer';
+          el.title = 'Open SP-01';
+          el.onclick = () => { try { viewStepUI(0); } catch(_){} };
+          el.innerHTML = `<span style="font-weight:700;color:var(--fg3);letter-spacing:.04em;text-transform:uppercase;font-size:10px">Sales stream · SP-01</span>` + items.map(chip).join('') +
+            `<span style="margin-left:auto;color:${ok ? 'var(--green,#22c55e)' : '#f59e0b'}">${ok ? 'Gate 2 cleared — SP-03 can start' : 'Gate 2 open — SP-03 stays locked until Sales completes this'}</span>`;
         }
 
         // ── Sub-Status Tabs (below SP-Stepper) ────────────────────────────────
@@ -11411,7 +11430,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(window._costsTarget && _costsEl === window._costsTarget){ _costsEl.querySelectorAll('.cb-confirm-btn,.cb-confirmed-bar').forEach(e => { if(e.parentElement) e.parentElement.remove(); }); if(window.apCalcPreview) window.apCalcPreview(o.id); }
         }
 
-        window.renderCosts = renderCosts; window.MOCK = MOCK; window.plbRender = plbRender;
+        window.renderCosts = renderCosts; window.MOCK = MOCK; window.plbRender = plbRender; window.renderRibbon = renderRibbon;
         window.updateSC = function(oIdx, key, val){
           if(!MOCK[oIdx].simpleCosts) MOCK[oIdx].simpleCosts={};
           const sc = MOCK[oIdx].simpleCosts;
