@@ -195,7 +195,7 @@ function Setup({ k }: { k: string }) {
 }
 
 
-const ENT_VIEWS: [string, string][] = [['overview', 'Dashboard'], ['tasks', 'Tasks'], ['setup', 'Configuration'], ['payables', 'Payables'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX'], ['liquidity', 'Liquidity'], ['pnl', 'Profit & Loss'], ['payments', 'Payments'], ['agent', 'Agents']]
+const ENT_VIEWS: [string, string][] = [['overview', 'Dashboard'], ['tasks', 'Tasks'], ['setup', 'Configuration'], ['payables', 'Payables'], ['receivables', 'Receivables'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX'], ['liquidity', 'Liquidity'], ['pnl', 'Profit & Loss'], ['payments', 'Payments'], ['agent', 'Agents']]
 const rowsOf = <T extends unknown[]>(a: T[], ent: string) => a.filter(r => ent === 'all' || r[0] === ent)
 const curOf = (ent: string) => ent === 'all' ? 'EUR' : CO[ent].cur
 
@@ -482,7 +482,74 @@ function TasksView({ k, viewAs = '' }: { k: string; viewAs?: string }) {
   </>
 }
 
-const MODULE_LABELS: Record<string, string> = { contracts: 'contracts', insurance: 'insurance', hr: 'HR and payroll', opex: 'OPEX', pnl: 'profit and loss', liquidity: 'liquidity', payments: 'payments', payables: 'payables' }
+type Rec = { id: string; company: string; customer?: string; invoice_no?: string; issue_date?: string; due_date?: string; net?: number; vat_rate?: number; gross?: number; currency?: string; status: string; paid_amount?: number; order_ref?: string; owner?: string; drive_url?: string }
+type Cand = { message_id?: string; id?: string; subject?: string; from?: string; date?: string }
+type Sug = { found?: boolean; direction?: string; partner?: string; invoice_no?: string; issue_date?: string; due_date?: string; net?: number; vat_rate?: number; gross?: number; currency?: string; confidence?: number }
+
+// Invoices found in the inbox: suggestion first, booking only after a person confirms.
+function InvoiceInbox({ ent, onBooked }: { ent: string; onBooked: () => void }) {
+  const [c, setC] = useState<Cand[] | null>(null); const [sug, setSug] = useState<Record<string, Sug>>({}); const [msg, setMsg] = useState(''); const [n, setN] = useState(0)
+  useEffect(() => { api<any>('/ch/mails/invoice-candidates?company=' + encodeURIComponent(ent)).then(r => setC(apiRows<Cand>(r))).catch(() => setC(null)) }, [ent, n])
+  if (c === null) return <div className={T.card + ' mb-3'}><b>Invoices in the inbox</b><div className={T.muted + ' mt-1'}>Reading invoices from the inbox is not live yet (ticket BE-173). Until then add them by hand.</div></div>
+  const mid = (x: Cand) => String(x.message_id || x.id)
+  const extract = (x: Cand) => api<Sug>('/ch/mails/' + encodeURIComponent(mid(x)) + '/extract-invoice', { method: 'POST' }).then(r => setSug(v => ({ ...v, [mid(x)]: r }))).catch(e => setMsg((e as Error).message))
+  const accept = (x: Cand) => api('/ch/mails/' + encodeURIComponent(mid(x)) + '/accept-invoice', { method: 'POST', body: JSON.stringify({ ...sug[mid(x)], company: ent }) }).then(() => { setMsg('Booked.'); setN(v => v + 1); onBooked() }).catch(e => setMsg((e as Error).message))
+  return <div className={T.card + ' mb-3'}><b>Invoices found in the inbox</b>{msg && <span className={T.muted + ' ml-2'}>{msg}</span>}
+    <div className="grid gap-2 mt-2">{c.length === 0 && <div className={T.muted}>No invoice mails waiting.</div>}
+      {c.map(x => { const r = sug[mid(x)]; return <div key={mid(x)} className="flex flex-wrap items-center gap-2 border border-f-line rounded-lg p-2">
+        <div className="min-w-0 flex-1"><div className="truncate">{x.subject || '(no subject)'}</div><div className={T.muted}>{x.from}</div>
+          {r && (r.found === false ? <div className={T.muted}>No invoice recognised in this mail.</div> : <div className="text-xs mt-1">{r.direction === 'outgoing' ? 'Receivable' : 'Payable'}: {r.partner} · {r.invoice_no} · due {r.due_date ? de(r.due_date) : '-'} · {r.gross != null ? money(Number(r.gross), r.currency || CO[ent].cur) : '-'}{r.confidence != null ? ' · confidence ' + Math.round(r.confidence * 100) + '%' : ''}</div>)}</div>
+        {!r && <button className={T.btn} onClick={() => void extract(x)}>Read invoice</button>}
+        {r && r.found !== false && <button className={T.primary} onClick={() => void accept(x)}>Confirm and book</button>}</div> })}</div></div>
+}
+
+function ReceivablesView({ ent }: { ent: string }) {
+  const [rows, setRows] = useState<Rec[] | null>(null); const [n, setN] = useState(0); const [st, setSt] = useState('open'); const [q, setQ] = useState('')
+  const [form, setForm] = useState<Partial<Rec> | null>(null); const [msg, setMsg] = useState(''); const cur = CO[ent]?.cur || 'CHF'; const today = todayIso()
+  useEffect(() => { api<any>('/ch/receivables?company=' + encodeURIComponent(ent)).then(r => setRows(apiRows<Rec>(r))).catch(() => setRows(null)) }, [ent, n])
+  const reload = () => setN(x => x + 1)
+  if (rows === null) return <><InvoiceInbox ent={ent} onBooked={reload} /><div className={T.card}><b>Receivables</b><div className={T.muted + ' mt-1'}>Invoices to our customers appear here as soon as the backend ticket BE-172 is live. Open items, due dates and expected payments then feed the liquidity plan.</div></div></>
+  const gross = (r: Rec) => Number(r.gross ?? (r.net != null ? Number(r.net) * (1 + Number(r.vat_rate || 0) / 100) : 0))
+  const left = (r: Rec) => gross(r) - Number(r.paid_amount || 0)
+  const isOpen = (r: Rec) => r.status !== 'paid' && r.status !== 'cancelled'
+  const isLate = (r: Rec) => isOpen(r) && !!r.due_date && r.due_date < today
+  const open = rows.filter(isOpen); const late = rows.filter(isLate)
+  const in14 = open.filter(r => r.due_date && r.due_date >= today && r.due_date <= new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10))
+  const sum = (a: Rec[]) => a.reduce((t, r) => t + left(r), 0)
+  const list = rows.filter(r => (st === 'open' ? isOpen(r) : st === 'overdue' ? isLate(r) : st === 'paid' ? r.status === 'paid' : true) && (!q || [r.customer, r.invoice_no, r.order_ref].join(' ').toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9')))
+  const save = () => {
+    if (!form?.invoice_no?.trim()) { setMsg('Invoice number is required.'); return }
+    const body = { ...form, company: ent, net: form.net === undefined || (form.net as unknown) === '' ? null : Number(form.net), vat_rate: form.vat_rate === undefined || (form.vat_rate as unknown) === '' ? null : Number(form.vat_rate), issue_date: form.issue_date || null, due_date: form.due_date || null }
+    delete (body as any).gross
+    api('/ch/receivables', { method: 'POST', body: JSON.stringify(body) }).then(() => { setForm(null); setMsg(''); reload() }).catch(e => setMsg((e as Error).message))
+  }
+  const pay = (r: Rec) => api('/ch/receivables/' + r.id + '/payment', { method: 'POST', body: JSON.stringify({ amount: left(r), date: today }) }).then(reload).catch(e => setMsg((e as Error).message))
+  const f = (k: keyof Rec, l: string, type = 'text') => <label className="grid gap-1"><span className={T.muted}>{l}</span><input id={'rc-' + ent + '-' + k} autoComplete="off" type={type} value={String((form as any)?.[k] ?? '')} onChange={e => setForm({ ...form, [k]: e.target.value })} className={T.inp} /></label>
+  return <>
+    <div className={T.kpis}>
+      <div className={T.kpi}><b>{money(sum(open), cur)}</b><span>open receivables ({open.length})</span></div>
+      <div className={T.kpi}><b>{money(sum(in14), cur)}</b><span>due in 14 days ({in14.length})</span></div>
+      <div className={T.kpi}><b className={late.length ? T.tone.bad : ''}>{money(sum(late), cur)}</b><span>overdue ({late.length})</span></div></div>
+    <InvoiceInbox ent={ent} onBooked={reload} />
+    <div className={T.card}>
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <input id={'rc-q-' + ent} autoComplete="off" placeholder="Search customer, invoice, order" value={q} onChange={e => setQ(e.target.value)} className={T.inp + ' min-w-[220px] flex-1'} />
+        <select id={'rc-st-' + ent} value={st} onChange={e => setSt(e.target.value)} className={T.inp}><option value="open">Open</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="">All</option></select>
+        <button className={T.primary} onClick={() => { setForm({ currency: cur, vat_rate: 0 }); setMsg('') }}>Add invoice</button></div>
+      {form && <div className="border border-f-line rounded-lg p-3 mb-3 bg-f-bg"><div className="font-semibold mb-2">New receivable</div>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">{f('invoice_no', 'Invoice number')}{f('customer', 'Customer')}{f('order_ref', 'Order')}{f('issue_date', 'Invoice date', 'date')}{f('due_date', 'Due date', 'date')}{f('net', 'Net amount', 'number')}{f('vat_rate', 'VAT in percent', 'number')}{f('currency', 'Currency')}</div>
+        <div className="flex flex-wrap items-center gap-2 mt-2.5"><button className={T.primary} onClick={save}>Save</button><button className={T.btnLg} onClick={() => { setForm(null); setMsg('') }}>Cancel</button>{msg && <span className="text-xs text-f-bad">{msg}</span>}</div></div>}
+      {msg && !form && <div className={T.muted + ' mb-2'}>{msg}</div>}
+      <div className="overflow-x-auto"><table className={T.table}><thead><tr>{['Invoice', 'Customer', 'Order', 'Due', 'Gross', 'Open', 'Status', ''].map((h, i) => <th key={h + i} className={T.th + (i === 4 || i === 5 ? ' ' + T.n : '')}>{h}</th>)}</tr></thead>
+        <tbody>{list.map(r => <tr key={r.id}><td className={T.td}>{r.invoice_no}</td><td className={T.td}>{r.customer || '-'}</td><td className={T.td}>{r.order_ref || '-'}</td><td className={T.td}>{r.due_date ? de(r.due_date) : '-'}</td>
+          <td className={T.td + ' ' + T.n}>{money(gross(r), r.currency || cur)}</td><td className={T.td + ' ' + T.n}>{money(left(r), r.currency || cur)}</td>
+          <td className={T.td}><Pill s={r.status === 'paid' ? 'ok' : isLate(r) ? 'bad' : 'warn'} t={isLate(r) ? 'overdue' : r.status} /></td>
+          <td className={T.td}>{isOpen(r) && <button className={T.btn} onClick={() => void pay(r)}>Mark paid</button>}</td></tr>)}
+          {!list.length && <tr><td className={T.td} colSpan={8}>No invoices for this filter.</td></tr>}</tbody></table></div></div></>
+}
+
+const MODULE_LABELS: Record<string, string> = { contracts: 'contracts', insurance: 'insurance', hr: 'HR and payroll', opex: 'OPEX', pnl: 'profit and loss', liquidity: 'liquidity', payments: 'payments', payables: 'payables', receivables: 'receivables' }
 function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => void }) {
   const c = CO[k]
   const views = ENT_VIEWS
@@ -502,6 +569,7 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
     {v === 'tasks' && <TasksView k={k} viewAs={viewAs} />}
     {v === 'setup' && <Setup k={k} />}
     {v === 'payables' && <SwissAdminHub entity={k} currency={c.cur} view="payables" hideTabs />}
+    {v === 'receivables' && <ReceivablesView ent={k} />}
     {v === 'liquidity' && <SwissAdminHub entity={k} currency={c.cur} view="liquidity" hideTabs />}
     {v === 'payments' && <SwissAdminHub entity={k} currency={c.cur} view="payments" hideTabs />}
     {v === 'agent' && <SwissAdminHub entity={k} currency={c.cur} view="agent" hideTabs />}
