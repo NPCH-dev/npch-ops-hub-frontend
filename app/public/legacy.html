@@ -9040,6 +9040,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function smApprovalState(o){ return (o && o.approval && o.approval.status) || ''; }
         window.advanceOrderStatus = function(oIdx, targetStatus, skipMandatory){
           const _ap = smApprovalState(MOCK[oIdx]);
+          if(_ap === 'sales_pending'){ showToast('Sales must complete the booking details and request approval first.'); return; }
           if(_ap === 'requested'){ showToast('This order candidate is waiting for management approval.'); return; }
           if(_ap === 'rejected'){ showToast('This order candidate was rejected.'); return; }
           if(MOCK[oIdx] && MOCK[oIdx].status === targetStatus){ showToast('Order is already in this status.'); return; }
@@ -9283,6 +9284,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
         function smApprovalBanner(oIdx, o){
           const st = smApprovalState(o); if(!st || st === 'approved') return '';
+          if(st === 'sales_pending') return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(59,130,246,.12);border:1px solid #3b82f6;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>New booking · Sales to complete</strong><span style="color:var(--fg3)">Fill in customer expectations, learning objectives and the other booking details below, then send it to management for approval.</span><span style="margin-left:auto"><button class="btn btn-primary btn-sm" onclick="orderSalesComplete(${oIdx})">Complete booking &amp; request approval</button></span></div>`;
           const who = (o.approval.by || 'sales') + (o.approval.at ? ' · ' + String(o.approval.at).slice(0,10) : '');
           if(st === 'rejected') return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,.12);border:1px solid var(--red);font-size:12px">✗ Order candidate rejected${o.approval.decidedBy ? ' by ' + o.approval.decidedBy : ''}.</div>`;
           const btns = smIsApprover()
@@ -9292,6 +9294,18 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const thread = `<div style="flex-basis:100%;border-top:1px solid rgba(245,158,11,.4);padding-top:6px;margin-top:2px"><div style="color:var(--fg3);margin-bottom:3px">Notes on this approval · saved with the order, not sent to anyone (${msgs.length} message${msgs.length===1?'':'s'})</div><div style="max-height:140px;overflow:auto">${msgs.map(m => `<div style="margin:2px 0"><strong>${smEsc(m.by||'')}</strong> <span style="color:var(--fg3)">${String(m.at||'').slice(0,16).replace('T',' ')}</span> ${smEsc(m.text||'')}</div>`).join('')}</div><div style="display:flex;gap:6px;margin-top:4px"><input id="oa-msg-${oIdx}" placeholder="Answer or add a note…" style="flex:1;height:28px;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px" onkeydown="if(event.key==='Enter')orderApprovalMsg(${oIdx})"><button class="btn btn-ghost btn-sm" onclick="orderApprovalMsg(${oIdx})">Send</button></div></div>`;
           return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(245,158,11,.12);border:1px solid #f59e0b;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>Order candidate · awaiting approval</strong><span style="color:var(--fg3)">requested by ${who}</span>${btns}${window.discoveryHtml(o)}${thread}</div>`;
         }
+        window.orderSalesComplete = async function(oIdx){
+          const o = MOCK[oIdx]; if(!o || !o.id) return;
+          const miss = [['discoveryExpectations','Customer expectations'],['discoveryGoal','Learning objectives']].filter(r => !String(o[r[0]] || '').trim()).map(r => r[1]);
+          if(miss.length){ showToast('Please fill in first: ' + miss.join(', ')); return; }
+          const u = window._currentUser || {};
+          o.approval = Object.assign({}, o.approval, { status:'requested', by: u.name || u.email || 'sales', at: new Date().toISOString(), salesCompletedBy: u.name || u.email || 'sales' });
+          const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
+          try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }); showToast('Sent to management for approval'); }
+          catch(e){ o.approval.status = 'sales_pending'; showToast('Could not save: ' + e.message); }
+          try { window.parent && window.parent.dispatchEvent(new Event('approvals-changed')); } catch(_){}
+          renderStammdaten(oIdx);
+        };
         window.orderApprovalDecide = async function(oIdx, decision){
           const o = MOCK[oIdx]; if(!o || !smIsApprover()) return;
           const u = window._currentUser || {};
