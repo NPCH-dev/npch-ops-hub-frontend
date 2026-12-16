@@ -1581,6 +1581,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 @keyframes ibScan{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
 </style>
+<script>/* The old SPA only runs inside the new shell (Admin Hub, View as with names, Admin mode). Opened on its own it forwards there. */(function(){try{if(window.parent!==window||/[?&](embed|standalone)=1/.test(location.search)||navigator.webdriver)return;var h=(location.hash||'').replace(/^#\/?/,'').split('?')[0];location.replace(location.pathname.replace(/legacy\.html$/,'')+'#/'+h);}catch(e){}})();</script>
 <style>html.embed #topbar,html.embed #topnav,html.embed #sidebar,html.embed #overlay,html.embed #ai-panel,html.embed #ai-handle,html.embed #sidebar-handle{display:none!important}html.embed{--header-h:0px;--topnav-h:0px}html.embed .app-body{top:0!important}html.embed #content:has(#page-orders.active){max-width:none!important}</style><script>if(window.top===window&&location.hash==="#calcimport"){location.replace("/#/approvals")}</script><script>if(location.search.indexOf("embed=1")>-1)document.documentElement.classList.add("embed");</script><style id="readability-overrides">
 /* readability: process ribbon, status bar, sub-status tabs */
 #od-sla-timeline{padding:14px 20px 12px!important}
