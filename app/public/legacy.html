@@ -12121,7 +12121,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 ${field('enqTimezone','Timezone',o.enqTimezone,'select',['Europe/Berlin','Europe/Zurich','Europe/Vienna','UTC'])}
                 ${roFullField('Referer URL',o.refererUrl?`<a href="${o.refererUrl}" target="_blank" style="color:var(--accent)">${o.refererUrl}</a>`:'')}
               </div>
-              ${o.customerComment?`<div class="od-enq-comment-box"><label>Customer Comment</label><div class="od-enq-comment-text">${o.customerComment}</div></div>`:''}
+              ${o.customerComment?`<div class="od-enq-comment-box"><label>Booking comment</label><div class="od-enq-comment-text">${o.customerComment}</div></div>`:''}
             </div>
 
             <!-- Booking Data (from New Booking email) -->
@@ -15837,7 +15837,7 @@ async function loadCockpitBoard() {
         if (vu || am) sc = window.wtScope(wtArr);
         else { const dv = ckVisibleDepts(); sc = wtArr.filter(t => window.wtIsMine(t) || dv.includes(deptOf[t.role] || '')); } }
       const stMap = { open:'not_started', blocked:'blocked', done:'done', in_progress:'in_progress', review:'review' };
-      sc.forEach(t => { CK_TASKS.push({ id:'wt-' + t.id, wt_id:t.id, wt_order:t.order_id, title: t.title, customer: custOf[t.order_id] || '', project: projOf[t.order_id] || '', type:'order', rt: t.result_type || 'none', status: stMap[t.status] || 'not_started', priority: ckPrioFromDue(t.due_date, t.status),
+      sc.forEach(t => { CK_TASKS.push({ id:'wt-' + t.id, wt_id:t.id, wt_order:t.order_id, title: t.title, customer: custOf[t.order_id] || '', project: projOf[t.order_id] || '', type:'order', tpl: t.template_key || '', rt: t.result_type || 'none', status: stMap[t.status] || 'not_started', priority: ckPrioFromDue(t.due_date, t.status),
         assignee: t.assignee_name || '', due_date: t.due_date ? String(t.due_date).slice(0, 10) : '', order_id: custOf[t.order_id] || '', dept: deptOf[t.role] || 'Coordination', phase: t.status_key || '' }); });
     } catch {}
     // Admin Hub tasks (own status flow: assigned / active / done)
@@ -16149,6 +16149,10 @@ window.ckSetStatus = async function(id, status) {
   if (t.wt_id) {
     url = '/work-tasks/' + t.wt_id;
     body = { status: { not_started:'open' }[status] || status };
+    if (status === 'done' && /_finalize$/.test(t.tpl || '')) {
+      const miss = await ckMissingProcessData(t.wt_order, t.phase);
+      if (miss.length) { renderBoard(); showToast('Missing process data: ' + miss.join(', ')); return; }
+    }
     if (status === 'done' && t.rt && t.rt !== 'none') {
       const r = window.prompt('Result of this task (text or link):', '');
       if (!r) { renderBoard(); return; }
@@ -16164,6 +16168,18 @@ window.ckSetStatus = async function(id, status) {
   catch (err) { t.status = prev; renderBoard(); showToast((err && err.message) || 'Could not change the status'); }
 };
 
+// Required fields per step for the closing task "Finalize process data"
+window.ckMissingProcessData = async function(orderId, statusKey) {
+  let o = null; try { o = ((await api('/orders?limit=200')) || []).find(r => r.id === orderId); } catch (e) {}
+  if (!o) return [];
+  const x = o.extra || {}, has = k => { const v = x[k]; return v !== undefined && v !== null && String(v).trim() !== '' && v !== 0; };
+  const need = {
+    BOOKING_RECEIVED: [['customer','Customer'],['keyContact','Key contact'],['training','Training title'],['delivery','Delivery date'],['location','Location'],['participants','Participants'],['amountNum','Amount'],['paymentTerms','Payment terms'],['region','Region']],
+    SALES_CONFIRMED: [['paymentTerms','Payment terms'],['amountNum','Confirmed amount'],['sales','Sales owner']].concat((x.offerFile || x.offerMessageId || x.offerFileId) ? [['offerNumber','Offer number']] : []),
+    HANDOVER_TO_COORDINATION: [['coordinator','Coordinator']]
+  }[statusKey] || [];
+  return need.filter(([k]) => !has(k)).map(([, l]) => l);
+};
 const CK_EXPANDED = new Set();
 window.ckToggleSub = function(id) { if (CK_EXPANDED.has(id)) CK_EXPANDED.delete(id); else CK_EXPANDED.add(id); renderBoard(); };
 window.ckGenSubs = async function(orderId, statusKey) {
@@ -20843,8 +20859,8 @@ function fmtDate(d) {
       <div class="no-section-title">Reference</div>
       <div class="no-fields">
         <div class="no-field full">
-          <label>Customer comment</label>
-          <textarea id="no-f-comment" rows="2" placeholder="Comment from the booking, if any"></textarea>
+          <label>Booking comment (from the person who booked, incl. internal Sales)</label>
+          <textarea id="no-f-comment" rows="2" placeholder="Comment of the person who booked, if any"></textarea>
         </div>
         <div class="no-field full">
           <label>NP Backend Link</label>
