@@ -2510,6 +2510,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         #orders-table tbody tr:last-child td { border-bottom:none; }
         .od-layout.costs-open .od-list { flex:0 0 0 !important; min-width:0 !important; max-width:0 !important; overflow:hidden; padding:0; border:none; opacity:0; transition:flex-basis .22s, opacity .15s; }
         .od-layout.costs-open #od-resize-handle { display:none !important; }
+        #page-orders.od-page-mode > *:not(#od-layout) { display:none !important; }
         .od-layout.page-mode .od-list, .od-layout.page-mode #od-resize-handle { display:none !important; }
         .od-layout.page-mode .od-detail { flex:1 1 100%; max-width:100%; }
         .od-back { display:inline-flex; align-items:center; gap:6px; margin-bottom:8px; padding:4px 10px; border:1px solid var(--border); border-radius:8px; background:var(--bg2); color:var(--fg2); font-size:12px; cursor:pointer; }
@@ -7404,7 +7405,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const layout = document.getElementById('od-layout');
           const detail = document.getElementById('od-detail');
           detail.style.display = 'flex';
-          layout.classList.add('page-mode');
+          layout.classList.add('page-mode'); { const pg = document.getElementById('page-orders'); if(pg) pg.classList.add('od-page-mode'); }
           try { if(!(history.state && history.state.odPage)) history.pushState({ odPage: o.seq }, '', location.href); } catch(e){}
           try { window.scrollTo(0, 0); } catch(e){}
           requestAnimationFrame(()=>{
@@ -7436,7 +7437,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           currentOrderIdx = -1; viewingStepIdx = -1;
           const layout = document.getElementById('od-layout');
           const detail = document.getElementById('od-detail');
-          layout.classList.remove('detail-open'); layout.classList.remove('page-mode');
+          layout.classList.remove('detail-open'); layout.classList.remove('page-mode'); { const pg = document.getElementById('page-orders'); if(pg) pg.classList.remove('od-page-mode'); }
           try { if(history.state && history.state.odPage && !window._odPopping) history.back(); } catch(e){}
           setTimeout(()=>{ detail.style.display='none'; }, 260);
           document.querySelectorAll('#orders-tbody tr').forEach(tr=>tr.classList.remove('selected'));
