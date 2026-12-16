@@ -16908,7 +16908,7 @@ async function ckLoadPerformanceInner() {
   if (vr) roles = [vr];
   else if (vu) {
     // Real roles of the person selected in "View as"; falls back to a guess from their orders
-    try { const ur = await api('/users'); const arr = Array.isArray(ur) ? ur : (ur && (ur.items || ur.users)) || [];
+    try { let ur; try { ur = await api('/admin/users'); } catch (e1) { ur = await api('/users'); } const arr = Array.isArray(ur) ? ur : (ur && (ur.items || ur.users)) || [];
       const f = vu.trim().toLowerCase(); const u = arr.find(x => String(x.full_name || x.name || '').trim().toLowerCase() === f) || arr.find(x => String(x.full_name || x.name || '').trim().toLowerCase().split(' ')[0] === f.split(' ')[0]);
       if (u) roles = (u.roles || []).map(r => String(r.name || r).toLowerCase()).concat(String(u.role || '').toLowerCase().split(/[,\s]+/)).filter((r, i, a) => r && a.indexOf(r) === i);
     } catch (e) {}
@@ -16917,6 +16917,7 @@ async function ckLoadPerformanceInner() {
   else { try { roles = String((window._currentUser && window._currentUser.role) || '').split(',').map(r => r.trim().toLowerCase()).filter(Boolean); } catch (e) {} }
   if (!vu && !vr && roles.includes('admin')) roles = ['sales', 'coordination', 'recruitment', 'finance', 'management', 'admin'];
   if (!roles.length) roles = ['sales'];
+  roles = roles.filter(r => r !== 'admin').concat(roles.filter(r => r === 'admin'));
   const RL = { sales:'Sales', coordination:'Coordination', recruitment:'Recruitment', finance:'Finance', management:'Management', admin:'Admin', hr:'HR', office_management:'Office', pre_sales:'Pre-Sales', mitarbeiter:'Employee' };
   const role = roles.includes(window.ckPerfRole) ? window.ckPerfRole : roles[0];
   const chips = roles.length > 1 ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px">' + roles.map(r => `<button class="ck-type-chip${r === role ? ' on' : ''}" onclick="ckSetPerfRole('${r}')">${RL[r] || r}</button>`).join('') + '</div>' : '';
