@@ -5339,6 +5339,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               this.msg('Could not load layout: ' + ((e && e.message) || 'backend not available yet'));
             }
             if(!PLB.layout.actions) PLB.layout.actions = [];
+            Object.keys(PLB_SCOLL).forEach(k => delete PLB_SCOLL[k]); PLB.layout.sections.forEach((_, i) => { PLB_SCOLL[i] = true; });
             if(PLB.vstate === 'none' && !PLB.loadFailed && !PLB.layout.sections.length && PLB.stage.charAt(0) !== '_'){
               const seeded = plbDefaultLayout(PLB.stage, PLB.status);
               if(seeded){ PLB.layout = seeded; PLB.dirty = true; }
