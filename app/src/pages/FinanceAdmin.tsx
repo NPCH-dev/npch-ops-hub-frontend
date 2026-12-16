@@ -169,7 +169,7 @@ function Setup({ k }: { k: string }) {
         <label className="grid gap-1"><span className={T.muted}>Webhook URL · stored in the backend only, never shown again after saving</span>
           <input id={'cs-' + k + '-scan_webhook_url'} type="password" autoComplete="off" placeholder={hookSet ? 'set, type a new URL to replace it' : 'https://...'} value={val('scan_webhook_url')} onChange={e => set('scan_webhook_url', e.target.value)} className={T.inp} /></label>
       </div></div></div>}
-    {tab === 'company' && <div className={T.grid + ' items-start grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))]'}>
+    {tab === 'company' && <div className="columns-1 gap-3.5 md:columns-2 2xl:columns-3 [&>div]:mb-3.5 [&>div]:break-inside-avoid">
       <div className={T.card}><h3 className={T.h3}>Company data<small className={T.small}>{c.legal}</small></h3><div className="grid gap-2.5">{c.prof.map(r => inp('prof_' + r[0], r[0], r[1].startsWith('to be') ? '' : r[1]))}{live && ['Seat', 'Address', 'Share capital', 'Phone'].map(n => inp('prof_' + n, n))}</div></div>
       <div className={T.card}><h3 className={T.h3}>Mail setup<small className={T.small}>how post and invoices arrive</small></h3><div className="grid gap-2.5">{MAIL_FIELDS.map(f => inp(f[0], f[1], '', f[2]))}{live && inp('sales_mailbox', 'Sales mailbox', '', 'address for sales mail')}
         <div className={T.muted + ' border-t border-f-line pt-2'}>The mail scan webhook is set under Technical setup.</div></div></div>
