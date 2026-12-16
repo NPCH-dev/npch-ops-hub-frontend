@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 
-type Mail = { unread?: boolean; archived?: boolean; archived_at?: string | null; review_state?: string; assigned_to?: string | null }
-type Act = { due?: string | null; owner?: string | null; done?: boolean }
-type Pay = { due?: string | null; status?: string; owner?: string | null }
+type Mail = { id?: string; unread?: boolean; archived?: boolean; archived_at?: string | null; review_state?: string; assigned_to?: string | null }
+type Act = { mail?: string; due?: string | null; owner?: string | null; done?: boolean }
+type Pay = { mail?: string | null; due?: string | null; status?: string; owner?: string | null }
 
 const norm = (v: unknown) => String(v ?? '').trim().toLowerCase()
 const same = (a: unknown, b: unknown) => { const x = norm(a), y = norm(b); return !!x && !!y && (x === y || x.split(/[ @.]/)[0] === y.split(/[ @.]/)[0]) }
@@ -22,10 +22,13 @@ export function useAdminHub(user: { full_name?: string; email?: string; role?: s
     try {
       const [mails, acts, pays] = await Promise.all([api<Mail[]>('/ch/mails'), api<Act[]>('/ch/actions'), api<Pay[]>('/ch/payables')])
       const t = today()
-      next.unread = (Array.isArray(mails) ? mails : []).filter(m => m.unread && !m.archived && !m.archived_at && (all || (m.review_state !== 'draft' && mine(m.assigned_to)))).length
-      const open = (Array.isArray(acts) ? acts : []).filter(a => !a.done && a.due && mine(a.owner))
+      const ml = Array.isArray(mails) ? mails : []
+      // Work only counts once the mail was released to an employee: drafts have no owner yet, nobody is working on them.
+      const released = new Set(ml.filter(m => m.review_state && m.review_state !== 'draft' && !m.archived && !m.archived_at).map(m => String(m.id)))
+      next.unread = ml.filter(m => m.unread && !m.archived && !m.archived_at && (all || (m.review_state !== 'draft' && mine(m.assigned_to)))).length
+      const open = (Array.isArray(acts) ? acts : []).filter(a => !a.done && a.due && a.mail && released.has(String(a.mail)) && mine(a.owner))
       next.active = open.filter(a => (a.due as string) >= t).length
-      next.overdue = open.filter(a => (a.due as string) < t).length + (Array.isArray(pays) ? pays : []).filter(p => p.status !== 'paid' && p.due && (p.due as string) < t && mine(p.owner)).length
+      next.overdue = open.filter(a => (a.due as string) < t).length + (Array.isArray(pays) ? pays : []).filter(p => p.status !== 'paid' && p.due && (p.due as string) < t && (!p.mail || released.has(String(p.mail))) && mine(p.owner)).length
     } catch { /* keep zero */ }
     setC(next)
   }, [user?.email, user?.full_name, user?.role])

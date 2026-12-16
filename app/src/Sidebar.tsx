@@ -41,8 +41,8 @@ export default function Sidebar({ hub = { unread: 0, active: 0, overdue: 0 }, ap
       {i.page === 'finance-admin' && (hub.unread > 0 || hub.active > 0 || hub.overdue > 0) && (
         <span className="ml-auto flex items-center gap-1">
           {hub.unread > 0 && <span className="rounded-full bg-accent px-1.5 py-px text-[10px] font-bold text-accent-fg" title={hub.unread + (hub.unread === 1 ? ' new mail that nobody has opened yet' : ' new mails that nobody has opened yet')}>{hub.unread}</span>}
-          {hub.active > 0 && <span className="rounded-full bg-amber-500 px-1.5 py-px text-[10px] font-bold text-black" title={hub.active + (hub.active === 1 ? ' task is in progress' : ' tasks are in progress') + ' (open, due date not passed)'}>{hub.active}</span>}
-          {hub.overdue > 0 && <span className="rounded-full bg-bad px-1.5 py-px text-[10px] font-bold text-white" title={hub.overdue + ' overdue (open tasks and unpaid payables past their due date)'}>{hub.overdue}</span>}
+          {hub.active > 0 && <span className="rounded-full bg-amber-500 px-1.5 py-px text-[10px] font-bold text-black" title={hub.active + (hub.active === 1 ? ' task is in progress' : ' tasks are in progress') + ' (released to an employee, not done, due date not passed)'}>{hub.active}</span>}
+          {hub.overdue > 0 && <span className="rounded-full bg-bad px-1.5 py-px text-[10px] font-bold text-white" title={hub.overdue + ' overdue (released tasks and unpaid payables past their due date)'}>{hub.overdue}</span>}
         </span>
       )}
       {i.page === 'approvals' && approvals > 0 && <span className="ml-auto rounded-full bg-bad px-1.5 py-px text-[10px] font-bold text-white" title={approvals + (approvals === 1 ? ' approval is waiting for your decision' : ' approvals are waiting for your decision')} aria-label={approvals + ' open approvals'}>{approvals > 99 ? '99+' : approvals}</span>}
