@@ -5152,6 +5152,28 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             <span style="flex:1"></span>
             ${done ? `<span style="color:var(--fg3);height:30px;display:inline-flex;align-items:center">${plbEsc(t.result_url ? 'Result: ' + t.result_url : (t.result_text || ''))}</span>` : `<button class="btn btn-primary btn-sm" style="height:30px" ${blocked ? 'disabled' : ''} onclick="wtDone('${t.id}','${q(seq)}','${q(status)}','${q(b.key)}',${oIdx})">Complete task</button>`}</div>`;
         }
+        // Open order tasks for Today and Cockpit
+        window.wtLoadAll = async function(){ try { const r = await api('/work-tasks?status=open'); return Array.isArray(r) ? r : []; } catch(e){ return null; } };
+        window.wtIsMine = function(t){
+          let me = ''; try { const u = JSON.parse(localStorage.getItem('npch_user') || '{}'); me = (u.full_name || u.username || '').trim().toLowerCase(); } catch(e){}
+          const a = String(t.assignee_name || '').trim().toLowerCase(); if(!me || !a) return false;
+          return a === me || a.split(' ')[0] === me.split(' ')[0];
+        };
+        window.wtListHtml = function(tasks, max){
+          const todayIso = new Date().toISOString().slice(0, 10);
+          const sorted = tasks.slice().sort((x, y) => (window.wtIsMine(y) - window.wtIsMine(x)) || String(x.due_date || '9999').localeCompare(String(y.due_date || '9999')));
+          return sorted.slice(0, max || 50).map(t => {
+            const idx = (window.MOCK || []).findIndex(o => o.id === t.order_id);
+            const o = idx >= 0 ? MOCK[idx] : null;
+            const due = t.due_date ? String(t.due_date).slice(0, 10) : '';
+            const late = due && due < todayIso;
+            const mine = window.wtIsMine(t);
+            return `<div class="mb-prio-item" style="cursor:pointer" onclick="navigate('orders');setTimeout(()=>{ if(${idx} >= 0 && window.showDetail) showDetail(${idx}); }, 120)">
+              <div class="mb-prio-dot ${late ? 'red' : 'blue'}"></div>
+              <div class="mb-prio-body"><div class="mb-prio-name">${plbEsc(t.title)}</div><div class="mb-prio-meta">${plbEsc(o ? o.customer : 'Order')} · ${plbEsc(t.status_key || '')}</div></div>
+              <div style="display:flex;align-items:center;gap:10px;font-size:11px"><span style="color:${mine ? 'var(--accent)' : 'var(--fg3)'}">${plbEsc(mine ? 'You' : (t.assignee_name || 'Unassigned'))}</span><span style="color:${late ? '#ef4444' : 'var(--fg3)'}">${due ? due.split('-').reverse().join('.') : 'no due date'}</span></div></div>`;
+          }).join('');
+        };
         function plbRender(layout, oIdx, seq, status){
           plbHydrate(MOCK[oIdx]);
           layout = plbNormalize(plbPruneTasks(JSON.parse(JSON.stringify(layout)), status));
@@ -16523,6 +16545,16 @@ function loadCockpit() {
   setEl('ck-orders', open);
   setEl('ck-orders-sub', open + ' of ' + orders.length + ' total');
   setEl('ck-tasks', '—');
+  if(window.wtLoadAll) window.wtLoadAll().then(ts => {
+    if(!ts) return;
+    const mine = ts.filter(window.wtIsMine);
+    setEl('ck-tasks', mine.length);
+    const sub = document.getElementById('ck-tasks'); if(sub && sub.nextElementSibling) sub.nextElementSibling.textContent = 'open order tasks · ' + ts.length + ' in the team';
+    let box = document.getElementById('ck-ordertasks');
+    const row = document.getElementById('cockpit-kpi-row');
+    if(!box && row){ box = document.createElement('div'); box.id = 'ck-ordertasks'; box.className = 'card'; box.style.cssText = 'padding:0;margin-bottom:20px'; row.parentNode.insertBefore(box, row.nextSibling); }
+    if(box) box.innerHTML = '<div class="card-header">✅ Order tasks <span style="color:var(--fg3);font-weight:400;font-size:12px">(' + ts.length + ' open)</span></div><div class="card-body" style="padding:0">' + (ts.length ? window.wtListHtml(ts, 12) : '<div style="color:var(--fg3);font-size:12px;padding:12px">No open order tasks</div>') + '</div>';
+  });
   setEl('ck-outstanding', outstanding);
 
   // Upcoming deliveries (next 30 days from MOCK)
@@ -19601,15 +19633,29 @@ async function loadToday() {
     setKpi('today-kpi-questions', summary.question_count  ?? '—');
     setKpi('today-kpi-total',     summary.total_items != null ? summary.total_items : (sections.flatMap(s=>s.items||[]).length || '—'));
 
+    // Order tasks (assignee + due date) from the work-task list
+    let wtHtml = '';
+    try {
+      const wt = window.wtLoadAll ? await window.wtLoadAll() : null;
+      if(wt && wt.length){
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const late = wt.filter(t => t.due_date && String(t.due_date).slice(0, 10) < todayIso).length;
+        const mineN = wt.filter(window.wtIsMine).length;
+        setKpi('today-kpi-overdue', (+summary.overdue_count || 0) + late);
+        setKpi('today-kpi-total', (+(summary.total_items != null ? summary.total_items : sections.flatMap(s=>s.items||[]).length) || 0) + wt.length);
+        wtHtml = `<div class="card" style="margin-bottom:12px"><div class="card-header">✅ Order tasks <span style="color:var(--fg3);font-weight:400;font-size:12px">(${wt.length} open · ${mineN} assigned to you)</span></div><div class="card-body" style="padding:0">${window.wtListHtml(wt, 60)}</div></div>`;
+      }
+    } catch(_){}
+
     if (!sections.length) {
-      sectionsEl.innerHTML = '<div class="card"><div class="card-body"><div class="empty"><div class="empty-icon">✅</div><p>Nothing urgent today — great!</p></div></div></div>';
+      sectionsEl.innerHTML = wtHtml || '<div class="card"><div class="card-body"><div class="empty"><div class="empty-icon">✅</div><p>Nothing urgent today — great!</p></div></div></div>';
       return;
     }
 
     const iconMap = { overdue_invoices:'🔴', pending_approvals:'🟡', open_questions:'🔵', upcoming_trainings:'📅', sprint_items:'🛠', default:'📌' };
     const colorMap = { overdue_invoices:'red', pending_approvals:'yellow', open_questions:'blue', upcoming_trainings:'green', sprint_items:'blue' };
 
-    sectionsEl.innerHTML = sections.map(section => {
+    sectionsEl.innerHTML = wtHtml + sections.map(section => {
       const items = section.items || [];
       if (!items.length) return '';
       const icon = iconMap[section.type] || iconMap.default;
