@@ -5057,7 +5057,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(b.type === 'custcard') return `<div data-custcard="${plbEsc(b.card)}" style="grid-column:1/-1"></div>`;
           if(b.type === 'mailpreview') return `<div class="plb-mailprev" data-oidx="${oIdx}" data-seq="${plbEsc(seq)}" data-status="${plbEsc(status)}" data-b="${plbEsc(JSON.stringify({label:b.label,subject:b.subject,template:b.template}))}">${plbMailHtml(b, seq, status, oIdx)}</div>`;
           if(b.type === 'calc'){
-            const o = MOCK[oIdx] || {}; const c = o.calc; const cur = o.region === 'CH' ? 'CHF' : 'EUR';
+            const o = MOCK[oIdx] || {}; let c = o.calc; const cur = o.region === 'CH' ? 'CHF' : 'EUR';
+            if((!c || !c.items) && o.costBreakdown && typeof o.costBreakdown === 'object'){
+              // No saved calc: derive it from the cost breakdown (unit cost x quantity) and the order value
+              const LB = { trainer:'Trainer', material:'Material', certificate:'Certificate', hardware:'Hardware', catering:'Catering', remoteDesktop:'Remote Desktop', other:'Other' };
+              const its = Object.keys(LB).map(k => { const r = o.costBreakdown[k] || {}; return { name: LB[k], total: (Number(r.unitCost) || 0) * (r.qty == null ? 1 : Number(r.qty) || 0) }; }).filter(it => it.total > 0);
+              const costTotal = its.reduce((a, it) => a + it.total, 0), net = Number(o.amountNum) || 0;
+              if(its.length && net > 0) c = { items: its, quoteNet: net, costTotal: costTotal, margin: net - costTotal, marginPct: (net - costTotal) / net * 100, derived: true };
+            }
             const f = v => Number(v || 0).toLocaleString('de-DE', { style:'currency', currency:cur, maximumFractionDigits:2 });
             if(!c || !c.items) return `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${plbEsc(b.label || 'Sales calculation')}</div><div class="od-sm-value" style="color:var(--fg3)">No sales calculation saved on this order yet. For public bookings it is made in the approval, otherwise from the quote.</div></div>`;
             const pct = Number(c.marginPct) || 0, ok = pct >= 45;
