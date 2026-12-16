@@ -15686,26 +15686,28 @@ function ckUserDept() {
   return MAP[ckUserRole()] || null;
 }
 
+// Departments shown in the filter: only those the person has a role for ("All" is always there); admin mode shows everything
+function ckVisibleDepts() {
+  let roles = [];
+  try {
+    const vr = JSON.parse(localStorage.getItem('npch_view_roles') || '[]'); const v1 = localStorage.getItem('npch_view_role') || ''; const vu = localStorage.getItem('npch_view_as') || '';
+    if (vr.length) roles = vr; else if (v1) roles = [v1];
+    else if (!vu && window.wtAdminOnly && window.wtAdminOnly()) return CK_DEPARTMENTS.slice();
+  } catch (e) {}
+  if (!roles.length) roles = String((window._currentUser && window._currentUser.role) || '').split(',').map(r => r.trim().toLowerCase()).filter(Boolean);
+  const MAP = { sales:'Sales', pre_sales:'Sales', coordination:'Coordination', recruitment:'Recruitment', finance:'Finance', management:'Management' };
+  const set = new Set(roles.map(r => MAP[r]).filter(Boolean));
+  return CK_DEPARTMENTS.filter(d => set.has(d));
+}
+
 function renderDeptSubtabs() {
   const bar = document.getElementById('ck-dept-subtabs');
   if (!bar) return;
-
   if (CK_VIEW !== 'dept') { bar.style.display = 'none'; return; }
-
-  const canAll = ckCanSeeAllDepts();
-  const userDept = ckUserDept();
-
-  // If non-management user: auto-filter to their dept, hide subtabs
-  if (!canAll) {
-    CK_DEPT_FILTER = userDept;
-    bar.style.display = 'none';
-    return;
-  }
-
-  // Management: show all dept tabs
+  const depts = ckVisibleDepts();
+  if (CK_DEPT_FILTER && !depts.includes(CK_DEPT_FILTER)) CK_DEPT_FILTER = null;
   bar.style.display = 'flex';
-  const all = [null, ...CK_DEPARTMENTS]; // null = "All"
-  bar.innerHTML = all.map(d => {
+  bar.innerHTML = [null, ...depts].map(d => {
     const label = d || 'All';
     const active = CK_DEPT_FILTER === d;
     return `<button class="ck-dept-tab${active?' active':''}" onclick="switchDeptFilter(${d ? "'"+d+"'" : 'null'})">${label}</button>`;
@@ -15757,7 +15759,12 @@ async function loadCockpitBoard() {
     const custOf = {}; (ol || []).forEach(r => { custOf[r.id] = r.customer_name || ''; });
     try {
       const wtAll = await api('/work-tasks');
-      const sc = window.wtScope ? window.wtScope(Array.isArray(wtAll) ? wtAll : []) : [];
+      const wtArr = Array.isArray(wtAll) ? wtAll : [];
+      let sc;
+      { let vu = ''; try { vu = localStorage.getItem('npch_view_as') || ''; } catch (e) {}
+        const am = window.wtAdminOnly && window.wtAdminOnly();
+        if (vu || am) sc = window.wtScope(wtArr);
+        else { const dv = ckVisibleDepts(); sc = wtArr.filter(t => window.wtIsMine(t) || dv.includes(deptOf[t.role] || '')); } }
       const stMap = { open:'not_started', blocked:'blocked', done:'done', in_progress:'in_progress', review:'review' };
       sc.forEach(t => { CK_TASKS.push({ id:'wt-' + t.id, wt_id:t.id, wt_order:t.order_id, title: t.title + (custOf[t.order_id] ? ' — ' + custOf[t.order_id] : ''), type:'order', rt: t.result_type || 'none', status: stMap[t.status] || 'not_started', priority:'normal',
         assignee: t.assignee_name || '', due_date: t.due_date ? String(t.due_date).slice(0, 10) : '', order_id: custOf[t.order_id] || '', dept: deptOf[t.role] || 'Coordination', phase: t.status_key || '' }); });
@@ -15776,9 +15783,6 @@ async function loadCockpitBoard() {
     });
   } catch {}
   // Set initial dept filter based on user role
-  if (!ckCanSeeAllDepts()) {
-    CK_DEPT_FILTER = ckUserDept();
-  }
   renderDeptSubtabs();
   renderBoard();
 }
