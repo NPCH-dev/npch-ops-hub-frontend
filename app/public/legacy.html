@@ -5029,6 +5029,20 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           o.handoverDraft = Object.assign({}, o.handoverDraft, { status:'prepared', subject: subj, body: body });
           if(o.id) smFieldChange(oIdx, 'handoverDraft', o.handoverDraft);
         };
+        window.PLB_SEND_HOOK = 'https://hel1-n8n.npch-nobleprog.com/webhook/npch-handover-send-8c1f4a7e2b9d4e60a3d5f7b1c9e2a864';
+        window.plbSendHandover = async function(oIdx){
+          const o = MOCK[oIdx]; const hd = (o && o.handoverDraft) || {};
+          if(hd.status === 'sent'){ return true; }
+          try {
+            const r = await fetch(window.PLB_SEND_HOOK, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + (CONFIG.authToken || '') }, body: JSON.stringify({ seq: o.seq, subject: hd.subject || '', body: hd.body || '' }) });
+            const j = await r.json().catch(() => ({}));
+            if(!r.ok || !j.ok){ showToast('Email was not sent: ' + (j.error || ('HTTP ' + r.status)) + '. The order was not moved.'); return false; }
+            o.handoverDraft = Object.assign({}, hd, { status:'sent', sentAt: new Date().toISOString(), sentTo: j.to });
+            smFieldChange(oIdx, 'handoverDraft', o.handoverDraft);
+            showToast('Handover email sent to ' + j.to + ' (test)');
+            return true;
+          } catch(e){ showToast('Email was not sent: ' + e.message + '. The order was not moved.'); return false; }
+        };
         window.plbGenMail = async function(oIdx, seq, status){
           const o = MOCK[oIdx]; if(!o) return; const st = document.getElementById('gm-st-' + oIdx); const btn = document.getElementById('gm-btn-' + oIdx);
           if(btn) btn.disabled = true; if(st) st.textContent = 'Generating…';
@@ -5458,8 +5472,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             (async () => {
               let dev = true; try { const e = await window.scGet('env', { devMode: true }); dev = !!(e && e.devMode); } catch(_){}
               const hasMail = !!(((MOCK[oIdx] || {}).handoverDraft || {}).body);
-              const mailLine = !hasMail ? 'There is no email draft yet. Generate it above first if Coordination should be notified.' : (dev ? 'Dev mode: the handover email is <strong>not sent</strong>. The draft stays saved on the order.' : 'The handover email is <strong>sent to Coordination</strong>.');
-              sp02Modal('Do you really want to hand over to Coordination?', 'Do you really want to send the handover email and move the order to <strong>Trainer Selection</strong>? ' + labels[path] + '.<br><br>' + mailLine, [ { label:'→ Yes, hand over', primary:true, action:()=>{ smFieldChange(oIdx, 'salesTrack', path); advanceOrderStatus(oIdx, 'TRAINER_SELECTION'); } }, { label:'Cancel', primary:false, action:null } ]);
+              const mailLine = !hasMail ? 'There is no email draft yet. Generate it above first if Coordination should be notified.' : 'Test phase: the handover email is sent <strong>only to christian.hanke@nobleprog.com</strong>, not to Coordination yet.';
+              sp02Modal('Do you really want to hand over to Coordination?', 'Do you really want to send the handover email and move the order to <strong>Trainer Selection</strong>? ' + labels[path] + '.<br><br>' + mailLine, [ { label:'→ Yes, hand over', primary:true, action:async ()=>{ if(hasMail){ const ok = await window.plbSendHandover(oIdx); if(!ok) return; } smFieldChange(oIdx, 'salesTrack', path); advanceOrderStatus(oIdx, 'TRAINER_SELECTION'); } }, { label:'Cancel', primary:false, action:null } ]);
             })();
             return;
           }
