@@ -4992,6 +4992,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           return PLB_CACHE[ck] && PLB_CACHE[ck] !== 'loading' ? PLB_CACHE[ck] : null;
         }
         function plbVal(seq, status, key){
+          if(key.indexOf('order.') === 0){ const _ob = (typeof MOCK !== 'undefined' ? MOCK : []).find(x => x && x.seq === seq); return _ob ? _ob[key.slice(6)] : undefined; }
           let st = status, k = key;
           if(key.indexOf('.') > 0){ st = key.split('.')[0]; k = key.split('.').slice(1).join('.'); }
           let v = getStageData(seq, st)[k];
