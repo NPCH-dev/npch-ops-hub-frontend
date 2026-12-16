@@ -53,9 +53,9 @@ const X = {
   run: 'grid gap-2 py-1.5 border-b border-line text-[13px] grid-cols-1 sm:grid-cols-[110px_70px_1fr]',
   hp: 'relative inline-block',
   link: 'text-accent underline decoration-dotted cursor-help',
-  pop: 'absolute z-50 left-0 top-full mt-1.5 w-[min(560px,86vw)] max-h-[60vh] flex flex-col bg-surface border border-line rounded-lg shadow-[0_10px_30px_rgba(0,0,0,.35)] p-2.5 overflow-hidden',
+  pop: 'absolute z-50 left-0 top-full mt-1.5 w-[min(560px,86vw)] max-h-[min(60vh,520px)] flex flex-col bg-surface border border-line rounded-lg shadow-[0_10px_30px_rgba(0,0,0,.35)] p-2.5 overflow-hidden',
   popHd: 'font-semibold mb-1.5 break-words',
-  popBody: 'overflow-auto whitespace-pre-wrap break-words leading-snug',
+  popBody: 'min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 whitespace-pre-wrap break-words leading-snug',
   pdf: 'w-full h-[56vh] border-0 bg-white rounded',
 }
 
