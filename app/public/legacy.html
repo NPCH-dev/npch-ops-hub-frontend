@@ -19402,7 +19402,6 @@ async function loadApprovals() {
             ${fld('Sales owner', 'sales', x.sales)}
             <div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">Coordinator <span style="color:#ef4444">*</span></label><select id="ap-coord-${r.id}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px"><option value="">— choose coordinator (Coordination) —</option>${coordNames.map(n => `<option value="${escHtml(n)}"${n === (x.coordinator || '') ? ' selected' : ''}>${escHtml(n)}</option>`).join('')}</select></div>
           </div>
-          <div style="margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="apSaveFields('${r.id}')">💾 Save changes</button></div>
           <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
             <div style="font-size:11px;color:var(--fg3);margin-bottom:4px">Open question · confirm offer and payment terms with sales</div>
             <div style="max-height:160px;overflow:auto;font-size:12px;margin-bottom:6px">${msgs.map(m => `<div style="margin:3px 0"><strong>${escHtml(m.by || '')}</strong> <span style="color:var(--fg3)">${String(m.at || '').slice(0,16).replace('T',' ')}</span><br>${escHtml(m.text || '')}</div>`).join('') || '<span style="color:var(--fg3)">No messages yet.</span>'}</div>
@@ -19456,14 +19455,14 @@ async function apGetOrder(id) { const cur = ((await api('/orders?limit=200')) ||
 window.apOfferHover = function(oid, fid, e) {
   smPdfHover(e, async () => { const res = await api('/orders/' + encodeURIComponent(oid) + '/field-files/' + encodeURIComponent(fid), { raw: true }); return new Blob([await res.blob()], { type: 'application/pdf' }); });
 };
-window.apSaveFields = async function(id) {
+window.apSaveFields = async function(id, silent) {
   try {
     const cur = await apGetOrder(id); const g = k => (document.getElementById('ap-' + k + '-' + id) || {}).value;
     const model = g('model'), amt = parseFloat(g('amount'));
     const extra = Object.assign({}, cur.extra || {}, { offerNumber: g('offer') || '', paymentTerms: g('terms') || '', paymentModel: model, prepayment: model === 'prepay', downPaymentPct: model === 'down' ? (parseInt(g('down')) || null) : null, sales: g('sales') || '' });
     if (!isNaN(amt)) { extra.amountNum = amt; extra.amount = amt.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }); }
     await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra }) });
-    showToast('Saved'); loadApprovals();
+    if (!silent) { showToast('Saved'); loadApprovals(); }
   } catch (e) { showToast('Error: ' + e.message); }
 };
 window.apSend = async function(id) {
@@ -19508,6 +19507,7 @@ async function decideOrderCandidate(id, decision, coordOverride) {
   const coordName = decision === 'approved' ? String(coordOverride || (document.getElementById('ap-coord-' + id) || {}).value || '').trim() : '';
   if (decision === 'approved' && !coordName) { showToast('Please choose the coordinator for this order.'); return; }
   try {
+    if (document.getElementById('ap-amount-' + id)) await window.apSaveFields(id, true);
     const cur = await apGetOrder(id);
     const u = window._currentUser || {};
     const x = cur.extra || {};
