@@ -9520,7 +9520,21 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               return wrap(`<div style="padding:12px 14px;border-radius:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35)"><div style="font-size:13px;font-weight:700;color:#fca5a5;margin-bottom:4px">Margin ${pct.toFixed(1)} % is below 45 %</div><div style="font-size:12px;color:var(--fg2);margin-bottom:10px">The booking cannot go to Coordination. It is cancelled and a new opportunity is created for the sales rep you choose.</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="plb-rej-${oIdx}" class="sp02-inline-input" style="min-width:200px">${names}</select><button class="sp02-advance-primary" style="background:#b91c1c" onclick="plbRejectToSales(${oIdx})">Reject booking &amp; assign to Sales</button></div></div>`);
             }
           }
+          if(past && document.body.classList.contains('admin-mode')){
+            return wrap(btn(true, 'This status was already passed') + `<div style="margin-top:8px;text-align:center"><button class="btn btn-sm" style="border-color:#f59e0b;color:#f59e0b" onclick="plbAdminReopen(${oIdx},'${status}')">Admin: set the order back to this status</button></div><div style="margin-top:6px;font-size:11px;color:var(--fg3);text-align:center">This status was already passed. As admin you can reopen it to change data here.</div>`);
+          }
           return wrap(btn(past, 'This status was already passed') + hint);
+        };
+        window.plbAdminReopen = function(oIdx, status){
+          const o = MOCK[oIdx]; if(!o || !o.id) return;
+          const nice = String(status).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+          sp02Modal('Set the order back?', `<div style="font-size:13px">Order <b>${plbEsc(o.seq || '')}</b> goes back from <b>${plbEsc(String(o.status).replace(/_/g, ' '))}</b> to <b>${plbEsc(nice)}</b>. Tasks of the later status stay as they are; tasks of this status are created again if they are missing.</div>`, [
+            { label: 'Cancel' },
+            { label: 'Set back', primary: true, action: async () => {
+              try { await api('/orders/' + encodeURIComponent(o.id), { method:'PATCH', body: JSON.stringify({ status }) }); o.status = status; showToast('Order set back to ' + nice, 'success'); try { renderStammdaten(oIdx); } catch(_){} try { plbRefreshView(); } catch(_){} }
+              catch(e){ showToast('Could not set the status back: ' + ((e && e.message) || e)); return false; }
+            } }
+          ]);
         };
         // who acts: the person selected in "View as", otherwise the logged-in user
         window.plbActor = function(){ let n = ''; try { n = (localStorage.getItem('npch_view_as') || '').trim(); } catch(e){} return n || (window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || ''; };
