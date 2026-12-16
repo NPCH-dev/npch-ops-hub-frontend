@@ -5138,7 +5138,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             await wtLoad(id); showToast('Coordinator set: ' + name); wtRerender();
           } catch(e){ showToast((e && e.message) || 'Could not set the coordinator'); }
         };
-        window.smNames = function(cur){ const n = ['Sarah','Merve','Christian Hanke','Daniel Kablaoui']; if(cur && cur !== '—' && !n.includes(cur)) n.unshift(cur); return n; };
+        window.smUsers = null;
+        window.smLoadUsers = async function(){ if(window.smUsers) return; try { const r = await api('/users'); const arr = Array.isArray(r) ? r : (r.items || r.users || []); window.smUsers = arr.filter(u => u.is_active !== false).map(u => u.full_name || u.name || u.email).filter(Boolean); } catch(e){ window.smUsers = []; } };
+        try { setTimeout(() => window.smLoadUsers(), 2500); } catch(e){}
+        window.smNames = function(cur){ const n = (window.smUsers && window.smUsers.length ? window.smUsers : ['Sarah','Merve','Christian Hanke','Daniel Kablaoui']).slice(); if(cur && cur !== '—' && !n.includes(cur)) n.unshift(cur); return n; };
         window.smPickHtml = function(oIdx, field, cur, style){
           const opts = ['<option value="">—</option>'].concat(window.smNames(cur).map(n => `<option value="${plbEsc(n)}"${n === cur ? ' selected' : ''}>${plbEsc(n)}</option>`)).join('');
           return `<select class="sp02-inline-input" style="${style || 'height:26px;min-width:150px'}" onclick="event.stopPropagation()" onchange="smSetPerson(${oIdx},'${field}',this.value)">${opts}</select>`;
@@ -5157,7 +5160,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const id = wtOrder(oIdx); if(!id) return '';
           const st = wtState(id);
           if(!window.wtAdminOnly()) return `<div style="grid-column:1/-1;display:flex;gap:6px;align-items:baseline;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border);font-size:12px"><span style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Coordinator of this order</span><b>${plbEsc(st.coord || '—')}</b></div>`;
-          return `<div style="grid-column:1/-1;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)"><div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Coordinator of this order</span><input class="sp02-inline-input" style="width:200px;height:30px;box-sizing:border-box" placeholder="Click to choose a coordinator" list="wt-coord-names" value="${plbEsc(st.coord || '')}" onfocus="this.select()" onchange="wtSetCoord(${oIdx},this.value)"><datalist id="wt-coord-names">${['Sarah','Merve','Christian','Daniel'].map(n => `<option value="${n}">`).join('')}</datalist></div><span style="font-size:11px;color:var(--fg3);padding-bottom:7px">New tasks are assigned to this person.</span></div>`;
+          return `<div style="grid-column:1/-1;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)"><div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Coordinator of this order</span><input class="sp02-inline-input" style="width:200px;height:30px;box-sizing:border-box" placeholder="Click to choose a coordinator" list="wt-coord-names" value="${plbEsc(st.coord || '')}" onfocus="this.select()" onchange="wtSetCoord(${oIdx},this.value)"><datalist id="wt-coord-names">${window.smNames('').map(n => `<option value="${plbEsc(n)}">`).join('')}</datalist></div><span style="font-size:11px;color:var(--fg3);padding-bottom:7px">New tasks are assigned to this person.</span></div>`;
         }
         function wtRow(b, oIdx, status, seq){
           const id = wtOrder(oIdx); if(!id) return '';
