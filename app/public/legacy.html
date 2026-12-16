@@ -4936,7 +4936,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { type:'task_checklist', grp:'Tasks', label:'☑️ Checklist' },
           { type:'task_comment', grp:'Tasks', label:'💬 Comment' },
           { type:'orderfield', grp:'Display fields', label:'▤ Order field' },
-          { type:'calc', grp:'Display fields', label:'🧮 Sales calculation' },
+          { type:'calc', grp:'Display fields', label:'🧮 Training calculator' },
           { type:'cc_head', grp:'Customer cards', label:'📇 Customer header' },
           { type:'cc_orders', grp:'Customer cards', label:'📇 Orders' },
           { type:'cc_contacts', grp:'Customer cards', label:'📇 Contacts' },
@@ -5057,19 +5057,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(b.type === 'custcard') return `<div data-custcard="${plbEsc(b.card)}" style="grid-column:1/-1"></div>`;
           if(b.type === 'mailpreview') return `<div class="plb-mailprev" data-oidx="${oIdx}" data-seq="${plbEsc(seq)}" data-status="${plbEsc(status)}" data-b="${plbEsc(JSON.stringify({label:b.label,subject:b.subject,template:b.template}))}">${plbMailHtml(b, seq, status, oIdx)}</div>`;
           if(b.type === 'calc'){
-            const o = MOCK[oIdx] || {}; let c = o.calc; const cur = o.region === 'CH' ? 'CHF' : 'EUR';
-            if((!c || !c.items) && o.costBreakdown && typeof o.costBreakdown === 'object'){
-              // No saved calc: derive it from the cost breakdown (unit cost x quantity) and the order value
-              const LB = { trainer:'Trainer', material:'Material', certificate:'Certificate', hardware:'Hardware', catering:'Catering', remoteDesktop:'Remote Desktop', other:'Other' };
-              const its = Object.keys(LB).map(k => { const r = o.costBreakdown[k] || {}; return { name: LB[k], total: (Number(r.unitCost) || 0) * (r.qty == null ? 1 : Number(r.qty) || 0) }; }).filter(it => it.total > 0);
-              const costTotal = its.reduce((a, it) => a + it.total, 0), net = Number(o.amountNum) || 0;
-              if(its.length && net > 0) c = { items: its, quoteNet: net, costTotal: costTotal, margin: net - costTotal, marginPct: (net - costTotal) / net * 100, derived: true };
-            }
-            const f = v => Number(v || 0).toLocaleString('de-DE', { style:'currency', currency:cur, maximumFractionDigits:2 });
-            if(!c || !c.items) return `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${plbEsc(b.label || 'Sales calculation')}</div><div class="od-sm-value" style="color:var(--fg3)">No sales calculation saved on this order yet. For public bookings it is made in the approval, otherwise from the quote.</div></div>`;
-            const pct = Number(c.marginPct) || 0, ok = pct >= 45;
-            const rows = (c.items || []).map(it => `<tr><td style="padding:3px 0">${plbEsc(it.name || '')}</td><td style="text-align:right;padding:3px 0;font-variant-numeric:tabular-nums">${f(it.total)}</td></tr>`).join('');
-            return `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${plbEsc(b.label || 'Sales calculation')}</div><div class="od-sm-value" style="display:block"><div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px"><div><div style="font-size:10px;color:var(--fg3);text-transform:uppercase">Net price</div><div style="font-weight:700">${f(c.quoteNet)}</div></div><div><div style="font-size:10px;color:var(--fg3);text-transform:uppercase">Direct costs</div><div style="font-weight:700">${f(c.costTotal)}</div></div><div><div style="font-size:10px;color:var(--fg3);text-transform:uppercase">Margin</div><div style="font-weight:700;color:${ok ? '#22c55e' : '#ef4444'}">${f(c.margin)} · ${pct.toFixed(1)} %</div></div><div style="align-self:end;font-size:11px;color:${ok ? '#22c55e' : '#ef4444'}">${ok ? 'meets the 45 % rule' : 'below the 45 % rule'}</div></div><table style="width:100%;font-size:12px;border-collapse:collapse">${rows}</table><div style="font-size:11px;color:var(--fg3);margin-top:6px">Calculated${c.by ? ' by ' + plbEsc(c.by) : ''}${c.at ? ' on ' + plbEsc(String(c.at).slice(0, 10)) : ''}</div></div></div>`;
+            // Training calculator: the standard sales calculation (cost breakdown + revenue planning) embedded as one object
+            const cid = 'plb-calc-' + oIdx + '-' + Math.random().toString(36).slice(2,7);
+            setTimeout(() => { try { const el = document.getElementById(cid); if(!el || !window.renderCosts) return; window._costsTarget = el; window.renderCosts(oIdx); window.plbCalcResult(oIdx, cid); } catch(e){ console.warn('calculator embed failed', e); } }, 0);
+            return `<div style="grid-column:1/-1;margin:6px 0"><div class="od-sm-label" style="margin-bottom:4px">${plbEsc(b.label || 'Training calculator')}</div><div id="${cid}"></div><div style="display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="plbCalcSave(${oIdx},'${cid}')">Save calculation</button><span id="${cid}-res" style="font-size:12px;color:var(--fg3)"></span></div></div>`;
           }
           if(b.type === 'orderfield'){
             const o = MOCK[oIdx] || {};
@@ -5078,6 +5069,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const fmt = b.format || 'text';
             let out;
             if(fmt === 'date_input') return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value"><input type="date" class="od-sm-date-inp" value="${plbEsc(raw||'')}" onchange="smFieldChange(${oIdx},'${q(src[0])}',this.value)"></div></div>`;
+            if(fmt === 'select' && b.editable){
+              const cur = (raw === true) ? 'true' : (raw === false ? 'false' : String(raw == null ? '' : raw));
+              const curB = (typeof (o[src[0]]) === 'boolean') ? String(o[src[0]]) : cur;
+              return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value"><select class="sp02-inline-input" style="width:100%" onchange="smFieldChange(${oIdx},'${q(src[0])}',this.value==='true'?true:this.value==='false'?false:this.value)">${(b.options || []).map(op => `<option value="${plbEsc(op.value)}"${String(op.value) === curB ? ' selected' : ''}>${plbEsc(op.label)}</option>`).join('')}</select></div></div>`;
+            }
+            if(fmt === 'textarea' && b.editable) return `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value"><textarea class="sp02-comment" rows="2" style="width:100%" placeholder="${plbEsc(b.placeholder || '')}" onchange="smFieldChange(${oIdx},'${q(src[0])}',this.value)">${plbEsc(raw || '')}</textarea></div></div>`;
             if(b.editable && fmt === 'text') return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value"><input class="sp02-inline-input" style="width:100%" value="${plbEsc(raw||'')}" onchange="smFieldChange(${oIdx},'${q(src[0])}',this.value)"></div></div>`;
             if(b.editable && fmt === 'currency') return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value"><input type="number" class="sp02-inline-input" style="width:100%" value="${plbEsc(raw||'')}" onchange="smFieldChange(${oIdx},'${q(src[0])}',+this.value)"></div></div>`;
             if(fmt === 'currency') out = raw ? ((o.region==='CH'?'CHF':'€') + ' ' + Number(raw).toLocaleString('de-DE',{maximumFractionDigits:0})) : '—';
@@ -5757,7 +5754,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(type === 'textarea') return { type, key:k, label:'Notes', placeholder:'' };
             if(type === 'mailpreview') return { type, label:'Mail preview', subject:'Booking confirmed: {customer}', template:'Hello team,\n\nthe booking for {customer} ({training}) was confirmed.\n\n{summaryLine}' };
             if(type === 'orderfield') return { type, label:'New field', source:'customer', format:'text' };
-            if(type === 'calc') return { type, label:'Sales calculation' };
+            if(type === 'calc') return { type, label:'Training calculator' };
             if(type === 'date') return { type, key:k, label:'New date' };
             if(type === 'number') return { type, key:k, label:'New number' };
             if(type === 'chips') return { type, key:k, label:'Choice', default:'a', options:[{value:'a',label:'Option A',icon:''},{value:'b',label:'Option B',icon:''}] };
@@ -9320,6 +9317,18 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const thread = `<div style="flex-basis:100%;border-top:1px solid rgba(245,158,11,.4);padding-top:6px;margin-top:2px"><div style="color:var(--fg3);margin-bottom:3px">Notes on this approval · saved with the order, not sent to anyone (${msgs.length} message${msgs.length===1?'':'s'})</div><div style="max-height:140px;overflow:auto">${msgs.map(m => `<div style="margin:2px 0"><strong>${smEsc(m.by||'')}</strong> <span style="color:var(--fg3)">${String(m.at||'').slice(0,16).replace('T',' ')}</span> ${smEsc(m.text||'')}</div>`).join('')}</div><div style="display:flex;gap:6px;margin-top:4px"><input id="oa-msg-${oIdx}" placeholder="Answer or add a note…" style="flex:1;height:28px;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px" onkeydown="if(event.key==='Enter')orderApprovalMsg(${oIdx})"><button class="btn btn-ghost btn-sm" onclick="orderApprovalMsg(${oIdx})">Send</button></div></div>`;
           return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(245,158,11,.12);border:1px solid #f59e0b;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>Order candidate · awaiting approval</strong><span style="color:var(--fg3)">requested by ${who}</span>${btns}${window.discoveryHtml(o)}${thread}</div>`;
         }
+        window.plbCalcResult = function(oIdx, cid){
+          const o = MOCK[oIdx], r = o && o._costResult, el = document.getElementById(cid + '-res'); if(!el) return;
+          if(r && r.quoteNet > 0){ const ok = r.marginPct >= 45; el.innerHTML = `<span style="font-weight:600;color:${ok ? '#22c55e' : '#ef4444'}">Margin ${Number(r.margin).toLocaleString('de-DE',{maximumFractionDigits:0})} (${r.marginPct.toFixed(1)} %)</span> · ${ok ? 'meets the 45 % rule' : 'below 45 %'}`; }
+          else el.textContent = o && o.calc ? 'Saved margin ' + Number(o.calc.marginPct || 0).toFixed(1) + ' %' : 'Enter the contract value to calculate.';
+        };
+        window.plbCalcSave = function(oIdx, cid){
+          const o = MOCK[oIdx], r = o && o._costResult; if(!o || !r || !(r.quoteNet > 0)){ showToast('Enter the contract value first.'); return; }
+          const u = window._currentUser || {};
+          const calc = { manual: true, quoteNet: r.quoteNet, costTotal: r.costTotal, margin: r.margin, marginPct: r.marginPct, items: [{ name: 'Direct costs', total: r.costTotal }], meta: { courseName: o.training || '', locationType: o.location || '', days: o.days || '' }, at: new Date().toISOString(), by: u.name || u.email || 'sales' };
+          window.smFieldChange(oIdx, 'calc', calc);
+          showToast('Calculation saved. Margin ' + r.marginPct.toFixed(1) + ' %'); window.plbCalcResult(oIdx, cid);
+        };
         window.orderSalesComplete = async function(oIdx){
           const o = MOCK[oIdx]; if(!o || !o.id) return;
           const miss = [['discoveryExpectations','Customer expectations'],['discoveryGoal','Learning objectives']].filter(r => !String(o[r[0]] || '').trim()).map(r => r[1]);
