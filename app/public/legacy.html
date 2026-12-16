@@ -10394,6 +10394,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             downPaymentPct: val('no-f-paymodel') === 'down' ? (parseInt(val('no-f-downpct')) || null) : null,
             prepayment:   ['prepay','down'].includes(val('no-f-paymodel')),
             link:         val('no-f-link'),
+            customerComment: val('no-f-comment'),
             po:           false,
           };
           const pb = window._noPickedBooking;
@@ -10413,6 +10414,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(currentOrderIdx===_editingOrderIdx) showDetail(currentOrderIdx);
           } else {
             fields.status = 'BOOKING_RECEIVED';
+            Object.assign(fields, { customerName: fields.customer, trainingTitle: fields.training, deliveryDate: fields.delivery, salesOwner: fields.sales, confirmedAmt: fields.amountNum, trainerName: fields.trainer || '' });
             { const u = window._currentUser || {}; let r = (u.role || '').toLowerCase(); try { const vr = (localStorage.getItem('npch_view_role') || '').toLowerCase(); if(vr) r = vr; else if(localStorage.getItem('npch_view_as')) r = 'sales'; } catch(e){}
               fields.approval = { status: ((r === 'management' || r === 'admin') && !!String(fields.coordinator || '').trim()) ? 'approved' : 'requested', by: u.name || u.email || 'user', at: new Date().toISOString() };
               if(fields.approval.status === 'approved'){ fields.approval.decidedBy = fields.approval.by; fields.approval.decidedAt = fields.approval.at; } }
@@ -15587,7 +15589,8 @@ const CK_STATUS_LABEL = {
 // Each task type has its own status flow (order tasks of the process vs. Admin Hub tasks)
 const CK_TYPES = {
   order: { label:'Order tasks', statuses:['not_started','in_progress','review','blocked','done'] },
-  admin: { label:'Admin tasks', statuses:['assigned','active','done'] }
+  admin: { label:'Admin tasks', statuses:['assigned','active','done'] },
+  process: { label:'Process steps', statuses:['not_started'] }
 };
 let CK_TYPE_FILTER = 'all', CK_F_CUST = '', CK_F_PRIO = '';
 // No priority is stored on the tasks yet, so it is derived from the due date: overdue/today = High, within 3 days = Medium, otherwise Low
@@ -15598,7 +15601,7 @@ function ckPrioFromDue(due, status) {
   return days <= 0 ? 'high' : days <= 3 ? 'medium' : 'low';
 }
 window.ckSetFilter = function(k, v) { if (k === 'cust') CK_F_CUST = v; else CK_F_PRIO = v; renderBoard(); };
-function ckTypeOf(t) { return t && t.type === 'admin' ? 'admin' : 'order'; }
+function ckTypeOf(t) { return t && (t.type === 'admin' || t.type === 'process') ? t.type : 'order'; }
 const CK_PRIO_LABEL  = { low:'Low', medium:'Medium', high:'High', critical:'Critical' };
 const CK_STATUS_ORDER = ['not_started','in_progress','review','done','blocked'];
 
@@ -15845,6 +15848,24 @@ async function loadCockpitBoard() {
       sc2.forEach(t => CK_TASKS.push({ id:'ad-' + t.id, admin_id:t.id, type:'admin', title: t.title, customer: t.company ? String(t.company).toUpperCase() : '', status: aMap[t.status] || t.status || 'assigned', priority: ckPrioFromDue(t.due_date, t.status),
         assignee: t.assignee_name || '', due_date: t.due_date ? String(t.due_date).slice(0, 10) : '', order_id: t.company ? String(t.company).toUpperCase() : '', dept:'Admin Hub', phase: t.module || '' }));
     } catch {}
+    // Process steps: the current step of every open order as a task for whoever owns that step
+    try {
+      const wtHave = new Set(CK_TASKS.filter(t => t.wt_id).map(t => t.wt_order + '|' + t.phase));
+      const salesSteps = ['BOOKING_RECEIVED','SALES_CONFIRMED','HANDOVER_TO_COORDINATION'];
+      const vuP = (() => { try { return localStorage.getItem('npch_view_as') || ''; } catch (e) { return ''; } })();
+      const amP = window.wtAdminOnly && window.wtAdminOnly();
+      const dvP = ckVisibleDepts();
+      (ol || []).filter(r => r.extra && !r.extra.archived && r.status && !/COMPLETED|CANCEL|CLOSED|LOST/.test(r.status) && !(r.extra.approval && r.extra.approval.status === 'requested')).forEach(r => {
+        if (wtHave.has(r.id + '|' + r.status)) return;
+        const x = r.extra || {}; const sk = r.status;
+        const dept = salesSteps.includes(sk) ? 'Sales' : /TRAINER|CANDIDATE|RECRUIT/.test(sk) ? 'Recruitment' : /INVOICE|PAYMENT|PAID|DUNNING/.test(sk) ? 'Finance' : 'Coordination';
+        const assignee = dept === 'Sales' ? (x.sales || '') : dept === 'Coordination' ? (x.coordinator || '') : '';
+        const label = sk.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        const t = { id:'ps-' + r.id, wt_order:r.id, type:'process', title: label, customer: r.customer_name || '', project: projOf[r.id] || '', status:'not_started', priority:'medium', assignee, assignee_name: assignee, due_date:'', order_id: r.customer_name || '', dept, role: dept.toLowerCase(), phase: sk };
+        const mine = window.wtIsMine ? window.wtIsMine(t) : false;
+        if (vuP || amP ? (window.wtScope ? window.wtScope([t]).length : true) : (mine || dvP.includes(dept))) CK_TASKS.push(t);
+      });
+    } catch (e) { console.warn('process tasks', e); }
     (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived).forEach(r => {
       CK_TASKS = CK_TASKS.concat([{ id:'ap-' + r.id, title:'Approval: ' + (r.customer_name || '') + ' — confirm offer & payment terms', status:'not_started', priority:'high', assignee: r.extra.sales || '', due_date:'', order_id: r.extra.bookingRef || r.id, dept:'Sales', phase:'Approval', _approval:true }]);
     });
@@ -15905,7 +15926,7 @@ function renderBoard() {
       + `<select class="ck-status-sel" onchange="ckSetFilter('prio',this.value)"><option value="">All priorities</option>${['critical','high','medium','low'].map(p => `<option value="${p}"${p === CK_F_PRIO ? ' selected' : ''}>${CK_PRIO_LABEL[p]}</option>`).join('')}</select>`;
   }
   const chips = document.getElementById('ck-type-chips');
-  if (chips) chips.innerHTML = [['all','All types'], ['order','Order tasks'], ['admin','Admin tasks']].map(([k, l]) => `<button class="ck-type-chip${CK_TYPE_FILTER === k ? ' on' : ''}" onclick="ckSetType('${k}')">${l}</button>`).join('');
+  if (chips) chips.innerHTML = [['all','All types'], ['process','Process steps'], ['order','Order tasks'], ['admin','Admin tasks']].map(([k, l]) => `<button class="ck-type-chip${CK_TYPE_FILTER === k ? ' on' : ''}" onclick="ckSetType('${k}')">${l}</button>`).join('');
   const fbar = document.getElementById('ck-filter-bar');
   if (CK_MODE === 'table')    { if (fbar) fbar.style.display=''; renderBoardTable(body); }
   else if (CK_MODE === 'kanban') { if (fbar) fbar.style.display=''; renderBoardKanban(body); }
@@ -16058,7 +16079,7 @@ function renderBoardKanban(body) {
   };
 
   let h = '';
-  const types = (CK_TYPE_FILTER === 'all' ? ['order','admin'] : [CK_TYPE_FILTER]).filter(k => CK_TYPE_FILTER !== 'all' || all.some(t => ckTypeOf(t) === k) || k === 'order');
+  const types = (CK_TYPE_FILTER === 'all' ? ['process','order','admin'] : [CK_TYPE_FILTER]).filter(k => CK_TYPE_FILTER !== 'all' || all.some(t => ckTypeOf(t) === k) || k === 'order');
   for (const ty of types) {
   if (types.length > 1) h += `<div class="ck-kanban-type">${CK_TYPES[ty].label}</div>`;
   h += '<div class="ck-kanban" style="margin-bottom:18px">';
@@ -16153,6 +16174,7 @@ function ckDetTab(tab) {
 function openTaskDetail(taskId) {
   if (String(taskId).indexOf('ap-') === 0) { { const rr = (window._currentUser?.role || '').toLowerCase(); if (rr === 'admin' || rr === 'management') { window.apChooseCoordinator(String(taskId).slice(3)); return; } } try { if (document.documentElement.classList.contains('embed') && window.parent !== window) { window.parent.location.hash = '#/approvals'; return; } } catch (e) {} navigate('approvals'); return; }
   const wt = CK_TASKS.find(x => x.id === taskId);
+  if (wt && wt.type === 'process') { window.openOrderById(wt.wt_order); return; }
   if (wt && wt.wt_id) { window.openOrderById(wt.wt_order); return; }
   if (wt && wt.admin_id) { location.hash = '#/swiss-admin'; return; }
   const t = CK_TASKS.find(x => x.id === taskId);
@@ -19520,7 +19542,13 @@ async function decideOrderCandidate(id, decision, coordOverride) {
     await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra }) });
     if (decision === 'approved') {
       try { await api('/order-coordinators/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify({ coordinator_name: coordName }) }); } catch (ec) { console.warn('coordinator not saved', ec); }
-      showToast('Approved · coordinator: ' + coordName);
+      let jumped = false;
+      if (x.offerNumber || x.offerFile || x.offerFileId) {
+        try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); jumped = true; } catch (e1) {
+          try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'SALES_CONFIRMED' }) }); await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); jumped = true; } catch (e2) {}
+        }
+      }
+      showToast('Approved · coordinator: ' + coordName + (jumped ? ' · now at Handover to Coordination' : ''));
     } else showToast('Order rejected');
     loadApprovals();
   } catch (e) { showToast('Error: ' + e.message); }
@@ -20794,6 +20822,10 @@ function fmtDate(d) {
 
       <div class="no-section-title">Reference</div>
       <div class="no-fields">
+        <div class="no-field full">
+          <label>Customer comment</label>
+          <textarea id="no-f-comment" rows="2" placeholder="Comment from the booking, if any"></textarea>
+        </div>
         <div class="no-field full">
           <label>NP Backend Link</label>
           <input id="no-f-link" type="url" placeholder="https://...">
