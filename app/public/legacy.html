@@ -485,7 +485,7 @@ body.admin-mode [data-admin-section] {
 }
 .ck-cal-nav-btn:hover { background: var(--bg2); color: var(--fg); }
 .ck-cal-grid {
-  display: grid; grid-template-columns: repeat(7, 1fr);
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
   border-top: 1px solid var(--border); border-left: 1px solid var(--border);
 }
 .ck-cal-dow {
@@ -494,7 +494,7 @@ body.admin-mode [data-admin-section] {
   background: var(--bg2); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
 }
 .ck-cal-cell {
-  min-height: 90px; padding: 5px; vertical-align: top;
+  min-height: 90px; padding: 5px; vertical-align: top; min-width: 0; overflow: hidden;
   border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
 }
 .ck-cal-cell.today { background: rgba(99,102,241,.05); }
@@ -5170,7 +5170,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(am) return ts;
           return ts.filter(window.wtIsMine);
         };
-        window.wtLoadAll = async function(){ try { const r = await api('/work-tasks?status=open'); return window.wtScope(Array.isArray(r) ? r : []); } catch(e){ return null; } };
+        window.wtLoadAll = async function(){ try { const r = await api('/work-tasks'); return window.wtScope((Array.isArray(r) ? r : []).filter(t => t.status !== 'done')); } catch(e){ return null; } };
         window.wtListHtml = function(tasks, max){
           const todayIso = new Date().toISOString().slice(0, 10);
           const sorted = tasks.slice().sort((x, y) => (window.wtIsMine(y) - window.wtIsMine(x)) || String(x.due_date || '9999').localeCompare(String(y.due_date || '9999')));
@@ -15714,21 +15714,21 @@ async function loadCockpitBoard() {
     CK_TASKS = r?.tasks || r?.items || r?.data || (Array.isArray(r) ? r : []);
     if (!CK_TASKS.length) throw new Error('empty'); // fall through to mock
   } catch {
-    CK_TASKS = CK_MOCK_TASKS; // mock until BE endpoint exists
+    CK_TASKS = []; // real order tasks are added below
   }
   CK_TASKS = CK_TASKS.filter(t => !CK_MOCK_TASKS.some(m => m.id === t.id));
   try {
     const ol = await api('/orders?limit=200');
     const deptOf = { coordination:'Coordination', sales:'Sales', recruitment:'Recruitment', finance:'Finance', management:'Management', admin:'Management' };
-    (ol || []).filter(r => r.extra && !r.extra.archived && r.status && r.status !== 'ORDER_COMPLETED').forEach(r => {
-      const x = r.extra || {}; const done = (x.activities || []).filter(a => a.type === 'task');
-      const tpl = (typeof TASK_TEMPLATES !== 'undefined' ? TASK_TEMPLATES : (window.TASK_TEMPLATES || {}))[r.status] || [];
-      tpl.forEach((t, i) => {
-        const d = done.find(a => a.taskTitle === t.title);
-        if (d && d.done) return;
-        CK_TASKS = CK_TASKS.concat([{ id:'ot-' + r.id + '-' + i, title: t.title + ' — ' + (r.customer_name || ''), status:'not_started', priority: t.mandatory ? 'high' : 'normal', assignee: x.sales || '', due_date: x.delivery || '', order_id: x.bookingRef || x.seq || r.id, dept: deptOf[t.role] || 'General', phase: String(r.status).replace(/_/g, ' ').toLowerCase(), _orderTask:true }]);
-      });
-    });
+    // Real order tasks (assignee, due date, status) from the work-task list, limited by who is looking
+    const custOf = {}; (ol || []).forEach(r => { custOf[r.id] = r.customer_name || ''; });
+    try {
+      const wtAll = await api('/work-tasks');
+      const sc = window.wtScope ? window.wtScope(Array.isArray(wtAll) ? wtAll : []) : [];
+      const stMap = { open:'not_started', blocked:'blocked', done:'done', in_progress:'in_progress', review:'review' };
+      sc.forEach(t => { CK_TASKS.push({ id:'wt-' + t.id, wt_id:t.id, wt_order:t.order_id, title: t.title + (custOf[t.order_id] ? ' — ' + custOf[t.order_id] : ''), status: stMap[t.status] || 'not_started', priority:'normal',
+        assignee: t.assignee_name || '', due_date: t.due_date ? String(t.due_date).slice(0, 10) : '', order_id: custOf[t.order_id] || '', dept: deptOf[t.role] || 'Coordination', phase: t.status_key || '' }); });
+    } catch {}
     (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived).forEach(r => {
       CK_TASKS = CK_TASKS.concat([{ id:'ap-' + r.id, title:'Approval: ' + (r.customer_name || '') + ' — confirm offer & payment terms', status:'not_started', priority:'high', assignee: r.extra.sales || '', due_date:'', order_id: r.extra.bookingRef || r.id, dept:'Sales', phase:'Approval', _approval:true }]);
     });
@@ -15948,7 +15948,7 @@ function renderBoardKanban(body) {
   for (const s of CK_STATUS_ORDER) {
     const cards = all.filter(t => (t.status||'not_started') === s);
     const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colColors[s]};margin-right:5px;flex-shrink:0"></span>`;
-    h += `<div class="ck-kanban-col">
+    h += `<div class="ck-kanban-col" ondragover="event.preventDefault()" ondrop="ckDropTask(event,'${s}')">
       <div class="ck-kanban-col-header">
         <span style="display:flex;align-items:center">${dot}${CK_STATUS_LABEL[s]}</span>
         <span class="ck-k-cnt">${cards.length}</span>
@@ -15960,7 +15960,7 @@ function renderBoardKanban(body) {
       const dueStr = dueD ? dueD.toLocaleDateString('en-DE',{day:'numeric',month:'short'}) : null;
       const overdue = dueD && dueD < now && t.status !== 'done';
       const escId = (t.id||'').replace(/'/g,"\\'");
-      h += `<div class="ck-kanban-card" onclick="openTaskDetail('${escId}')">
+      h += `<div class="ck-kanban-card" draggable="true" ondragstart="ckDragStart(event,'${escId}')" onclick="openTaskDetail('${escId}')" style="cursor:grab">
         <div class="ck-kanban-card-title">${t.title||'Untitled'}</div>
         <div class="ck-kanban-card-meta">
           ${t.priority ? `<span style="display:inline-flex;align-items:center;gap:4px"><span class="ck-prio ${t.priority}"></span>${CK_PRIO_LABEL[t.priority]||t.priority}</span>` : ''}
@@ -15978,6 +15978,20 @@ function renderBoardKanban(body) {
   h += '</div>';
   body.innerHTML = h;
 }
+
+window.ckDragStart = function(e, id) { try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; } catch (_) {} };
+window.ckDropTask = async function(e, status) {
+  e.preventDefault();
+  let id = ''; try { id = e.dataTransfer.getData('text/plain'); } catch (_) {}
+  const t = CK_TASKS.find(x => x.id === id);
+  if (!t || (t.status || 'not_started') === status) return;
+  const prev = t.status; t.status = status; renderBoard();
+  if (t.wt_id) {
+    const be = { not_started:'open', in_progress:'in_progress', review:'review', blocked:'blocked', done:'done' }[status] || 'open';
+    try { await api('/work-tasks/' + t.wt_id, { method:'PATCH', body: JSON.stringify({ status: be }) }); }
+    catch (err) { t.status = prev; renderBoard(); showToast((err && err.message) || 'Could not move the task'); }
+  }
+};
 
 function ckToggleGroup(group) {
   if (CK_COLLAPSED.has(group)) CK_COLLAPSED.delete(group);
