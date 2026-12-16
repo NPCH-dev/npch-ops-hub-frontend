@@ -152,6 +152,7 @@ function MailBodyPop({ mail, sample }: { mail: Mail; sample: boolean }) {
   return <HoverPop className="" onOpen={load} label={<span className={X.link}>Mail content</span>}>
     <div className={X.popHd}>{mail.subject}</div>
     <div className={X.popBody}>{text || msg || 'No mail text stored yet. The mail agent has to upload it first.'}</div>
+    {text && <a className={X.link} href={'data:text/plain;charset=utf-8,' + encodeURIComponent(mail.subject + '\n\n' + text)} download={(mail.subject || 'mail').replace(/[^\w.-]+/g, '_').slice(0, 60) + '.txt'}>Download mail text</a>}
     {full && !full.body_text && <div className={X.ms}>No mail text stored yet. The mail agent has to upload it first.</div>}
   </HoverPop>
 }
@@ -168,7 +169,7 @@ function PdfPop({ mail, name, sample }: { mail: Mail; name: string; sample: bool
       .then(b => { setUrl(URL.createObjectURL(b)); setMsg('') }).catch(e => { started.current = false; setMsg((e as Error).message) })
   }
   return <HoverPop className="" onOpen={load} label={<span className={X.link}>{name}</span>}>
-    {url ? <iframe className={X.pdf} src={url} title={name} /> : <div className={X.popBody}>{sample ? 'Sample mode: the PDF preview appears here once the attachment is stored in the backend.' : (msg || 'Loading…')}</div>}
+    {url ? <><iframe className={X.pdf} src={url} title={name} /><a className={X.link} href={url} download={name}>Download PDF</a></> : <div className={X.popBody}>{sample ? 'Sample mode: the PDF preview appears here once the attachment is stored in the backend.' : (msg || 'Loading…')}</div>}
   </HoverPop>
 }
 
