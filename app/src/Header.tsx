@@ -1,16 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import ViewAsSelect from './ViewAsSelect'
+import type { PendingItem } from './lib/approvals'
 
 const iconBtn = 'relative shrink-0 rounded-lg border-0 bg-transparent p-2 leading-[0] text-fg3 transition-colors hover:bg-page hover:text-fg md:p-[7px]'
 
 const ddItem = 'flex w-full cursor-pointer items-center gap-2.5 rounded-none border-0 bg-transparent px-4 py-2.5 text-left text-[13px] transition-colors hover:bg-surface3 hover:text-fg '
 
-export default function Header({ greeting, isAdmin, adminOn, onAdmin, onMenu, onTheme, onAi, onRefresh, initials, name, email, onSettings, onSignOut }: {
-  greeting: string; isAdmin: boolean; adminOn: boolean
+export default function Header({ pending = [], onPendingOpen = () => {}, greeting, isAdmin, adminOn, onAdmin, onMenu, onTheme, onAi, onRefresh, initials, name, email, onSettings, onSignOut }: {
+  pending?: PendingItem[]; onPendingOpen?: () => void; greeting: string; isAdmin: boolean; adminOn: boolean
   onAdmin: () => void; onMenu: () => void; onTheme: () => void; onAi: () => void; onRefresh: () => void
   initials: string; name: string; email: string; onSettings: () => void; onSignOut: () => void
 }) {
   const [dd, setDd] = useState(false)
+  const [bell, setBell] = useState(false)
+  const bellBox = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!bell) return
+    const close = (e: PointerEvent) => { if (!bellBox.current?.contains(e.target as Node)) setBell(false) }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setBell(false)
+    document.addEventListener('pointerdown', close); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc) }
+  }, [bell])
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!dd) return
@@ -39,10 +49,25 @@ export default function Header({ greeting, isAdmin, adminOn, onAdmin, onMenu, on
         <button type="button" title="Refresh" aria-label="Refresh" onClick={onRefresh} className={iconBtn}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10" /><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>
         </button>
-        <button type="button" title="Notifications" aria-label="Notifications" className={iconBtn}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
-          <span className="absolute right-1 top-1 size-[7px] rounded-full border-2 border-[var(--header-bg)] bg-bad" />
-        </button>
+        <div ref={bellBox} className="relative">
+          <button type="button" title="Notifications" aria-label={'Notifications' + (pending.length ? ' (' + pending.length + ' open)' : '')} aria-expanded={bell} onClick={() => setBell(v => !v)} className={iconBtn}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
+            {pending.length > 0 && <span className="absolute -right-0.5 -top-0.5 flex min-w-[16px] items-center justify-center rounded-full border-2 border-[var(--header-bg)] bg-bad px-[3px] text-[9px] font-bold leading-[12px] text-white">{pending.length > 9 ? '9+' : pending.length}</span>}
+          </button>
+          {bell && (
+            <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-[9999] w-[340px] max-w-[92vw] overflow-hidden rounded-[10px] border border-line bg-surface2 shadow-[0_8px_24px_rgba(0,0,0,.35)]">
+              <div className="border-b border-line px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-fg3">Waiting for you</div>
+              {pending.length === 0 && <div className="px-4 py-5 text-[13px] text-fg3">Nothing is waiting for you.</div>}
+              {pending.slice(0, 8).map(p => (
+                <button key={p.id} type="button" role="menuitem" className={ddItem + 'flex-col !items-start !gap-0.5 border-b border-line text-fg'} onClick={() => { setBell(false); onPendingOpen() }}>
+                  <span className="flex w-full items-center gap-2"><span className="rounded-full bg-amber-500/20 px-2 py-px text-[10px] font-bold uppercase text-amber-500">approval</span><span className="truncate font-semibold">{p.title}</span></span>
+                  {p.sub && <span className="w-full truncate text-[11px] text-fg3">{p.sub}</span>}
+                </button>
+              ))}
+              {pending.length > 0 && <button type="button" role="menuitem" className={ddItem + 'justify-center font-semibold text-accent'} onClick={() => { setBell(false); onPendingOpen() }}>Open approvals ({pending.length})</button>}
+            </div>
+          )}
+        </div>
         <button type="button" title="Toggle light/dark mode" aria-label="Toggle theme" onClick={onTheme} className={iconBtn + ' text-base leading-none'}>🌙</button>
         {isAdmin && (
           <button type="button" title="Admin Mode — reveal edit & permission controls" onClick={onAdmin}

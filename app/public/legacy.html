@@ -14312,6 +14312,7 @@ async function api(path, opts = {}) {
     err.status = res.status;
     throw err;
   }
+  if (opts.method && /^(POST|PATCH|PUT)$/i.test(opts.method) && /^\/(orders|approvals)/.test(path)) { try { clearTimeout(window._apChT); window._apChT = setTimeout(() => { try { window.parent.dispatchEvent(new Event('approvals-changed')); } catch (e) {} }, 800); } catch (e) {} }
   if (opts.raw) return res; // caller handles blobs / empty bodies
   return res.json();
 }

@@ -26,8 +26,8 @@ function useExtraCompanies() {
   return list
 }
 
-export default function Sidebar({ page, showAll, onlyPages, collapsed, mobileOpen, onNavigate, onClose, user }: {
-  page: string; showAll: boolean; onlyPages?: string[] | null; collapsed: boolean; mobileOpen: boolean; onNavigate: () => void; onClose: () => void
+export default function Sidebar({ approvals = 0, page, showAll, onlyPages, collapsed, mobileOpen, onNavigate, onClose, user }: {
+  approvals?: number; page: string; showAll: boolean; onlyPages?: string[] | null; collapsed: boolean; mobileOpen: boolean; onNavigate: () => void; onClose: () => void
   user: { name: string; role: string; initials: string }
 }) {
   const [shut, setShut] = useState<Record<string, boolean>>({})
@@ -36,6 +36,7 @@ export default function Sidebar({ page, showAll, onlyPages, collapsed, mobileOpe
   const link = (i: NavItem, style?: string) => (
     <Link key={i.to} to={i.to} onClick={onNavigate} className={itemCls(i.page === page && !(i.page === 'finance-admin' && /^\/finance-admin\/x-/.test(pathname))) + (style ? ' ' + style : '')}>
       <Icon svg={i.icon} />{i.label}
+      {i.page === 'approvals' && approvals > 0 && <span className="ml-auto rounded-full bg-bad px-1.5 py-px text-[10px] font-bold text-white" aria-label={approvals + ' open approvals'}>{approvals > 99 ? '99+' : approvals}</span>}
     </Link>
   )
   const topVisible = (i: NavItem) => onlyPages ? onlyPages.includes(i.page) : showAll || ['cockpit', 'users', 'settings'].includes(i.page)

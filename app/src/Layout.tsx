@@ -4,6 +4,7 @@ import { useAuth } from './auth'
 import AiPanel from './AiPanel'
 import Header from './Header'
 import Sidebar from './Sidebar'
+import { usePendingApprovals } from './lib/approvals'
 import { getViewAs, pagesFor } from './lib/viewAs'
 
 const isDesktop = () => window.innerWidth > 768
@@ -18,6 +19,7 @@ export default function Layout() {
   const [collapsed, setCollapsed] = useState(() => lsBool('npch_sidebar_collapsed', false))
   const [mobileOpen, setMobileOpen] = useState(false)
   const isAdmin = user?.role === 'admin'
+  const pending = usePendingApprovals(user?.role)
   const name = user?.full_name || user?.email || ''
   const initials = (name || '?').split(/[ @.]/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
   const page = loc.pathname.split('/')[1] || 'today'
@@ -66,6 +68,7 @@ export default function Layout() {
   return (
     <div>
       <Header
+        pending={pending.items} onPendingOpen={() => nav('/approvals')}
         greeting={'Hello, ' + (getViewAs().user ? getViewAs().user.split(/[\s@]/)[0] : getViewAs().role ? ({ admin: 'Sysadmin', pre_sales: 'Pre-Sales', hr: 'Human Resources', mitarbeiter: 'Employee' } as Record<string, string>)[getViewAs().role] || getViewAs().role.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : (user?.full_name || '').split(' ')[0])} isAdmin={isAdmin} adminOn={adminOn} initials={initials} name={user?.full_name || ''} email={user?.email || ''}
         onMenu={() => (isDesktop() ? setCollapsed(v => !v) : setMobileOpen(v => !v))}
         onAdmin={() => setAdminOn(v => { localStorage.setItem('npch_admin_mode', v ? '0' : '1'); return !v })}
@@ -74,7 +77,7 @@ export default function Layout() {
       />
       <div className="fixed inset-x-0 bottom-0 top-[var(--header-h)] flex overflow-hidden">
         <div onClick={() => setMobileOpen(false)} aria-hidden="true" className={'fixed inset-0 z-[89] bg-black/45 transition-opacity duration-200 md:hidden ' + (mobileOpen ? 'opacity-100' : 'pointer-events-none opacity-0')} />
-        <Sidebar page={page} showAll={adminOn && isAdmin && !onlyPages} onlyPages={onlyPages} collapsed={collapsed} mobileOpen={mobileOpen} onNavigate={() => setMobileOpen(false)} onClose={() => (isDesktop() ? setCollapsed(true) : setMobileOpen(false))} user={{ name, role: user?.role || '', initials }} />
+        <Sidebar approvals={pending.count} page={page} showAll={adminOn && isAdmin && !onlyPages} onlyPages={onlyPages} collapsed={collapsed} mobileOpen={mobileOpen} onNavigate={() => setMobileOpen(false)} onClose={() => (isDesktop() ? setCollapsed(true) : setMobileOpen(false))} user={{ name, role: user?.role || '', initials }} />
         {!collapsed && <div className={handle} onPointerDown={e => startDrag(e, 'sidebar')} />}
         <main id="main" className="min-w-0 flex-1 overflow-y-auto has-[iframe]:overflow-hidden">
           <div id="content" className="p-3 pb-8 md:px-4 lg:px-6 lg:pb-12 lg:pt-7 has-[iframe]:h-full has-[iframe]:max-w-none has-[iframe]:!p-0">
