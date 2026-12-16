@@ -616,6 +616,13 @@ body.admin-mode [data-admin-section] {
 .ck-status.review      { background: rgba(245,158,11,.15);  color: #fbbf24; }
 .ck-status.done        { background: rgba(34,197,94,.15);   color: #4ade80; }
 .ck-status.blocked     { background: rgba(239,68,68,.15);   color: #f87171; }
+.ck-status.assigned    { background: rgba(245,158,11,.15);  color: #fbbf24; }
+.ck-status.active      { background: rgba(99,102,241,.15);  color: #818cf8; }
+.ck-status.draft       { background: rgba(100,116,139,.15); color: #94a3b8; }
+.ck-type-chip { font-size:11px; padding:3px 10px; border-radius:12px; border:1px solid var(--border); background:transparent; color:var(--fg3); cursor:pointer; }
+.ck-type-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.ck-status-sel { font-size:11px; padding:2px 4px; border-radius:6px; border:1px solid var(--border); background:var(--bg2); color:var(--fg); max-width:120px; }
+.ck-kanban-type { font-size:12px; font-weight:600; color:var(--fg2); margin:4px 0 8px; }
 
 /* Priority dot */
 .ck-prio { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
@@ -3838,7 +3845,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const dueColor = cls==='overdue' ? '#f87171' : cls==='today' ? '#fbbf24' : 'var(--fg3)';
           return `<span class="step-owner-chip">
             <span class="step-owner-avatar">${name[0]}</span>
-            <span class="step-owner-name">${name}</span>
+            ${(sp.owner === 'coordination' && window.wtAdminOnly && window.wtAdminOnly() && MOCK.indexOf(o) >= 0) ? window.smPickHtml(MOCK.indexOf(o), 'coordinator', (o.coordinator && o.coordinator !== '—') ? o.coordinator : '', 'height:22px;min-width:110px;font-size:11px') : `<span class="step-owner-name">${name}</span>`}
             ${dueStr ? `<span class="step-owner-due" style="color:${dueColor}">· Due ${dueStr}</span>` : ''}
           </span>`;
         }
@@ -5096,6 +5103,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               try { await api('/work-tasks/generate', { method:'POST', body: JSON.stringify({ order_id: id, status_key: status }) }); } catch(e){}
             }
             await wtLoad(id);
+            try { const mo = MOCK[oIdx]; if(mo && st.coord && !mo.coordinator) mo.coordinator = st.coord; } catch(_){}
             for(const t of (isBH ? st.tasks : [])){ if(!t.assignee_name && t.status !== 'done'){ try { await api('/work-tasks/' + t.id, { method:'PATCH', body: JSON.stringify({ assignee_name: st.coord || 'Sarah' }) }); } catch(e){ break; } } }
             await wtLoad(id); wtRerender();
           })();
@@ -5126,13 +5134,30 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             await api('/order-coordinators/' + encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ coordinator_name: name }) });
             const st = wtState(id); await wtLoad(id);
             for(const t of st.tasks){ if(t.role === 'coordination' && !t.assignee_name && t.status !== 'done'){ try { await api('/work-tasks/' + t.id, { method:'PATCH', body: JSON.stringify({ assignee_name: name }) }); } catch(e){} } }
+            try { if(MOCK[oIdx]) MOCK[oIdx].coordinator = name; } catch(_){}
             await wtLoad(id); showToast('Coordinator set: ' + name); wtRerender();
           } catch(e){ showToast((e && e.message) || 'Could not set the coordinator'); }
+        };
+        window.smNames = function(cur){ const n = ['Sarah','Merve','Christian Hanke','Daniel Kablaoui']; if(cur && cur !== '—' && !n.includes(cur)) n.unshift(cur); return n; };
+        window.smPickHtml = function(oIdx, field, cur, style){
+          const opts = ['<option value="">—</option>'].concat(window.smNames(cur).map(n => `<option value="${plbEsc(n)}"${n === cur ? ' selected' : ''}>${plbEsc(n)}</option>`)).join('');
+          return `<select class="sp02-inline-input" style="${style || 'height:26px;min-width:150px'}" onclick="event.stopPropagation()" onchange="smSetPerson(${oIdx},'${field}',this.value)">${opts}</select>`;
+        };
+        window.smSetPerson = async function(oIdx, field, name){
+          const o = MOCK[oIdx]; if(!o) return;
+          if(field === 'coordinator'){ if(name){ await wtSetCoord(oIdx, name); } o.coordinator = name || ''; smFieldChange(oIdx, 'coordinator', name || ''); }
+          else { smFieldChange(oIdx, field, name || ''); showToast('Saved'); }
+        };
+        window.wtAdminOnly = function(){
+          let vu = '', vr = ''; try { vu = localStorage.getItem('npch_view_as') || ''; vr = localStorage.getItem('npch_view_role') || ''; } catch(e){}
+          if(vu || vr) return false;
+          try { return localStorage.getItem('npch_admin_mode') === '1' || document.body.classList.contains('admin-mode'); } catch(e){ return false; }
         };
         function wtCoordHtml(oIdx){
           const id = wtOrder(oIdx); if(!id) return '';
           const st = wtState(id);
-          return `<div style="grid-column:1/-1;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)"><div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Coordinator of this order</span><input class="sp02-inline-input" style="width:200px;height:30px;box-sizing:border-box" placeholder="Name" value="${plbEsc(st.coord || '')}" onchange="wtSetCoord(${oIdx},this.value)"></div><span style="font-size:11px;color:var(--fg3);padding-bottom:7px">New tasks are assigned to this person.</span></div>`;
+          if(!window.wtAdminOnly()) return `<div style="grid-column:1/-1;display:flex;gap:6px;align-items:baseline;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border);font-size:12px"><span style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Coordinator of this order</span><b>${plbEsc(st.coord || '—')}</b></div>`;
+          return `<div style="grid-column:1/-1;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)"><div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Coordinator of this order</span><input class="sp02-inline-input" style="width:200px;height:30px;box-sizing:border-box" placeholder="Click to choose a coordinator" list="wt-coord-names" value="${plbEsc(st.coord || '')}" onfocus="this.select()" onchange="wtSetCoord(${oIdx},this.value)"><datalist id="wt-coord-names">${['Sarah','Merve','Christian','Daniel'].map(n => `<option value="${n}">`).join('')}</datalist></div><span style="font-size:11px;color:var(--fg3);padding-bottom:7px">New tasks are assigned to this person.</span></div>`;
         }
         function wtRow(b, oIdx, status, seq){
           const id = wtOrder(oIdx); if(!id) return '';
@@ -9280,8 +9305,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           </div>`;
           const ordHtml = `<div class="od-sm-grid">
             ${f('Trainer', o.trainer||'—')}
-            ${f('Sales Owner', o.sales)}
-            ${f('Coordinator', o.coordinator)}
+            ${(window.wtAdminOnly && window.wtAdminOnly()) ? `<div class="od-sm-field"><div class="od-sm-label">Sales Owner</div><div class="od-sm-value">${window.smPickHtml(oIdx,'sales',o.sales)}</div></div><div class="od-sm-field"><div class="od-sm-label">Coordinator (Delivery Owner)</div><div class="od-sm-value">${window.smPickHtml(oIdx,'coordinator',o.coordinator)}</div></div>` : f('Sales Owner', o.sales) + f('Coordinator (Delivery Owner)', o.coordinator)}
             ${f('Order Date', o.orderDate)}
             ${reqDateField}
             ${f('Confirmed Del.', o.confirmedDelivery||'—')}
@@ -13290,6 +13314,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="color:var(--fg3)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="search" class="ck-filter-input" id="ck-search" placeholder="Search tasks…" oninput="filterBoard()">
           <span style="font-size:12px;color:var(--fg3)" id="ck-task-count"></span>
+          <span id="ck-type-chips" style="display:inline-flex;gap:6px;margin-left:auto"></span>
         </div>
 
         <!-- Board body — table or kanban rendered here -->
@@ -15509,8 +15534,16 @@ const CK_MOCK_TASKS = [
 
 const CK_STATUS_LABEL = {
   not_started:'Not started', in_progress:'In progress',
-  review:'Review', done:'Done', blocked:'Blocked'
+  review:'Review', done:'Done', blocked:'Blocked',
+  draft:'Draft', assigned:'Assigned', active:'Active'
 };
+// Each task type has its own status flow (order tasks of the process vs. Admin Hub tasks)
+const CK_TYPES = {
+  order: { label:'Order tasks', statuses:['not_started','in_progress','review','blocked','done'] },
+  admin: { label:'Admin tasks', statuses:['assigned','active','done'] }
+};
+let CK_TYPE_FILTER = 'all';
+function ckTypeOf(t) { return t && t.type === 'admin' ? 'admin' : 'order'; }
 const CK_PRIO_LABEL  = { low:'Low', medium:'Medium', high:'High', critical:'Critical' };
 const CK_STATUS_ORDER = ['not_started','in_progress','review','done','blocked'];
 
@@ -15726,8 +15759,17 @@ async function loadCockpitBoard() {
       const wtAll = await api('/work-tasks');
       const sc = window.wtScope ? window.wtScope(Array.isArray(wtAll) ? wtAll : []) : [];
       const stMap = { open:'not_started', blocked:'blocked', done:'done', in_progress:'in_progress', review:'review' };
-      sc.forEach(t => { CK_TASKS.push({ id:'wt-' + t.id, wt_id:t.id, wt_order:t.order_id, title: t.title + (custOf[t.order_id] ? ' — ' + custOf[t.order_id] : ''), status: stMap[t.status] || 'not_started', priority:'normal',
+      sc.forEach(t => { CK_TASKS.push({ id:'wt-' + t.id, wt_id:t.id, wt_order:t.order_id, title: t.title + (custOf[t.order_id] ? ' — ' + custOf[t.order_id] : ''), type:'order', rt: t.result_type || 'none', status: stMap[t.status] || 'not_started', priority:'normal',
         assignee: t.assignee_name || '', due_date: t.due_date ? String(t.due_date).slice(0, 10) : '', order_id: custOf[t.order_id] || '', dept: deptOf[t.role] || 'Coordination', phase: t.status_key || '' }); });
+    } catch {}
+    // Admin Hub tasks (own status flow: assigned / active / done)
+    try {
+      const at = await api('/admin-tasks');
+      const list = (Array.isArray(at) ? at : (at && (at.tasks || at.items)) || []).filter(t => t.status !== 'draft').map(t => Object.assign({}, t, { role: t.module === 'finance' ? 'finance' : 'office_management' }));
+      const sc2 = window.wtScope ? window.wtScope(list) : list;
+      const aMap = { open:'assigned', in_progress:'active' };
+      sc2.forEach(t => CK_TASKS.push({ id:'ad-' + t.id, admin_id:t.id, type:'admin', title: t.title + (t.company ? ' — ' + String(t.company).toUpperCase() : ''), status: aMap[t.status] || t.status || 'assigned', priority:'normal',
+        assignee: t.assignee_name || '', due_date: t.due_date ? String(t.due_date).slice(0, 10) : '', order_id: t.company ? String(t.company).toUpperCase() : '', dept:'Admin Hub', phase: t.module || '' }));
     } catch {}
     (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived).forEach(r => {
       CK_TASKS = CK_TASKS.concat([{ id:'ap-' + r.id, title:'Approval: ' + (r.customer_name || '') + ' — confirm offer & payment terms', status:'not_started', priority:'high', assignee: r.extra.sales || '', due_date:'', order_id: r.extra.bookingRef || r.id, dept:'Sales', phase:'Approval', _approval:true }]);
@@ -15743,6 +15785,7 @@ async function loadCockpitBoard() {
 
 function ckGetGrouped() {
   let tasks = CK_TASKS;
+  if (CK_TYPE_FILTER !== 'all') tasks = tasks.filter(t => ckTypeOf(t) === CK_TYPE_FILTER);
   if (CK_SEARCH) tasks = tasks.filter(t => (t.title||'').toLowerCase().includes(CK_SEARCH)
     || (t.assignee||'').toLowerCase().includes(CK_SEARCH)
     || (t.order_id||'').toLowerCase().includes(CK_SEARCH));
@@ -15792,9 +15835,12 @@ function ckPrioCell(p) {
 let CK_CAL_YEAR  = new Date().getFullYear();
 let CK_CAL_MONTH = new Date().getMonth(); // 0-based
 
+window.ckSetType = function(k) { CK_TYPE_FILTER = k; renderBoard(); };
 function renderBoard() {
   const body = document.getElementById('ck-board-body');
   if (!body) return;
+  const chips = document.getElementById('ck-type-chips');
+  if (chips) chips.innerHTML = [['all','All types'], ['order','Order tasks'], ['admin','Admin tasks']].map(([k, l]) => `<button class="ck-type-chip${CK_TYPE_FILTER === k ? ' on' : ''}" onclick="ckSetType('${k}')">${l}</button>`).join('');
   const fbar = document.getElementById('ck-filter-bar');
   if (CK_MODE === 'table')    { if (fbar) fbar.style.display=''; renderBoardTable(body); }
   else if (CK_MODE === 'kanban') { if (fbar) fbar.style.display=''; renderBoardKanban(body); }
@@ -15915,7 +15961,7 @@ function renderBoardTable(body) {
         h += `<tr class="ck-item-row" onclick="openTaskDetail('${escId}')">
           <td><input type="checkbox" onclick="event.stopPropagation()" style="accent-color:var(--accent)"></td>
           <td style="color:var(--fg);font-weight:500">${t.title||'Untitled'}</td>
-          <td>${ckStatusPill(t.status)}</td>
+          <td onclick="event.stopPropagation()"><select class="ck-status-sel" onchange="ckSetStatus('${escId}', this.value)">${CK_TYPES[ckTypeOf(t)].statuses.map(x => `<option value="${x}"${x === t.status ? ' selected' : ''}>${CK_STATUS_LABEL[x]}</option>`).join('')}</select></td>
           <td style="color:var(--fg3);font-size:12px">${t.assignee||'—'}</td>
           <td style="color:${overdue?'#ef4444':'var(--fg3)'};font-size:12px${overdue?';font-weight:600':''}">${dueStr}</td>
           <td style="font-size:12px">${ckPrioCell(t.priority)}</td>
@@ -15940,15 +15986,19 @@ function renderBoardKanban(body) {
   if (cnt) cnt.textContent = all.length + ' task' + (all.length!==1?'s':'');
 
   const colColors = {
-    not_started:'#94a3b8', in_progress:'#818cf8',
+    not_started:'#94a3b8', in_progress:'#818cf8', assigned:'#fbbf24', active:'#818cf8',
     review:'#fbbf24', done:'#4ade80', blocked:'#f87171'
   };
 
-  let h = '<div class="ck-kanban">';
-  for (const s of CK_STATUS_ORDER) {
-    const cards = all.filter(t => (t.status||'not_started') === s);
+  let h = '';
+  const types = (CK_TYPE_FILTER === 'all' ? ['order','admin'] : [CK_TYPE_FILTER]).filter(k => CK_TYPE_FILTER !== 'all' || all.some(t => ckTypeOf(t) === k) || k === 'order');
+  for (const ty of types) {
+  if (types.length > 1) h += `<div class="ck-kanban-type">${CK_TYPES[ty].label}</div>`;
+  h += '<div class="ck-kanban" style="margin-bottom:18px">';
+  for (const s of CK_TYPES[ty].statuses) {
+    const cards = all.filter(t => ckTypeOf(t) === ty && (t.status||'not_started') === s);
     const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colColors[s]};margin-right:5px;flex-shrink:0"></span>`;
-    h += `<div class="ck-kanban-col" ondragover="event.preventDefault()" ondrop="ckDropTask(event,'${s}')">
+    h += `<div class="ck-kanban-col" ondragover="event.preventDefault()" ondrop="ckDropTask(event,'${s}','${ty}')">
       <div class="ck-kanban-col-header">
         <span style="display:flex;align-items:center">${dot}${CK_STATUS_LABEL[s]}</span>
         <span class="ck-k-cnt">${cards.length}</span>
@@ -15976,21 +16026,39 @@ function renderBoardKanban(body) {
     </button></div>`;
   }
   h += '</div>';
+  }
   body.innerHTML = h;
 }
 
 window.ckDragStart = function(e, id) { try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; } catch (_) {} };
-window.ckDropTask = async function(e, status) {
+window.ckDropTask = function(e, status, type) {
   e.preventDefault();
   let id = ''; try { id = e.dataTransfer.getData('text/plain'); } catch (_) {}
   const t = CK_TASKS.find(x => x.id === id);
-  if (!t || (t.status || 'not_started') === status) return;
-  const prev = t.status; t.status = status; renderBoard();
+  if (!t) return;
+  if (ckTypeOf(t) !== type) { showToast('"' + CK_STATUS_LABEL[status] + '" does not exist for ' + CK_TYPES[ckTypeOf(t)].label.toLowerCase()); return; }
+  window.ckSetStatus(id, status);
+};
+window.ckSetStatus = async function(id, status) {
+  const t = CK_TASKS.find(x => x.id === id);
+  if (!t || (t.status || 'not_started') === status) { renderBoard(); return; }
+  const prev = t.status; let body = null, url = '';
   if (t.wt_id) {
-    const be = { not_started:'open', in_progress:'in_progress', review:'review', blocked:'blocked', done:'done' }[status] || 'open';
-    try { await api('/work-tasks/' + t.wt_id, { method:'PATCH', body: JSON.stringify({ status: be }) }); }
-    catch (err) { t.status = prev; renderBoard(); showToast((err && err.message) || 'Could not move the task'); }
+    url = '/work-tasks/' + t.wt_id;
+    body = { status: { not_started:'open' }[status] || status };
+    if (status === 'done' && t.rt && t.rt !== 'none') {
+      const r = window.prompt('Result of this task (text or link):', '');
+      if (!r) { renderBoard(); return; }
+      body[/^https?:/i.test(r) ? 'result_url' : 'result_text'] = r;
+    }
+  } else if (t.admin_id) {
+    url = '/admin-tasks/' + t.admin_id;
+    body = { status: { assigned:'open', active:'in_progress' }[status] || status };
   }
+  t.status = status; renderBoard();
+  if (!body) return;
+  try { await api(url, { method:'PATCH', body: JSON.stringify(body) }); }
+  catch (err) { t.status = prev; renderBoard(); showToast((err && err.message) || 'Could not change the status'); }
 };
 
 function ckToggleGroup(group) {
@@ -16016,6 +16084,9 @@ function ckDetTab(tab) {
 /* ── Task Detail — open / close ──────────────────────────────────────────── */
 function openTaskDetail(taskId) {
   if (String(taskId).indexOf('ap-') === 0) { navigate('approvals'); return; }
+  const wt = CK_TASKS.find(x => x.id === taskId);
+  if (wt && wt.wt_id) { const ix = (window.MOCK || []).findIndex(o => o.id === wt.wt_order); navigate('orders'); setTimeout(() => { if (ix >= 0 && window.showDetail) showDetail(ix); }, 120); return; }
+  if (wt && wt.admin_id) { location.hash = '#/swiss-admin'; return; }
   const t = CK_TASKS.find(x => x.id === taskId);
   if (!t) return;
   CK_DETAIL_TASK_ID = taskId;
