@@ -233,7 +233,10 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
   }
 
   const openActs = (id: string) => acts.some(a => a.mail === id && !a.done)
-  const list = mails.filter(m => filter === 'all' || (filter === 'todo' && openActs(m.id)) || (filter === 'invoice' && m.cat === 'invoice') || (filter === 'authority' && ['authority', 'registration'].includes(m.cat)) || (filter === 'scam' && m.cat === 'suspicious'))
+  // Mail status: unread (not confirmed as read) -> unassigned (read, not released) -> assigned (released) -> done (action items decided)
+  const statusOf = (m: Mail) => { const r = revOf(m); if (m.review_state === 'draft') return r.read ? 'unassigned' : 'unread'; if ((m.review_state || 'assigned') === 'assigned') return r.dec ? 'done' : 'assigned'; return m.review_state as string }
+  const MSTAT: Record<string, [string, string]> = { unread: ['Unread', 'warn'], unassigned: ['Unassigned', 'warn'], assigned: ['Assigned', 'info'], done: ['Done', 'good'] }
+  const list = mails.filter(m => filter === 'all' || (filter.startsWith('st:') && statusOf(m) === filter.slice(3)) || (filter === 'todo' && openActs(m.id)) || (filter === 'invoice' && m.cat === 'invoice') || (filter === 'authority' && ['authority', 'registration'].includes(m.cat)) || (filter === 'scam' && m.cat === 'suspicious'))
   const cur = mails.find(m => m.id === sel)
   const curPay = cur?.payable ? pays.find(p => p.id === cur.payable) : null
   const unread = mails.filter(m => { const r = revOf(m); return !r.read || !r.dec }).length
@@ -277,12 +280,13 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
 
       {view === 'inbox' && <div className={X.inbox}>
         <div className={X.col}>
+          <div className={X.filters}>{(['unread', 'unassigned', 'assigned', 'done'] as const).map(k => <button key={k} className={X.filt(filter === 'st:' + k)} onClick={() => setFilter('st:' + k)}>{MSTAT[k][0]} ({mails.filter(m => statusOf(m) === k).length})</button>)}</div>
           <div className={X.filters}>{[['all', 'All'], ['todo', 'Needs action'], ['invoice', 'Invoices'], ['authority', 'Authorities'], ['scam', 'Suspicious']].map(([k, l]) => <button key={k} className={X.filt(filter === k)} onClick={() => setFilter(k)}>{l}</button>)}</div>
           <div className={X.ms}>{list.length} of {mails.length}</div>
           {list.map(m => <button key={m.id} className={X.mail(m.id === sel)} onClick={() => pick(m.id)}>
             <div className={X.l1}><span>{m.from}</span><span className={X.muted}>{fmtS(m.received)}</span></div>
             <div className={X.subj + (m.unread ? ' font-semibold' : '')}>{m.subject}</div>
-            <div>{m.review_state === 'draft' && <Chip k="warn">Draft</Chip>} <Chip k={CATS[m.cat]?.[1]}>{CATS[m.cat]?.[0] ?? m.cat}</Chip> <span className={X.ms}>{m.via}</span></div>
+            <div>{MSTAT[statusOf(m)] && <Chip k={MSTAT[statusOf(m)][1]}>{MSTAT[statusOf(m)][0]}</Chip>} <Chip k={CATS[m.cat]?.[1]}>{CATS[m.cat]?.[0] ?? m.cat}</Chip> <span className={X.ms}>{m.via}</span></div>
           </button>)}
           {!list.length && <div className={X.muted}>Nothing in this filter.</div>}
         </div>
