@@ -5097,6 +5097,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             return `<div style="grid-column:1/-1;margin:6px 0"><div class="od-sm-label" style="margin-bottom:4px">${plbEsc(b.label || 'Training calculator')}</div><div id="${cid}"></div><div style="display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="plbCalcSave(${oIdx},'${cid}')">Save calculation</button><span id="${cid}-res" style="font-size:12px;color:var(--fg3)"></span></div></div>`;
           }
           if(b.type === 'orderfield'){
+            if(b.required && !/\*$/.test(String(b.label || ''))) b = Object.assign({}, b, { label: String(b.label || '') + ' *' });
             const o = MOCK[oIdx] || {};
             const src = String(b.source || '').split('|');
             let raw; for(const k of src){ if(o[k] != null && o[k] !== '') { raw = o[k]; break; } }
@@ -5456,9 +5457,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const lay = PLB_CACHE['SP-0' + (gi + 1) + '/' + status] || PLB_CACHE[(window._plbStage || 'SP-02') + '/' + status];
             const missing = [];
             if(lay && lay !== 'loading') (lay.sections || []).forEach(sec => (sec.blocks || []).forEach(b => {
-              if(!b.required || !b.key || !plbCond(b.show_if, seq, status)) return;
-              const v = plbVal(seq, status, b.key);
-              if(v == null || v === '' || v === false) missing.push(b.label || b.key);
+              if(!b.required || !plbCond(b.show_if, seq, status)) return;
+              let v;
+              if(b.type === 'orderfield'){ const ob = MOCK[oIdx] || {}; for(const k of String(b.source || '').split('|')){ if(ob[k] != null && ob[k] !== ''){ v = ob[k]; break; } } }
+              else if(b.key) v = plbVal(seq, status, b.key); else return;
+              if(v == null || v === '' || v === false || (b.type === 'orderfield' && (b.format === 'currency') && !(Number(v) > 0))) missing.push(b.label || b.key || b.source);
             }));
             if(missing.length){
               sp02Modal('Missing required items', `<div style="font-size:13px;color:var(--fg2);margin-bottom:10px">Please complete before advancing:</div><ul style="margin:0;padding-left:18px;font-size:12px;color:#fca5a5">${missing.map(m=>`<li>${plbEsc(m)}</li>`).join('')}</ul>`, [{ label:'OK', primary:true, action:null }]);
@@ -5699,6 +5702,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 const label = b.label || b.text || b.description || (b.type === 'signoff' ? 'Sign-off' : b.type);
                 const blkHtml = `<div class="plb-blk${bs?' sel':''}" draggable="true" ondragstart="plb.dragBlock(${si},${bi})" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},${bi},${ecols > 1 ? Math.min(ecols, Math.max(1, +b.col || (bi % ecols) + 1)) : 0})" onclick="plb.select('block',${si},${bi})">
                   <span>⠿</span><span>${PLB_ICON[b.type]||'?'}</span><span style="flex:1">${plbEsc(label)}</span><span class="plb-meta">${plbEsc(b.key||'')}${plbEsc(cond)}</span>
+                  ${['orderfield','text','textarea','date','number','chips','checkbox'].includes(b.type) ? `<button class="plb-ic" onclick="event.stopPropagation();plb.toggleReq(${si},${bi})" title="${b.required ? 'Mandatory: must be filled before the order can move on (click to make optional)' : 'Optional (click to make mandatory)'}" style="font-weight:700;${b.required ? 'color:#ef4444' : 'opacity:.55'}">${b.required ? '* mandatory' : '*'}</button>` : ''}
                   <button class="plb-ic" onclick="event.stopPropagation();plb.delBlock(${si},${bi})" title="Delete">🗑</button></div>`;
                 if(ecols > 1){ const cc = Math.min(ecols, Math.max(1, +b.col || (bi % ecols) + 1)); const ph = '@@COL' + si + '_' + cc + '@@'; html = html.split(ph).join(blkHtml + ph); } else html += blkHtml;
               });
@@ -5735,6 +5739,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               if(t === 'mailpreview') h += F('Subject', inp('subject', o.subject)) + F('Mail text ({customer}, {training}, {value}, {summaryLine}, {reviewComment} …)', `<textarea rows="8" oninput="plb.set('template',this.value)">${plbEsc(o.template||'')}</textarea>`);
               if(t === 'orderfield') h += `<label class="ffb-p-chk"><input type="checkbox" ${o.editable?'checked':''} onchange="plb.set('editable',this.checked)"> Editable (text / amount)</label>`;
               if(t === 'orderfield') h += F('Order attribute (a|b = first non-empty)', inp('source', o.source)) + F('Format', `<select onchange="plb.set('format',this.value)">${['text','textarea','select','cards','chips','currency','date_input','bool','link'].map(f=>`<option ${o.format===f?'selected':''}>${f}</option>`).join('')}</select>`) + F('Tile icon (emoji, optional)', inp('icon', o.icon, 'e.g. 🏢')) + ((o.format === 'select' || o.format === 'cards' || o.format === 'chips') ? F('Options, one per line: value | label | icon | description', `<textarea rows="6" style="width:100%;font-size:12px" oninput="plb.setOpts(this.value)" placeholder="after | 100 % after training | 🧾 | Invoice after delivery">${plbEsc((o.options || []).map(x => [x.value, x.label, x.icon || '', x.desc || ''].join(' | ').replace(/( \| )+$/, '')).join('\n'))}</textarea>`) + (o.format === 'cards' ? `<label class="plb-lbl" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" ${o.stack ? 'checked' : ''} onchange="plb.set('stack',this.checked)"> Compact list (cards stacked, icon left)</label>` : '') : '');
+              if(t === 'orderfield') h += F('Mandatory (must be filled before the order moves on, shown with *)', `<select onchange="plb.set('required',this.value==='1')"><option value="0"${o.required?'':' selected'}>No</option><option value="1"${o.required?' selected':''}>Yes</option></select>`);
               if(['checkbox','text','textarea','chips','date','number'].includes(t) || PLB_TASKS[t]) h += F('Key (stored with the order)', inp('key', o.key));
               if(['text','textarea','date','number','chips','checkbox'].includes(t) || PLB_TASKS[t]) h += F('Required (shown with *)', `<select onchange="plb.set('required',this.value==='1')"><option value="0">no</option><option value="1" ${o.required?'selected':''}>yes</option></select>`);
               if(t === 'text' || t === 'textarea') h += F('Placeholder', inp('placeholder', o.placeholder));
@@ -5834,6 +5839,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           },
           addAction(){ PLB.layout.actions.push({ type:'advance', label:'Push to Next Gate →', target_status:'', hint:'' }); this.dirty(); this.select('action', PLB.layout.actions.length - 1); },
           delSection(si){ if(!confirm('Delete this section and all its blocks?')) return; PLB.layout.sections.splice(si,1); PLB.sel = null; this.dirty(); this.renderCanvas(); this.renderProps(); },
+          toggleReq(si,bi){ const b = PLB.layout.sections[si].blocks[bi]; b.required = !b.required; this.dirty(); this.renderCanvas(); if(PLB.sel && PLB.sel.kind === 'block' && PLB.sel.s === si && PLB.sel.b === bi) this.renderProps(); },
           delBlock(si,bi){ PLB.layout.sections[si].blocks.splice(bi,1); PLB.sel = null; this.dirty(); this.renderCanvas(); this.renderProps(); },
           delAction(ai){ PLB.layout.actions.splice(ai,1); PLB.sel = null; this.dirty(); this.renderCanvas(); this.renderProps(); },
           moveSection(si, d){ const a = PLB.layout.sections, j = si + d; if((a[si] && a[si].id === 's_tasks') || (a[j] && a[j].id === 's_tasks')) return; if(j < 0 || j >= a.length) return; const t = a[si]; a[si] = a[j]; a[j] = t; PLB.sel = null; this.dirty(); this.renderCanvas(); this.renderProps(); },
