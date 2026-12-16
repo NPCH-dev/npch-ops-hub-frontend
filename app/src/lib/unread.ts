@@ -18,7 +18,9 @@ export function useUnread(user: { full_name?: string; email?: string; role?: str
       const base = new Date(m.baseline).getTime(), seen = new Set(m.refs)
       next.orders = (Array.isArray(rows) ? rows : []).filter(o => {
         const x = o.extra || {}
-        if (x.archived || seen.has(o.id) || !o.created_at || new Date(o.created_at).getTime() <= base) return false
+        const arrived = Math.max(new Date(o.created_at || 0).getTime(), new Date(x.approval?.decidedAt || 0).getTime())
+        if (x.archived || seen.has(o.id) || !arrived || arrived <= base) return false
+        if (user.role === 'admin' || user.role === 'management') return true
         return ['sales', 'coordinator', 'recruiter', 'finance', 'financeOwner'].some(k => x[k] && sameName(x[k], user.full_name || user.email))
       }).length
     } catch { /* keep zero */ }
