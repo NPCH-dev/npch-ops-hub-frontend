@@ -19197,6 +19197,10 @@ async function loadApprovals() {
       const prev = allOrders.filter(o2 => o2.id !== r.id && o2.customer_name && o2.customer_name === r.customer_name && !(o2.extra && o2.extra.archived));
       const dv = (lbl, val) => `<div style="min-width:0"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">${lbl}</div><div style="font-size:13px;margin-top:2px;overflow-wrap:anywhere">${val ? escHtml(val) : '<span style="color:var(--fg3)">—</span>'}</div></div>`;
       const trainerLine = x.trainer ? (x.trainer + (x.trainerConfirmed ? ' · confirmed ✅' : ' · not confirmed yet')) : 'No trainer discussed yet';
+      const deliverySummary = [r.training_title || 'Training', 'for ' + (r.customer_name || 'the customer'),
+        x.delivery ? 'on ' + x.delivery + (x.days ? ' (' + x.days + ' day' + (+x.days === 1 ? '' : 's') + ')' : '') : 'date not set yet',
+        x.location ? 'at / via ' + x.location : '', x.participants ? x.participants + ' participant(s)' : '',
+        x.trainer ? 'trainer ' + x.trainer + (x.trainerConfirmed ? ' (confirmed)' : ' (not confirmed)') : 'trainer still open'].filter(Boolean).join(', ') + '.';
       const contentTxt = x.topics || x.content || x.description || x.agenda || x.notes || '';
       const summaryHtml = `<div style="margin:10px 0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)">
         <div style="font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg3);margin-bottom:8px">For your decision</div>
@@ -19206,6 +19210,8 @@ async function loadApprovals() {
           ${dv('Trainer', trainerLine)}${dv('Sales owner', x.sales)}${dv('Value', x.amountNum ? Number(x.amountNum).toLocaleString('de-DE') + ' EUR' : '')}
         </div>
         ${contentTxt ? `<div style="margin-top:10px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Content</div><div style="font-size:12px;margin-top:2px;white-space:pre-wrap">${escHtml(String(contentTxt).slice(0, 600))}</div></div>` : ''}
+        <div style="margin-top:10px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Delivery summary</div><div style="font-size:12px;margin-top:2px;color:var(--fg2)">${escHtml(deliverySummary)}</div></div>
+        <div style="margin-top:6px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Calculation and margin</div>${window.calcSummaryHtml ? window.calcSummaryHtml(x.calc) : ''}</div>
         <div style="margin-top:10px;font-size:12px;color:var(--fg2)">${prev.length ? 'Existing customer: ' + prev.length + ' earlier order' + (prev.length > 1 ? 's' : '') + ' (latest: ' + escHtml(String(prev[0].training_title || '—')) + ')' : 'New customer: no earlier orders in the system'}</div>
       </div>`;
       return `
@@ -19232,7 +19238,6 @@ async function loadApprovals() {
             <div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">Coordinator <span style="color:#ef4444">*</span></label><input id="ap-coord-${r.id}" list="ap-coords" autocomplete="off" placeholder="Who coordinates this order?" value="${escHtml(x.coordinator || (/bundesheer/i.test(r.customer_name || '') ? 'Sarah' : ''))}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px"></div>
           </div>
           <div style="margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="apSaveFields('${r.id}')">💾 Save changes</button></div>
-          ${window.calcSummaryHtml ? window.calcSummaryHtml(x.calc) : ''}
           <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
             <div style="font-size:11px;color:var(--fg3);margin-bottom:4px">Open question · confirm offer and payment terms with sales</div>
             <div style="max-height:160px;overflow:auto;font-size:12px;margin-bottom:6px">${msgs.map(m => `<div style="margin:3px 0"><strong>${escHtml(m.by || '')}</strong> <span style="color:var(--fg3)">${String(m.at || '').slice(0,16).replace('T',' ')}</span><br>${escHtml(m.text || '')}</div>`).join('') || '<span style="color:var(--fg3)">No messages yet.</span>'}</div>
