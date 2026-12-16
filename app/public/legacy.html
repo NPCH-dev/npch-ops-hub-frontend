@@ -5071,7 +5071,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         async function wtLoad(id){
           const st = wtState(id); st.loading = true;
           try { const r = await api('/work-tasks?order_id=' + encodeURIComponent(id)); st.tasks = Array.isArray(r) ? r : ((r && r.items) || []); } catch(e){}
-          try { const c = await api('/order-coordinators/' + encodeURIComponent(id)); st.coord = (c && c.coordinator_name) || ''; } catch(e){}
+          try { const c = await api('/order-coordinators/' + encodeURIComponent(id)); st.coord = (c && c.coordinator_name) || st.coord || ''; } catch(e){}
           st.loaded = true; st.loading = false;
         }
         function wtRerender(){ try { plbRefreshView(); } catch(e){} }
@@ -5080,6 +5080,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!st.loaded){ if(!st.loading) wtLoad(id).then(wtRerender); return; }
           if(st.ensured[status]) return; st.ensured[status] = 1;
           (async () => {
+            // For now every order is coordinated by Sarah until real coordinators are assigned at import
+            if(!st.coord){ st.coord = 'Sarah'; try { await api('/order-coordinators/' + encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ coordinator_name: 'Sarah' }) }); } catch(e){} }
             const blocks = [];
             (layout.sections || []).forEach(sec => (sec.blocks || []).forEach(b => { if(plbIsTaskBlock(b) && b.task_std !== false) blocks.push(b); }));
             let n = 0;
@@ -5092,6 +5094,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(blocks.length && ((MOCK[oIdx] || {}).status === status)){
               try { await api('/work-tasks/generate', { method:'POST', body: JSON.stringify({ order_id: id, status_key: status }) }); } catch(e){}
             }
+            await wtLoad(id);
+            for(const t of st.tasks){ if(!t.assignee_name && t.status !== 'done'){ try { await api('/work-tasks/' + t.id, { method:'PATCH', body: JSON.stringify({ assignee_name: st.coord || 'Sarah' }) }); } catch(e){ break; } } }
             await wtLoad(id); wtRerender();
           })();
         }
@@ -5127,7 +5131,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function wtCoordHtml(oIdx){
           const id = wtOrder(oIdx); if(!id) return '';
           const st = wtState(id);
-          return `<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;margin-bottom:8px"><span style="color:var(--fg3)">Coordinator of this order</span><input class="sp02-inline-input" style="width:200px" placeholder="Name" value="${plbEsc(st.coord || '')}" onchange="wtSetCoord(${oIdx},this.value)"><span style="font-size:11px;color:var(--fg3)">Tasks for the coordination role are assigned to this person.</span></div>`;
+          return `<div style="grid-column:1/-1;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)"><div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Coordinator of this order</span><input class="sp02-inline-input" style="width:200px;height:30px;box-sizing:border-box" placeholder="Name" value="${plbEsc(st.coord || '')}" onchange="wtSetCoord(${oIdx},this.value)"></div><span style="font-size:11px;color:var(--fg3);padding-bottom:7px">New tasks are assigned to this person.</span></div>`;
         }
         function wtRow(b, oIdx, status, seq){
           const id = wtOrder(oIdx); if(!id) return '';
@@ -5137,10 +5141,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const blocked = t.status === 'blocked', done = t.status === 'done';
           const late = due && !done && due < new Date().toISOString().slice(0, 10);
           const badge = done ? '<span style="color:#22c55e">✔ Done</span>' : blocked ? '<span style="color:var(--fg3)">⏸ Waiting for predecessor</span>' : late ? '<span style="color:#ef4444">● Overdue</span>' : '<span style="color:#f59e0b">● Open</span>';
-          return `<div style="grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:11px;margin:-2px 0 8px;padding:6px 10px;border:1px dashed var(--border);border-radius:6px">${badge}
-            <label style="color:var(--fg3)">Assignee <input class="sp02-inline-input" style="width:150px" value="${plbEsc(t.assignee_name || '')}" ${done ? 'disabled' : ''} onchange="wtPatch('${t.id}',{assignee_name:this.value},${oIdx})"></label>
-            <label style="color:var(--fg3)">Due <input type="date" class="sp02-inline-input" value="${due}" ${(done || blocked) ? 'disabled' : ''} onchange="wtPatch('${t.id}',{due_date:this.value},${oIdx})"></label>
-            ${done ? `<span style="color:var(--fg3)">${plbEsc(t.result_url ? 'Result: ' + t.result_url : (t.result_text || ''))}</span>` : `<button class="btn btn-primary btn-sm" ${blocked ? 'disabled' : ''} onclick="wtDone('${t.id}','${q(seq)}','${q(status)}','${q(b.key)}',${oIdx})">Complete task</button>`}</div>`;
+          const cap = x => `<span style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">${x}</span>`;
+          const fld = (x, inner) => `<div style="display:flex;flex-direction:column;gap:3px">${cap(x)}${inner}</div>`;
+          const inp = 'class="sp02-inline-input"';
+          return `<div style="grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;font-size:12px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;background:var(--bg2)">
+            ${fld('Status', `<span style="height:30px;display:inline-flex;align-items:center;min-width:92px">${badge}</span>`)}
+            ${fld('Assignee', `<input ${inp} style="width:170px;height:30px;box-sizing:border-box" value="${plbEsc(t.assignee_name || '')}" ${done ? 'disabled' : ''} onchange="wtPatch('${t.id}',{assignee_name:this.value},${oIdx})">`)}
+            ${fld('Due date', `<input type="date" ${inp} style="width:150px;height:30px;box-sizing:border-box" value="${due}" ${(done || blocked) ? 'disabled' : ''} onchange="wtPatch('${t.id}',{due_date:this.value},${oIdx})">`)}
+            <span style="flex:1"></span>
+            ${done ? `<span style="color:var(--fg3);height:30px;display:inline-flex;align-items:center">${plbEsc(t.result_url ? 'Result: ' + t.result_url : (t.result_text || ''))}</span>` : `<button class="btn btn-primary btn-sm" style="height:30px" ${blocked ? 'disabled' : ''} onclick="wtDone('${t.id}','${q(seq)}','${q(status)}','${q(b.key)}',${oIdx})">Complete task</button>`}</div>`;
         }
         function plbRender(layout, oIdx, seq, status){
           plbHydrate(MOCK[oIdx]);
