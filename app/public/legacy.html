@@ -4089,7 +4089,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const locked = o && sIdx > curSeqIdx;            // next status: visible but greyed out and not clickable
             // Not applicable: the sales side did not choose contract / PO at the handover, so that step drops out
             const _tr = o && o.salesTrack;
-            const na = !!_tr && ((s.key === 'CONTRACT_SIGNED' && _tr !== 'contract') || (s.key === 'PO_RECEIVED' && _tr !== 'po'));
+            const na = !!_tr && ((s.key === 'CONTRACT_SIGNED' && _tr !== 'contract' && o.contractRequired !== true) || (s.key === 'PO_RECEIVED' && _tr !== 'po' && o.poRequired !== true));
             if(na){ html += `<button class="${cls.replace('ss-future','')}" data-status="${s.key}" data-na="1" title="Not applicable for this order (${_tr === 'complete' ? 'no contract and no purchase order' : (s.key === 'CONTRACT_SIGNED' ? 'purchase order instead of contract' : 'contract instead of purchase order')})" style="color:#ef4444;text-decoration:line-through;opacity:.8;cursor:not-allowed">${s.label}</button>`; return; }
             html += locked
               ? `<button class="${cls}" data-status="${s.key}" disabled title="Available after the current status is completed" style="cursor:not-allowed;pointer-events:none">${s.label}</button>`
@@ -5521,7 +5521,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             }
           }
           if(status === 'HANDOVER_TO_COORDINATION'){
-            const path = plbVal(seq, status, 'nextPath');
+            const _om = MOCK[oIdx] || {};
+            const path = plbVal(seq, status, 'nextPath') || (_om.contractRequired === true ? 'contract' : (_om.poRequired === true ? 'po' : 'complete'));
             const labels = { contract:'Contract signing follows in parallel', po:'Purchase order follows in parallel', complete:'Sales side is complete (no contract or PO)' };
             if(!labels[path]){ showToast('Please choose how the sales side continues (contract, PO or complete).'); return; }
             (async () => {
