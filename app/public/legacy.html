@@ -5065,7 +5065,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         setTimeout(plbLoadCardStyle, 1500);
         function plbRender(layout, oIdx, seq, status){
           plbHydrate(MOCK[oIdx]);
-          layout = plbPruneTasks(JSON.parse(JSON.stringify(layout)), status);
+          layout = plbNormalize(plbPruneTasks(JSON.parse(JSON.stringify(layout)), status));
           const secHtml = s => {
             const cols = +s.columns > 1 ? +s.columns : 1;
             const inner = (s.blocks || []).map((b, bi) => { const h = plbBlockHtml(b, seq, status, oIdx); if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="grid-column:${full ? '1/-1' : c}">${h}</div>`; }).join('');
@@ -5090,7 +5090,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const _past = _cur >= 0 && _me >= 0 && _cur > _me;
           const acts = (layout.actions || []).map(a => `
             <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
-              <button class="sp02-advance-primary" ${_past ? 'disabled title="This status was already passed"' : ''} style="width:100%;justify-content:center;display:flex;align-items:center;gap:8px;font-size:14px;${_past ? 'opacity:.45;cursor:not-allowed' : ''}" onclick="plbAdvance(${oIdx},'${seq}','${status}')">${plbEsc(a.label||'Push to Next Stage →')}</button>
+              <button class="sp02-advance-primary" ${_past ? 'disabled title="This status was already passed"' : ''} style="width:100%;justify-content:center;display:flex;align-items:center;gap:8px;font-size:14px;${_past ? 'opacity:.45;cursor:not-allowed' : ''}" onclick="plbAdvance(${oIdx},'${seq}','${status}')">${plbEsc(a.label||'Push to Next Gate →')}</button>
               ${a.hint?`<div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">${plbEsc(a.hint)}</div>`:''}
             </div>`).join('');
           return `<div class="plb-host" data-oidx="${oIdx}" data-seq="${seq}" data-status="${status}">${secs}${acts}</div>`;
@@ -5102,10 +5102,26 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           for(const st of PROCESS_STEPS){ const t = (st.tasks || []).find(x => x.id === id && x.status); if(t) return t.status; }
           return null;
         }
+        // Task blocks live in one fixed "Tasks" section that is always the last section (shown below the other sections, above the gate button)
+        function plbIsTaskBlock(b){ return !!(PLB_TASKS[b.type] || (b.type === 'checkbox' && (b.task_std || /^task_/.test(b.key || '')))); }
+        function plbNormalize(L){
+          if(!L || !L.sections) return L;
+          let tk = L.sections.find(x => x.id === 's_tasks');
+          if(!tk) tk = { id:'s_tasks', title:'Tasks', icon:'✅', tone:'default', columns:1, span:3, blocks:[] };
+          L.sections.forEach(x => {
+            if(x === tk) return; const keep = [];
+            (x.blocks || []).forEach(b => { if(plbIsTaskBlock(b)) tk.blocks.push(b); else keep.push(b); });
+            x.blocks = keep;
+          });
+          L.sections = L.sections.filter(x => x === tk || (x.blocks || []).length || !/^tasks?$/i.test((x.title || '').trim()));
+          tk.columns = 1; tk.title = 'Tasks';
+          L.sections = L.sections.filter(x => x !== tk); L.sections.push(tk);
+          return L;
+        }
         function plbPruneTasks(layout, status){
           if(!layout || !layout.sections) return layout;
           layout.sections.forEach(sec => { sec.blocks = (sec.blocks || []).filter(b => { if(b.type !== 'checkbox') return true; const ts = plbTaskStatusOf(b.key); return !ts || ts === status; }); });
-          layout.sections = layout.sections.filter(sec => (sec.blocks || []).length || !/^s_tasks/.test(sec.id || ''));
+          
           return layout;
         }
         function plbDefaultLayout(stage, status){
@@ -5133,7 +5149,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!sections.length) return null;
           const idx = grp.statuses.findIndex(s => s.key === status);
           const nxt = grp.statuses[idx + 1];
-          return { schema:1, sections, actions:[{ label: nxt ? ('Next: ' + nxt.label + ' →') : 'Push to Next Stage →', hint:'' }] };
+          return { schema:1, sections, actions:[{ label: nxt ? ('Next: ' + nxt.label + ' →') : 'Push to Next Gate →', hint:'' }] };
         }
         const PLB_SAVE_T = {};
         function plbPersist(seq, key, val){
@@ -5386,15 +5402,17 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             return html + `<div style="margin-top:14px;font-size:11px;color:var(--fg3)">Drag blocks onto a section, or click to add to the selected section.</div>`;
           },
           toggleSec(si){ PLB_SCOLL[si] = !PLB_SCOLL[si]; this.renderCanvas(); },
-          collapseAll(v){ PLB.layout.sections.forEach((_, i) => { PLB_SCOLL[i] = v; }); this.renderCanvas(); },
+          collapseAll(v){ PLB.layout.sections.forEach((x, i) => { PLB_SCOLL[i] = (x.id === 's_tasks') ? false : v; }); this.renderCanvas(); },
           togglePal(k){ PLB_COLL[k] = !PLB_COLL[k]; const p = document.querySelector('.plb-pal'); if(p) p.innerHTML = this.palHtml(); },
           renderCanvas(){
             const L = PLB.layout, c = document.getElementById('plb-canvas');
             if(!c) return;
-            let html = L.sections.length > 1 ? `<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:6px"><button class="plb-btn" onclick="plb.collapseAll(true)">Collapse all</button><button class="plb-btn" onclick="plb.collapseAll(false)">Expand all</button></div>` : '';
+            plbNormalize(L);
+            let html = L.sections.length > 2 ? `<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:6px"><button class="plb-btn" onclick="plb.collapseAll(true)">Collapse all</button><button class="plb-btn" onclick="plb.collapseAll(false)">Expand all</button></div>` : '';
             L.sections.forEach((s, si) => {
               const secSel = PLB.sel && PLB.sel.kind === 'section' && PLB.sel.s === si;
-              html += `<div class="plb-sec${secSel?' sel':''}">
+              const isTk = s.id === 's_tasks';
+              html += isTk ? `<div class="plb-pal-grp" style="margin-top:16px">Tasks</div><div class="plb-sec">` : `<div class="plb-sec${secSel?' sel':''}">
                 <div class="plb-sec-h" draggable="true" ondragstart="plb.dragSection(${si})" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOnSection(event,${si})" onclick="plb.select('section',${si})">
                   <span>⠿</span><span onclick="event.stopPropagation();plb.toggleSec(${si})" style="cursor:pointer" title="Collapse or expand">${PLB_SCOLL[si]?'▸':'▾'}</span><span>${plbEsc((s.icon?s.icon+' ':'')+(s.title||'Untitled section'))}</span><span class="plb-meta" style="font-weight:400">${PLB_SCOLL[si]?(s.blocks||[]).length+' blocks':''}</span><span class="plb-meta" style="color:var(--fg3);font-weight:400">${s.tone && s.tone!=='default'?s.tone:''}</span><span class="plb-sp"></span>
                   <button class="plb-ic" onclick="event.stopPropagation();plb.moveSection(${si},-1)" title="Up">↑</button>
@@ -5403,7 +5421,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 </div>`;
               const ecols = +s.columns > 1 ? +s.columns : 1;
               if(ecols > 1) html += `<div class="plb-colgrid" style="grid-template-columns:repeat(${ecols},minmax(0,1fr))">` + Array.from({length: ecols}, (_, ci) => `<div class="plb-colz" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},-1,${ci + 1})"><div class="plb-colh">Column ${ci + 1}</div>@@COL${si}_${ci + 1}@@</div>`).join('') + `</div>`;
-              (PLB_SCOLL[si] ? [] : (s.blocks || [])).forEach((b, bi) => {
+              ((PLB_SCOLL[si] && s.id !== 's_tasks') ? [] : (s.blocks || [])).forEach((b, bi) => {
                 const bs = PLB.sel && PLB.sel.kind === 'block' && PLB.sel.s === si && PLB.sel.b === bi;
                 const cond = b.show_if ? ` · if ${b.show_if.field} ${('eq' in b.show_if) ? '= ' + b.show_if.eq : '≠ ' + b.show_if.ne}` : '';
                 const label = b.label || b.text || b.description || (b.type === 'signoff' ? 'Sign-off' : b.type);
@@ -5413,10 +5431,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 if(ecols > 1){ const cc = Math.min(ecols, Math.max(1, +b.col || (bi % ecols) + 1)); const ph = '@@COL' + si + '_' + cc + '@@'; html = html.split(ph).join(blkHtml + ph); } else html += blkHtml;
               });
               if(ecols > 1) html = html.replace(new RegExp('@@COL' + si + '_\\d+@@', 'g'), '');
-              html += (PLB_SCOLL[si] ? '' : `<div class="plb-drop" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},-1)">Drop here to add</div>`) + '</div>';
+              html += ((PLB_SCOLL[si] && !isTk) ? '' : `<div class="plb-drop" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},-1)">${isTk ? 'Drop a task object here (E-mail, Document, Calendar entry, Inform, Approval, Checklist, Comment)' : 'Drop here to add'}</div>`) + '</div>';
             });
             if(!L.sections.length) html += `<div class="plb-drop" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropNewSection(event)">Empty layout — drag a Section here or click “Section”.</div>`;
-            html += `<div class="plb-pal-grp">Actions</div>` + (L.actions || []).map((a, ai) => `<div class="plb-blk${PLB.sel && PLB.sel.kind==='action' && PLB.sel.a===ai?' sel':''}" onclick="plb.select('action',${ai})"><span>▶</span><span style="flex:1">${plbEsc(a.label)}</span><span class="plb-meta">→ ${plbEsc(a.target_status||'')}</span><button class="plb-ic" onclick="event.stopPropagation();plb.delAction(${ai})">🗑</button></div>`).join('') + `<div class="plb-drop" onclick="plb.addAction()" style="cursor:pointer">+ Add action button</div>`;
+            html += `<div class="plb-pal-grp" style="margin-top:16px">Push to next gate</div>` + (L.actions || []).map((a, ai) => `<div class="plb-blk${PLB.sel && PLB.sel.kind==='action' && PLB.sel.a===ai?' sel':''}" onclick="plb.select('action',${ai})"><span>▶</span><span style="flex:1">${plbEsc(a.label)}</span><span class="plb-meta">→ ${plbEsc(a.target_status||'')}</span><button class="plb-ic" onclick="event.stopPropagation();plb.delAction(${ai})">🗑</button></div>`).join('') + `<div class="plb-drop" onclick="plb.addAction()" style="cursor:pointer">+ Add gate button</div>`;
             c.innerHTML = html;
           },
           // selection + properties
@@ -5438,7 +5456,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               h += F('Title', inp('title', o.title)) + F('Icon (emoji)', inp('icon', o.icon)) + F('Width on page', `<select onchange="plb.set('span',+this.value)">${[[1,'1/3'],[2,'2/3'],[3,'Full width']].map(a=>`<option value="${a[0]}" ${(+o.span||3)===a[0]?'selected':''}>${a[1]}</option>`).join('')}</select>`) + F('Outer card (sections with the same name share one frame)', inp('frame', o.frame, 'e.g. Master data')) + F('Columns', `<select onchange="plb.set('columns',+this.value)">${[1,2,3,4,5].map(n=>`<option ${+o.columns===n?'selected':''}>${n}</option>`).join('')}</select>`) +
                 F('Style', `<select onchange="plb.set('tone',this.value)">${['default','indigo','green'].map(t=>`<option ${(o.tone||'default')===t?'selected':''}>${t}</option>`).join('')}</select>`);
             } else if(PLB.sel.kind === 'action'){
-              h += F('Button label', inp('label', o.label)) + F('Target status', `<select onchange="plb.set('target_status',this.value)">${PLB.stmap.map(s=>`<option value="${plbEsc(s.key)}" ${o.target_status===s.key?'selected':''}>${plbEsc(s.label)}</option>`).join('')}</select>`) + F('Hint text', inp('hint', o.hint));
+              h += F('Button label', inp('label', o.label)) + F('Moves the order to', `<div style="font-size:12px;color:var(--fg2);padding:6px 0">${plbEsc((() => { const i = PLB.stmap.findIndex(x => x.key === PLB.status); const n = PLB.stmap[i + 1]; return n ? n.label + ' (next status in the process)' : 'Next stage of the process'; })())}</div>`) + F('Hint text', inp('hint', o.hint));
             } else {
               const t = o.type;
               if(t !== 'signoff' && t !== 'info') h += F('Label', inp('label', o.label));
@@ -5527,20 +5545,24 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             L.sections.push({ id:'s_c' + t, title:'Customer cards', icon:'', tone:'default', columns:2, blocks:[blk('orders',1), blk('contacts',1), blk('notes',1), blk('intel',2), blk('activities',2)] });
             this.dirty(); this.render(); showToast('Cards added. Drag them to rearrange, then publish.');
           },
-          addSection(){ PLB.layout.sections.push(this.newSection()); this.dirty(); this.select('section', PLB.layout.sections.length - 1); },
+          addSection(){ const L = PLB.layout; const at = (L.sections.length && L.sections[L.sections.length - 1].id === 's_tasks') ? L.sections.length - 1 : L.sections.length; L.sections.splice(at, 0, this.newSection()); this.dirty(); this.select('section', at); },
           addBlock(type){
             if(type === 'action') return this.addAction();
             const L = PLB.layout;
-            if(!L.sections.length) L.sections.push(this.newSection());
-            const si = PLB.sel && PLB.sel.s != null && L.sections[PLB.sel.s] ? PLB.sel.s : L.sections.length - 1;
+            plbNormalize(L);
+            const tki = L.sections.findIndex(x => x.id === 's_tasks');
+            if(plbIsTaskBlock({ type })){ L.sections[tki].blocks.push(this.newBlock(type)); this.dirty(); this.select('block', tki, L.sections[tki].blocks.length - 1); return; }
+            if(L.sections.length < 2) L.sections.splice(0, 0, this.newSection());
+            const tki2 = L.sections.findIndex(x => x.id === 's_tasks');
+            const si = PLB.sel && PLB.sel.s != null && L.sections[PLB.sel.s] && L.sections[PLB.sel.s].id !== 's_tasks' ? PLB.sel.s : (tki2 > 0 ? tki2 - 1 : 0);
             L.sections[si].blocks.push(this.newBlock(type));
             this.dirty(); this.select('block', si, L.sections[si].blocks.length - 1);
           },
-          addAction(){ PLB.layout.actions.push({ type:'advance', label:'Push to Next Stage →', target_status:'', hint:'' }); this.dirty(); this.select('action', PLB.layout.actions.length - 1); },
+          addAction(){ PLB.layout.actions.push({ type:'advance', label:'Push to Next Gate →', target_status:'', hint:'' }); this.dirty(); this.select('action', PLB.layout.actions.length - 1); },
           delSection(si){ if(!confirm('Delete this section and all its blocks?')) return; PLB.layout.sections.splice(si,1); PLB.sel = null; this.dirty(); this.renderCanvas(); this.renderProps(); },
           delBlock(si,bi){ PLB.layout.sections[si].blocks.splice(bi,1); PLB.sel = null; this.dirty(); this.renderCanvas(); this.renderProps(); },
           delAction(ai){ PLB.layout.actions.splice(ai,1); PLB.sel = null; this.dirty(); this.renderCanvas(); this.renderProps(); },
-          moveSection(si, d){ const a = PLB.layout.sections, j = si + d; if(j < 0 || j >= a.length) return; const t = a[si]; a[si] = a[j]; a[j] = t; PLB.sel = null; this.dirty(); this.renderCanvas(); this.renderProps(); },
+          moveSection(si, d){ const a = PLB.layout.sections, j = si + d; if((a[si] && a[si].id === 's_tasks') || (a[j] && a[j].id === 's_tasks')) return; if(j < 0 || j >= a.length) return; const t = a[si]; a[si] = a[j]; a[j] = t; PLB.sel = null; this.dirty(); this.renderCanvas(); this.renderProps(); },
           // drag & drop
           dragNew(type){ PLB.drag = { kind:'new', type }; },
           dragBlock(s,b){ PLB.drag = { kind:'block', s, b }; },
