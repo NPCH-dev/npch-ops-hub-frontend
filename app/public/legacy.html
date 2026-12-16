@@ -4929,13 +4929,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const ck = stage + '/' + status;
           if(PLB_CACHE[ck] === undefined){
             PLB_CACHE[ck] = 'loading';
-            api('/process/layout?stage=' + encodeURIComponent(stage) + '&status_key=' + encodeURIComponent(status) + '&state=published')
+            try { api('/process/layout?stage=' + encodeURIComponent(stage) + '&status_key=' + encodeURIComponent(status) + '&state=published')
               .then(r => {
                 PLB_CACHE[ck] = (r && r.layout && r.layout.sections) ? r.layout : null;
                 if(PLB_CACHE[ck] && stage === '_zone' && typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0) renderStammdaten(currentOrderIdx);
                 else if(PLB_CACHE[ck] && typeof currentOrderIdx !== 'undefined' && currentOrderIdx >= 0 && viewingStepIdx >= 0 && window.viewStep) window.viewStep(viewingStepIdx);
               })
-              .catch(() => { delete PLB_CACHE[ck]; });
+              .catch(() => { delete PLB_CACHE[ck]; }); } catch(e){ delete PLB_CACHE[ck]; }
           }
           return PLB_CACHE[ck] && PLB_CACHE[ck] !== 'loading' ? PLB_CACHE[ck] : null;
         }
@@ -7451,6 +7451,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const pct = parseFloat(listEl.style.flexBasis);
             if(!isNaN(pct)) localStorage.setItem(STORAGE_KEY, pct.toFixed(2));
           });
+          window.plbGet = plbGet; window.plbVal = plbVal; window._PLB_CACHE = PLB_CACHE;
         })();
         // ──────────────────────────────────────────────────────────────────
 
@@ -7485,14 +7486,45 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function obNameEq(a,b){ a = String(a||'').trim().toLowerCase(); b = String(b||'').trim().toLowerCase(); return !!a && !!b && (a === b || a.split(' ')[0] === b.split(' ')[0]); }
         function obActiveKeys(){ try { const v = JSON.parse(localStorage.getItem('npch_ob_filters') || 'null'); if(Array.isArray(v)) return v; } catch(e){} return OB_DEFAULT.slice(); }
         function obSaveKeys(ks){ try { localStorage.setItem('npch_ob_filters', JSON.stringify(ks)); } catch(e){} }
+        // Filter fields come from the master-data zones of the workflow editor (customer / order / training) plus the subject
+        function obGet(o, k){
+          if(String(k).indexOf('wf:') === 0){ const p = String(k).split(':'); try { return window.plbVal(o.seq, p[1], p.slice(2).join(':')); } catch(e){ return undefined; } }
+          return o[k];
+        }
+        function obZoneFields(){
+          const out = [], seen = new Set(), skip = /^(custcard|mailpreview|info|action|genmail|signoff|textarea|date|task_)/;
+          [['customer','Customer master data'],['order','Order master data'],['training','Training data']].forEach(([z,g]) => {
+            let l = null; try { l = window.plbGet('_zone', z); } catch(e){}
+            if(!l) return;
+            (l.sections || []).forEach(sec => (sec.blocks || []).forEach(b => {
+              if(!b || skip.test(b.type || '')) return;
+              let key;
+              if(b.type === 'orderfield'){ if(['currency','date_input','link'].includes(b.format)) return; key = String(b.source || '').split('|')[0]; }
+              else if(b.key) key = 'wf:' + z + ':' + b.key;
+              if(!key || seen.has(key)) return;
+              seen.add(key); out.push({ key, label: b.label || OB_LABELS[key] || key, group: g });
+            }));
+          });
+          if(out.length){ ['subject','training'].forEach(k => { if(!seen.has(k)) out.push({ key:k, label: k === 'subject' ? 'Subject' : 'Training title', group:'Subject' }); }); }
+          return out;
+        }
+        async function obEnsureZones(){
+          ['customer','order','training'].forEach(z => { try { window.plbGet('_zone', z); } catch(e){} });
+          for(let i = 0; i < 20 && ['customer','order','training'].some(z => (window._PLB_CACHE || {})['_zone/' + z] === 'loading'); i++) await new Promise(r => setTimeout(r, 150));
+        }
         function obCatalog(){
+          const zf = obZoneFields();
+          if(zf.length){
+            obActiveKeys().forEach(k => { if(!zf.some(x => x.key === k)) zf.push({ key:k, label: OB_LABELS[k] || k, group:'Other' }); });
+            return zf;
+          }
           const keys = {}; MOCK.forEach(o => Object.keys(o).forEach(k => { const v = o[k]; if(v === '' || v == null || typeof v === 'object' || typeof v === 'function') return; (keys[k] = keys[k] || new Set()).add(String(v)); }));
           const out = Object.keys(keys).filter(k => keys[k].size > 1 && keys[k].size <= 40 && !/^(id|companyId|link|bookingId|seq|date|created|updated)/i.test(k) && !/Comment|Url|Link|Id$|At$|Date$|Text$/.test(k)).map(k => ({ key:k, label: OB_LABELS[k] || k.replace(/([A-Z])/g,' $1').replace(/^./, c => c.toUpperCase()) }));
           Object.keys(OB_LABELS).forEach(k => { if(!out.some(x => x.key === k)) out.push({ key:k, label:OB_LABELS[k] }); });
           return out.sort((a,b) => a.label.localeCompare(b.label));
         }
         function obLabel(k){ return (OB_LABELS[k]) || (obCatalog().find(c => c.key === k) || {}).label || k; }
-        function obExtraOk(o){ return Object.entries(window._obExtra).every(([k,v]) => !v || (OB_PERSON[k] ? obNameEq(o[k], v) : String(o[k] == null ? '' : o[k]) === v)); }
+        function obExtraOk(o){ return Object.entries(window._obExtra).every(([k,v]) => !v || (OB_PERSON[k] ? obNameEq(obGet(o,k), v) : String(obGet(o,k) == null ? '' : obGet(o,k)) === v)); }
         // One filter for table AND board
         window.obFiltered = function(){
           const g = id => ((document.getElementById(id) || {}).value || '');
@@ -7506,7 +7538,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           return out;
         };
         function obValues(k){
-          const fromOrders = [...new Set(MOCK.map(o => o[k]).filter(v => v !== '' && v != null && typeof v !== 'object' && v !== '—').map(String))];
+          const fromOrders = [...new Set(MOCK.map(o => obGet(o,k)).filter(v => v !== '' && v != null && typeof v !== 'object' && v !== '—').map(String))];
           const people = (window._obRole[k] || []).slice();
           if(OB_PERSON[k] && people.length){ fromOrders.forEach(v => { if(!people.some(p => obNameEq(p, v))) people.push(v); }); return people.sort((a,b) => a.localeCompare(b,'de')); }
           return fromOrders.sort((a,b) => a.localeCompare(b,'de'));
@@ -7544,16 +7576,17 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           _obSig = ''; obBuildExtra(); filter();
         };
         window.ordersShowAll = window.obResetAll;
-        window.obFilterEditor = function(){
+        window.obFilterEditor = async function(){
+          await obEnsureZones();
           let ov = document.getElementById('ob-filter-ed'); if(ov) ov.remove();
           const cat = obCatalog(); let cur = obActiveKeys().slice();
           ov = document.createElement('div'); ov.id = 'ob-filter-ed';
           ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
           ov.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:18px 20px;width:460px;max-width:92vw;max-height:84vh;display:flex;flex-direction:column;gap:10px">
             <div style="font-size:15px;font-weight:700">Edit filters</div>
-            <div style="font-size:12px;color:var(--fg3)">Pick the order fields you want to filter by and move them left or right. Saved for you.</div>
+            <div style="font-size:12px;color:var(--fg3)">Fields come from the master data (customer, order, training) and the subject. Pick what you want to filter by and move them left or right. Saved for you.</div>
             <div id="obfe-order" style="display:flex;gap:6px;flex-wrap:wrap;min-height:34px"></div>
-            <div id="obfe-list" style="overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;padding:6px 0;border-top:1px solid var(--border)">${cat.map(c => `<label style="font-size:13px;display:flex;gap:7px;align-items:center;cursor:pointer"><input type="checkbox" value="${c.key}" ${cur.includes(c.key) ? 'checked' : ''}>${c.label}</label>`).join('')}</div>
+            <div id="obfe-list" style="overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;padding:6px 0;border-top:1px solid var(--border)">${(() => { let lastG = null; return cat.map(c => { const hd = (c.group && c.group !== lastG) ? `<div style="grid-column:1/-1;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3);margin-top:6px">${c.group}</div>` : ''; lastG = c.group; return hd + `<label style="font-size:13px;display:flex;gap:7px;align-items:center;cursor:pointer"><input type="checkbox" value="${c.key}" ${cur.includes(c.key) ? 'checked' : ''}>${c.label}</label>`; }).join(''); })()}</div>
             <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-sm" id="obfe-reset">Reset</button><button class="btn btn-sm" id="obfe-cancel">Cancel</button><button class="btn btn-sm btn-primary" id="obfe-save">Save</button></div></div>`;
           document.body.appendChild(ov);
           const drawOrder = () => {
@@ -7582,6 +7615,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             });
             window._obRole = role; _obSig = ''; obBuildExtra(); obMarkActive();
           } catch(e){}
+          try { await obEnsureZones(); _obSig = ''; obBuildExtra(); obMarkActive(); } catch(e){}
         };
         function filter(){
           const f = window.obFiltered();
