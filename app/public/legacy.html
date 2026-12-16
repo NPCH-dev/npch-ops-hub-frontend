@@ -9400,7 +9400,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
         window.plbMarginOf = function(o){ const c = o && o.calc; if(c && c.quoteNet > 0 && typeof c.marginPct === 'number') return c.marginPct; const r = o && o._costResult; if(r && r.quoteNet > 0 && typeof r.marginPct === 'number') return r.marginPct; return null; };
         // the figures shown in the calculator count as the calculation once the order moves on: store them with the order
-        window.plbEnsureCalc = function(o){ if(!o || (o.calc && o.calc.quoteNet > 0)) return; const r = o._costResult; if(r && r.quoteNet > 0) o.calc = Object.assign({}, r, { by:(window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || '', at:new Date().toISOString() }); };
+        window.plbEnsureCalc = function(o){ if(!o || (o.calc && o.calc.quoteNet > 0)) return; const r = o._costResult; if(r && r.quoteNet > 0) o.calc = Object.assign({}, r, { by:window.plbActor() || '', at:new Date().toISOString() }); };
         window.plbActionHtml = function(a, oIdx, seq, status, past){
           const o = MOCK[oIdx] || {}; const label = a.label || 'Push to Next Gate →';
           const wrap = inner => `<div class="plb-act" data-oidx="${oIdx}" data-seq="${plbEsc(seq)}" data-status="${plbEsc(status)}" data-label="${plbEsc(label)}" data-hint="${plbEsc(a.hint || '')}" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">${inner}</div>`;
@@ -9429,6 +9429,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
           return wrap(btn(past, 'This status was already passed') + hint);
         };
+        // who acts: the person selected in "View as", otherwise the logged-in user
+        window.plbActor = function(){ let n = ''; try { n = (localStorage.getItem('npch_view_as') || '').trim(); } catch(e){} return n || (window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || ''; };
         window.plbPersistOrder = function(o){ if(!o || !o.id) return Promise.resolve(); const sn = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') sn[k] = o[k]; }); return api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: sn }) }); };
         window.plbRequestApproval = function(oIdx){
           const o = MOCK[oIdx]; if(!o) return; window.plbEnsureCalc(o);
@@ -9438,7 +9440,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             { label:'Request approval', primary:true, action: async () => {
               const d = (document.getElementById('ra-date') || {}).value || '', c = ((document.getElementById('ra-cmt') || {}).value || '').trim();
               if(!d){ showToast('Please enter the handover date.'); return false; }
-              o.orderRequest = { status:'requested', by:(window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || 'sales', at:new Date().toISOString(), handoverDate:d, comment:c };
+              o.orderRequest = { status:'requested', by:window.plbActor() || 'sales', at:new Date().toISOString(), handoverDate:d, comment:c };
               o.handoverDate = d;
               o.approval = { status:'requested', by:o.orderRequest.by, at:o.orderRequest.at, messages: c ? [{ by:o.orderRequest.by, at:o.orderRequest.at, text:'Handover date ' + d + '. ' + c }] : [{ by:o.orderRequest.by, at:o.orderRequest.at, text:'Handover date ' + d }] };
               try { await window.plbPersistOrder(o); showToast('Order approval requested.', 'success'); } catch(e){ showToast('Could not save: ' + e.message); }
@@ -9448,7 +9450,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
         window.plbDecideRequest = async function(oIdx, ok){
           const o = MOCK[oIdx]; if(!o || !smIsApprover() || !o.orderRequest) return;
-          const by = (window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || 'management';
+          const by = window.plbActor() || 'management';
           if(ok){
             window.plbEnsureCalc(o);
             o.orderRequest = Object.assign({}, o.orderRequest, { status:'approved', decidedBy:by, decidedAt:new Date().toISOString() });
