@@ -5080,8 +5080,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!st.loaded){ if(!st.loading) wtLoad(id).then(wtRerender); return; }
           if(st.ensured[status]) return; st.ensured[status] = 1;
           (async () => {
-            // For now every order is coordinated by Sarah until real coordinators are assigned at import
-            if(!st.coord){ st.coord = 'Sarah'; try { await api('/order-coordinators/' + encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ coordinator_name: 'Sarah' }) }); } catch(e){} }
+            // For now only the order of the Austrian armed forces (Bundesheer) is coordinated by Sarah, so it can be tracked on its own
+            const isBH = /bundesheer/i.test(String((MOCK[oIdx] || {}).customer || ''));
+            if(isBH && !st.coord){ st.coord = 'Sarah'; try { await api('/order-coordinators/' + encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ coordinator_name: 'Sarah' }) }); } catch(e){} }
             const blocks = [];
             (layout.sections || []).forEach(sec => (sec.blocks || []).forEach(b => { if(plbIsTaskBlock(b) && b.task_std !== false) blocks.push(b); }));
             let n = 0;
@@ -5095,7 +5096,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               try { await api('/work-tasks/generate', { method:'POST', body: JSON.stringify({ order_id: id, status_key: status }) }); } catch(e){}
             }
             await wtLoad(id);
-            for(const t of st.tasks){ if(!t.assignee_name && t.status !== 'done'){ try { await api('/work-tasks/' + t.id, { method:'PATCH', body: JSON.stringify({ assignee_name: st.coord || 'Sarah' }) }); } catch(e){ break; } } }
+            for(const t of (isBH ? st.tasks : [])){ if(!t.assignee_name && t.status !== 'done'){ try { await api('/work-tasks/' + t.id, { method:'PATCH', body: JSON.stringify({ assignee_name: st.coord || 'Sarah' }) }); } catch(e){ break; } } }
             await wtLoad(id); wtRerender();
           })();
         }
