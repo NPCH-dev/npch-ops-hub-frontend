@@ -5044,7 +5044,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           try {
             const r = await fetch(window.PLB_SEND_HOOK, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + (CONFIG.authToken || '') }, body: JSON.stringify({ seq: o.seq, subject: hd.subject || '', body: hd.body || '' }) });
             const j = await r.json().catch(() => ({}));
-            if(!r.ok || !j.ok){ showToast('Email was not sent: ' + (j.error || ('HTTP ' + r.status)) + '. The order was not moved.'); return false; }
+            if(!r.ok || !j.ok){ const _raw = JSON.stringify(j.error || j || ''); const _why = /insufficient|scope|PERMISSION_DENIED|403/i.test(_raw) ? 'The Gmail connection in n8n is not allowed to send (missing send permission). An admin has to reconnect it.' : (typeof j.error === 'string' ? j.error : 'HTTP ' + r.status); showToast('Email was not sent: ' + _why + ' The order was not moved.'); return false; }
             o.handoverDraft = Object.assign({}, hd, { status:'sent', sentAt: new Date().toISOString(), sentTo: j.to });
             smFieldChange(oIdx, 'handoverDraft', o.handoverDraft);
             showToast('Handover email sent to ' + j.to + ' (test)');
