@@ -4357,6 +4357,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const hasMand = hasMandatoryBlockers(o.seq);
             const canSkip = canBypassMandatory();
             const mkBtn   = (target, label, secondary=false) => {
+              if(o.status === 'SALES_CONFIRMED' && target === 'HANDOVER_TO_COORDINATION' && (!smIsApprover() || !window.apIsPublic(o))) label = 'Request order approval →';
               const blocked = hasMand && !canSkip;
               return `<button class="tracker-advance-btn${secondary?' tracker-advance-btn--secondary':''}${blocked?' disabled':''}"
                 onclick="advanceOrderStatus(${oIdx},'${target}')"
@@ -4413,6 +4414,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 const hasMand = hasMandatoryBlockers(o.seq);
                 const canSkip = canBypassMandatory();
                 const mkBtn2 = (target, label, secondary=false) => {
+              if(o.status === 'SALES_CONFIRMED' && target === 'HANDOVER_TO_COORDINATION' && (!smIsApprover() || !window.apIsPublic(o))) label = 'Request order approval →';
                   const blocked = hasMand && !canSkip;
                   return `<button class="tracker-advance-btn${secondary?' tracker-advance-btn--secondary':''}${blocked?' disabled':''}"
                     onclick="advanceOrderStatus(${oIdx},'${target}')"
