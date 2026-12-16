@@ -16775,6 +16775,10 @@ function gsKeyNav(e) {
 // ── Cockpit page ──────────────────────────────────────────────────────────────
 
 window.ckSaveTarget = function() { const v = parseFloat(String((document.getElementById('perf-target') || {}).value || '').replace(/[^0-9.]/g, '')); try { if (v > 0) localStorage.setItem('npch_target_' + window.wtMeName(), String(v)); } catch (e) {} ckLoadPerformance(); };
+function ckMockStamp() {
+  return `<span style="display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border:2px dashed #ef4444;border-radius:6px;color:#ef4444;font-weight:800;font-size:12px;letter-spacing:.14em;text-transform:uppercase;transform:rotate(-2deg);background:rgba(239,68,68,.10)">🚧 Mockup · not finished · sample data</span>`;
+}
+
 function ckPerfMock() {
   const eur = n => '€' + Math.round(n).toLocaleString('en-US');
   const mons = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -16818,7 +16822,7 @@ function ckPerfMock() {
     .pm-bar{transform-box:fill-box;transform-origin:bottom;animation:pmUp .7s ease-out both} .pm-grow{transform-origin:left;animation:pmGrow .9s ease-out both} .pm-line{stroke-dasharray:400;animation:pmDraw 1.4s ease-out both} .pm-gauge{animation:pmGauge 1.2s ease-out both}
     @media (prefers-reduced-motion:reduce){.pm-bar,.pm-grow,.pm-line,.pm-gauge{animation:none}}
   </style>
-  <div style="display:flex;align-items:center;gap:10px;margin:8px 0 14px"><h3 style="margin:0;font-size:15px">Sales dashboard</h3><span class="badge badge-yellow">Mockup · sample data</span></div>
+  <div style="display:flex;align-items:center;gap:10px;margin:8px 0 14px"><h3 style="margin:0;font-size:15px">Sales dashboard</h3>${ckMockStamp()}</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:16px">
     ${kpi('Win rate', '65%', '4 pts', true)}${kpi('Avg. deal size', eur(12400), '€1,100', true)}${kpi('Sales cycle', '23 days', '3 days', true)}${kpi('Open pipeline', eur(267300), '€18,400', false)}${kpi('Margin', '41%', '2 pts', false)}
   </div>
@@ -16882,7 +16886,7 @@ function ckPerfRoleMock(role) {
   const bh = sp.bars.map(([l, v, u], i) => { const m = u === '%' ? 100 : Math.max(...sp.bars.map(b => b[1])); return `<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--fg3)"><span>${l}</span><b style="color:var(--fg)">${v}${u}</b></div><div style="height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-top:3px"><div class="pm-grow" style="height:100%;width:${v / m * 100}%;background:var(--accent);animation-delay:${i * 100}ms"></div></div></div>`; }).join('');
   const lists = sp.lists.map(([t, rows]) => card(t, rows.map(([a, b, c]) => `<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="flex:1;min-width:0">${a}</span><span style="color:var(--fg3)">${b}</span>${c ? `<b>${c}</b>` : ''}</div>`).join(''))).join('');
   return `<style>@keyframes pmUp{from{transform:scaleY(0)}to{transform:scaleY(1)}} @keyframes pmGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}} .pm-bar{transform-box:fill-box;transform-origin:bottom;animation:pmUp .7s ease-out both} .pm-grow{transform-origin:left;animation:pmGrow .9s ease-out both} @media (prefers-reduced-motion:reduce){.pm-bar,.pm-grow{animation:none}}</style>
-  <div style="display:flex;align-items:center;gap:10px;margin:8px 0 14px"><h3 style="margin:0;font-size:15px">${sp.title}</h3><span class="badge badge-yellow">Mockup · sample data</span></div>
+  <div style="display:flex;align-items:center;gap:10px;margin:8px 0 14px"><h3 style="margin:0;font-size:15px">${sp.title}</h3>${ckMockStamp()}</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:16px">${sp.kpis.map(kpi).join('')}</div>
   <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:16px">${card(sp.chartTitle, chart)}${card(sp.barsTitle, bh)}</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${lists}</div>`;
@@ -16946,7 +16950,8 @@ async function ckLoadPerformance() {
     h += `<div class="card"><div class="card-header">Upcoming deliveries</div><div class="card-body" style="padding:0">` + (t30.length ? t30.sort((x, y) => dl(x) - dl(y)).slice(0, 8).map(r => { const d = dl(r); return `<div style="display:flex;gap:12px;padding:9px 16px;border-bottom:1px solid var(--border);cursor:pointer" onclick="openOrderById('${esc(r.id)}')"><div style="flex:1"><div style="font-size:12px;font-weight:500">${esc(r.customer_name)}</div><div style="font-size:11px;color:var(--fg3)">${esc((r.training_title || '').substring(0, 60))}</div></div><div style="font-size:11px;color:var(--fg3)">${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}</div></div>`; }).join('') : '<div style="color:var(--fg3);font-size:12px;padding:14px 16px">No deliveries in the next 30 days</div>') + '</div></div>';
   }
   const gen = { recruitment:'recruitment', finance:'finance', management:'management' }[role] || 'generic';
-  box.innerHTML = chips + (salesMode ? h + ckPerfMock() : coordMode ? h + ckPerfRoleMock('coordination') : ckPerfRoleMock(gen));
+  const banner = '<div style="display:flex;align-items:center;gap:12px;padding:10px 16px;margin:0 0 12px;border:2px dashed #ef4444;border-radius:8px;background:rgba(239,68,68,.10);color:#ef4444;font-weight:700;font-size:13px"><span style="font-size:20px">🚧</span><span style="letter-spacing:.12em;text-transform:uppercase">Mockup — this page is not finished</span><span style="font-weight:500;color:var(--fg2)">Charts and most figures below are sample data, not real numbers.</span></div>';
+  box.innerHTML = banner + chips + (salesMode ? h + ckPerfMock() : coordMode ? h + ckPerfRoleMock('coordination') : ckPerfRoleMock(gen));
 }
 
 async function ckLoadOverview() {
@@ -19978,7 +19983,9 @@ function dlvRender() {
   const rows = DLV_ROWS || [];
   const esc = v => (typeof escHtml === 'function' ? escHtml(String(v == null ? '' : v)) : String(v == null ? '' : v));
   const map = {};
-  rows.forEach(r => { const d = dlvDate(r); if (!d) return; const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); (map[k] = map[k] || []).push(r); });
+  const kf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  rows.forEach(r => { const d = dlvDate(r); if (!d) return; const n = Math.min(Math.max(parseInt(r.extra.days, 10) || 1, 1), 30); const cur = new Date(d); let day = 1;
+    while (day <= n) { if (day === 1 || (cur.getDay() !== 0 && cur.getDay() !== 6)) { (map[kf(cur)] = map[kf(cur)] || []).push({ r, day, n }); day++; } cur.setDate(cur.getDate() + 1); if (day === 1) day = 2; } });
   const names = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const first = (new Date(DLV_Y, DLV_M, 1).getDay() + 6) % 7, dim = new Date(DLV_Y, DLV_M + 1, 0).getDate();
   const todayK = new Date().toISOString().slice(0, 10);
@@ -19988,7 +19995,7 @@ function dlvRender() {
   for (let d = 1; d <= dim; d++) {
     const k = DLV_Y + '-' + String(DLV_M + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
     const ev = map[k] || [];
-    h += `<div style="min-height:84px;padding:4px;border:1px solid ${k === todayK ? 'var(--accent)' : 'var(--border)'};border-radius:6px;background:var(--bg3);overflow:hidden"><div style="font-size:11px;color:var(--fg3)">${d}</div>` + ev.map(r => `<div title="${esc(r.training_title || '')}" onclick="openOrderById('${esc(r.id)}')" style="cursor:pointer;margin-top:3px;font-size:11px;line-height:1.25;padding:2px 4px;border-radius:4px;background:rgba(59,130,246,.18);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.customer_name)}</div>`).join('') + '</div>';
+    h += `<div style="min-height:84px;padding:4px;border:1px solid ${k === todayK ? 'var(--accent)' : 'var(--border)'};border-radius:6px;background:var(--bg3);overflow:hidden"><div style="font-size:11px;color:var(--fg3)">${d}</div>` + ev.map(({ r, day, n }) => `<div title="${esc(r.training_title || '')}${n > 1 ? ' — day ' + day + '/' + n : ''}" onclick="openOrderById('${esc(r.id)}')" style="cursor:pointer;margin-top:3px;font-size:11px;line-height:1.25;padding:2px 4px;border-radius:4px;background:rgba(59,130,246,${day === 1 ? '.28' : '.14'});color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.customer_name)}${n > 1 ? ' · ' + day + '/' + n : ''}</div>`).join('') + '</div>';
   }
   el.innerHTML = h + '</div>';
 }
