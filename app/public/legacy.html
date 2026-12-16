@@ -19187,7 +19187,9 @@ async function loadApprovals() {
     try { const ol = await api('/orders?limit=200'); cands = (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived); } catch {}
     let bkLinks = {}; try { const bi = await api('/booking-imports?limit=200'); (Array.isArray(bi) ? bi : (bi.items || [])).forEach(b => { if (b.backend_link) { if (b.booking_ref) bkLinks[b.booking_ref] = b.backend_link; if (b.message_id) bkLinks[b.message_id] = b.backend_link; } }); } catch {}
     const nIcon = '<svg width="14" height="14" viewBox="0 0 64 64" style="vertical-align:-2px;margin-right:4px"><text x="32" y="52" text-anchor="middle" font-size="60" font-style="italic" font-weight="700" font-family="Arial,sans-serif" fill="#1f6fd0">N</text></svg>';
-    const candHtml = cands.map(r => {
+    let coordList = '';
+    if (cands.length) { try { const us = await api('/users'); const arr = Array.isArray(us) ? us : (us.items || us.users || []); coordList = '<datalist id="ap-coords">' + arr.map(u => `<option value="${escHtml(u.full_name || u.name || u.email || '')}"></option>`).join('') + '</datalist>'; } catch {} }
+    const candHtml = coordList + cands.map(r => {
       const x = r.extra, ap = x.approval || {}, msgs = ap.messages || [];
       const fld = (label, key, val, type) => `<div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">${label}</label><input id="ap-${key}-${r.id}" type="${type || 'text'}" value="${escHtml(val == null ? '' : val)}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px"></div>`;
       const model = x.paymentModel || 'after';
@@ -19211,6 +19213,7 @@ async function loadApprovals() {
                 <option value="down"${model==='down'?' selected':''}>Down payment (partial)</option></select></div>
             ${fld('Down payment (%)', 'down', x.downPaymentPct, 'number')}
             ${fld('Sales owner', 'sales', x.sales)}
+            <div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">Coordinator <span style="color:#ef4444">*</span></label><input id="ap-coord-${r.id}" list="ap-coords" autocomplete="off" placeholder="Who coordinates this order?" value="${escHtml(x.coordinator || (/bundesheer/i.test(r.customer_name || '') ? 'Sarah' : ''))}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px"></div>
           </div>
           <div style="margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="apSaveFields('${r.id}')">💾 Save changes</button></div>
           ${window.calcSummaryHtml ? window.calcSummaryHtml(x.calc) : ''}
@@ -19228,25 +19231,32 @@ async function loadApprovals() {
       el.innerHTML = '<div class="empty"><div class="empty-icon">✅</div><p>No pending approvals — all clear!</p></div>';
       return;
     }
-    el.innerHTML = candHtml + items.map(item => {
-      const priorityBadge = item.priority === 'high' ? 'badge-red' : item.priority === 'normal' ? 'badge-yellow' : 'badge-gray';
+    const apKind = it => {
+      const t = String(it.title || it.description || '').toLowerCase();
+      if (/rechnung|invoice|facture|mahnung/.test(t)) return ['🧾', 'Invoice', '#f59e0b'];
+      if (/vertrag|contract|miete|lease/.test(t)) return ['📑', 'Contract', '#8b5cf6'];
+      if (it.category === 'post' || /post|mail/.test(t)) return ['✉️', 'Mail', '#3b82f6'];
+      return ['✅', it.type || 'Approval', '#64748b'];
+    };
+    el.innerHTML = candHtml + '<div style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden">' + items.map(item => {
+      const [ic, kind, col] = apKind(item);
+      const title = String(item.title || item.description || '—').replace(/^(fwd|fw|re):\s*/i, '');
+      const when = item.requested_at || item.created_at;
+      const meta = [item.company ? String(item.company).replace(/^./, c => c.toUpperCase()) : '', item.requested_by || item.created_by || '', when ? fmtDate(when) : ''].filter(Boolean).join(' · ');
+      const isPost = item.category === 'post';
       return `
-        <div style="padding:14px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;background:var(--bg3)">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap">
-            <span class="badge badge-blue">${item.type || 'approval'}</span>
-            ${item.priority ? `<span class="badge ${priorityBadge}">${item.priority}</span>` : ''}
-            <strong style="font-size:14px">${item.title || item.description || '—'}</strong>
-            ${item.order_ref ? `<span style="font-size:12px;color:var(--fg3);margin-left:auto">${item.order_ref}</span>` : ''}
+        <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--bg3)">
+          <span style="font-size:18px;width:26px;text-align:center">${ic}</span>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:${col};border:1px solid ${col};border-radius:10px;padding:1px 7px;white-space:nowrap">${escHtml(kind)}</span><strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(title)}</strong></div>
+            ${meta ? `<div style="color:var(--fg3);font-size:11px;margin-top:2px">${escHtml(meta)}</div>` : ''}
           </div>
-          <div style="color:var(--fg2);font-size:12px;margin-bottom:4px">${item.requested_by || item.created_by || 'System'} · ${fmtDate(item.requested_at || item.created_at)}</div>
-          ${item.description && item.title ? `<div style="color:var(--fg2);font-size:12px;margin-bottom:8px">${item.description}</div>` : ''}
-          ${item.amount ? `<div style="font-size:13px;font-weight:600;color:var(--accent);margin-bottom:8px">${fmtEur(item.amount)}</div>` : ''}
-          <div style="display:flex;gap:8px">
-            <button class="btn btn-primary btn-sm" onclick="approveItem('${item.id}')">✅ Approve</button>
-            <button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red)" onclick="rejectItem('${item.id}')">✗ Reject</button>
-          </div>
+          ${item.amount ? `<span style="font-size:13px;font-weight:600;color:var(--accent)">${fmtEur(item.amount)}</span>` : ''}
+          ${isPost ? `<button class="btn btn-ghost btn-sm" title="Open the mail in the admin hub" onclick="try{(window.top||window).location.hash='#/swiss-admin'}catch(e){}">Open ↗</button>` : ''}
+          <button class="btn btn-primary btn-sm" onclick="approveItem('${item.id}')">Approve</button>
+          <button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red)" onclick="rejectItem('${item.id}')">Reject</button>
         </div>`;
-    }).join('');
+    }).join('') + '</div>';
     const appBadge = document.getElementById('badge-approvals');
     if (appBadge) { appBadge.textContent = items.length; appBadge.style.display = items.length ? '' : 'none'; }
     const statEl = document.getElementById('stat-approvals');
@@ -19282,11 +19292,13 @@ window.apSend = async function(id) {
 async function decideOrderCandidate(id, decision) {
   const r = (window._currentUser?.role || '').toLowerCase();
   if (r !== 'management' && r !== 'admin') { showToast('Only management can approve.'); return; }
+  const coordName = decision === 'approved' ? ((document.getElementById('ap-coord-' + id) || {}).value || '').trim() : '';
+  if (decision === 'approved' && !coordName) { showToast('Please choose the coordinator for this order.'); return; }
   try {
     const cur = await apGetOrder(id);
     const u = window._currentUser || {};
     const x = cur.extra || {};
-    const extra = Object.assign({}, x, { approval: Object.assign({}, x.approval, { status: decision, decidedBy: u.name || u.email || 'management', decidedAt: new Date().toISOString() }) });
+    const extra = Object.assign({}, x, coordName ? { coordinator: coordName } : {}, { approval: Object.assign({}, x.approval, { status: decision, decidedBy: u.name || u.email || 'management', decidedAt: new Date().toISOString() }) });
     if (decision === 'approved') {
       const fmt = x.amountNum ? Number(x.amountNum).toLocaleString('de-DE') + ' EUR' : '';
       extra.handoverDraft = { status: 'prepared', preparedAt: new Date().toISOString(), subject: 'Handover: ' + [x.bookingRef, cur.customer_name, cur.training_title].filter(Boolean).join(' - '),
@@ -19294,6 +19306,7 @@ async function decideOrderCandidate(id, decision) {
     }
     await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra }) });
     if (decision === 'approved') {
+      try { await api('/order-coordinators/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify({ coordinator_name: coordName }) }); } catch (ec) { console.warn('coordinator not saved', ec); }
       let moved = false;
       try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch (e1) {
         try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'SALES_CONFIRMED' }) }); await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch (e2) {}
