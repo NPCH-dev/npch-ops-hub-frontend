@@ -16906,7 +16906,14 @@ async function ckLoadPerformance() {
   // Which roles does the viewed person have? Several roles show as switchable chips.
   let roles = [];
   if (vr) roles = [vr];
-  else if (vu) roles = asSales.length || !asCoord.length ? ['sales'] : ['coordination'];
+  else if (vu) {
+    // Real roles of the person selected in "View as"; falls back to a guess from their orders
+    try { const ur = await api('/users'); const arr = Array.isArray(ur) ? ur : (ur && (ur.items || ur.users)) || [];
+      const f = vu.trim().toLowerCase(); const u = arr.find(x => String(x.full_name || x.name || '').trim().toLowerCase() === f) || arr.find(x => String(x.full_name || x.name || '').trim().toLowerCase().split(' ')[0] === f.split(' ')[0]);
+      if (u) roles = (u.roles || []).map(r => String(r.name || r).toLowerCase()).filter(Boolean);
+    } catch (e) {}
+    if (!roles.length) roles = asSales.length || !asCoord.length ? ['sales'] : ['coordination'];
+  }
   else { try { roles = String((window._currentUser && window._currentUser.role) || '').split(',').map(r => r.trim().toLowerCase()).filter(Boolean); } catch (e) {} }
   if (!vu && !vr && roles.includes('admin')) roles = ['sales', 'coordination', 'recruitment', 'finance', 'management', 'admin'];
   if (!roles.length) roles = ['sales'];
