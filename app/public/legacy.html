@@ -5650,7 +5650,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   <button class="plb-ic" onclick="event.stopPropagation();plb.delSection(${si})" title="Delete">🗑</button>
                 </div>`;
               const ecols = +s.columns > 1 ? +s.columns : 1;
-              if(ecols > 1) html += `<div class="plb-colgrid" style="grid-template-columns:repeat(${ecols},minmax(0,1fr))">` + Array.from({length: ecols}, (_, ci) => `<div class="plb-colz" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},-1,${ci + 1})"><div class="plb-colh">Column ${ci + 1}</div>@@COL${si}_${ci + 1}@@</div>`).join('') + `</div>`;
+              if(ecols > 1 && !(PLB_SCOLL[si] && !isTk)) html += `<div class="plb-colgrid" style="grid-template-columns:repeat(${ecols},minmax(0,1fr))">` + Array.from({length: ecols}, (_, ci) => `<div class="plb-colz" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},-1,${ci + 1})"><div class="plb-colh">Column ${ci + 1}</div>@@COL${si}_${ci + 1}@@</div>`).join('') + `</div>`;
               ((PLB_SCOLL[si] && s.id !== 's_tasks') ? [] : (s.blocks || [])).forEach((b, bi) => {
                 const bs = PLB.sel && PLB.sel.kind === 'block' && PLB.sel.s === si && PLB.sel.b === bi;
                 const cond = b.show_if ? ` · if ${b.show_if.field} ${('eq' in b.show_if) ? '= ' + b.show_if.eq : '≠ ' + b.show_if.ne}` : '';
