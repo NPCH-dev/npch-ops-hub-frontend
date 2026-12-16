@@ -13316,9 +13316,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         <!-- Toolbar: view selector + mode toggle + actions -->
         <div class="ck-board-toolbar">
           <div class="ck-view-btns">
-            <button class="ck-view-btn active" data-view="dept" onclick="switchBoardView('dept')">
+            <button class="ck-view-btn active" data-view="dept" onclick="ckDeptClick(event)">
               <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-              Department
+              <span id="ck-dept-label">Department</span>
             </button>
             <button class="ck-view-btn" data-view="mine" onclick="switchBoardView('mine')">
               <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -15757,17 +15757,29 @@ function ckVisibleDepts() {
 
 function renderDeptSubtabs() {
   const bar = document.getElementById('ck-dept-subtabs');
-  if (!bar) return;
-  if (CK_VIEW !== 'dept') { bar.style.display = 'none'; return; }
+  if (bar) bar.style.display = 'none';
   const depts = ckVisibleDepts();
   if (CK_DEPT_FILTER && !depts.includes(CK_DEPT_FILTER)) CK_DEPT_FILTER = null;
-  bar.style.display = 'flex';
-  bar.innerHTML = [null, ...depts].map(d => {
-    const label = d || 'All';
-    const active = CK_DEPT_FILTER === d;
-    return `<button class="ck-dept-tab${active?' active':''}" onclick="switchDeptFilter(${d ? "'"+d+"'" : 'null'})">${label}</button>`;
-  }).join('');
+  const lab = document.getElementById('ck-dept-label');
+  if (lab) lab.textContent = 'Department' + (CK_VIEW === 'dept' && CK_DEPT_FILTER ? ': ' + CK_DEPT_FILTER : '');
 }
+
+// Clicking "Department" opens a choice of the departments the person belongs to ("All" is always there)
+window.ckDeptClick = function(ev) {
+  if (ev) ev.stopPropagation();
+  const old = document.getElementById('ck-dept-menu');
+  if (old) { old.remove(); return; }
+  if (CK_VIEW !== 'dept') { switchBoardView('dept'); }
+  const btn = document.querySelector('.ck-view-btn[data-view="dept"]');
+  const r = btn.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.id = 'ck-dept-menu';
+  m.style.cssText = 'position:fixed;z-index:3000;left:' + r.left + 'px;top:' + (r.bottom + 4) + 'px;min-width:170px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.35)';
+  m.innerHTML = [null, ...ckVisibleDepts()].map(d => `<div class="ck-dept-item" data-dept="${d || ''}" style="padding:7px 12px;border-radius:7px;font-size:12px;cursor:pointer;color:var(--fg);${CK_DEPT_FILTER === d ? 'background:var(--accent);color:#fff;' : ''}">${d || 'All departments'}</div>`).join('');
+  m.addEventListener('click', e => { const it = e.target.closest('.ck-dept-item'); if (!it) return; switchDeptFilter(it.dataset.dept || null); m.remove(); });
+  document.body.appendChild(m);
+  setTimeout(() => document.addEventListener('click', function h() { const x = document.getElementById('ck-dept-menu'); if (x) x.remove(); document.removeEventListener('click', h); }), 0);
+};
 
 function switchDeptFilter(dept) {
   CK_DEPT_FILTER = dept;
