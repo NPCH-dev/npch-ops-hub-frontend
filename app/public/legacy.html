@@ -2295,6 +2295,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             <option value="Online">Online</option>
             <option value="Inhouse">Inhouse</option>
           </select>
+          <span id="ob-extra-filters" style="display:contents"></span>
+          <button type="button" id="ob-filter-edit" onclick="obFilterEditor()" title="Choose which fields you can filter by" style="padding:7px 10px;border-radius:6px;border:1px dashed var(--border);background:transparent;color:var(--fg2);font-size:12px;cursor:pointer">+ Filters</button>
           <span id="ob-count" style="font-size:12px;color:var(--fg3);white-space:nowrap"></span>
           <div style="flex:1;min-width:12px"></div>
           <div id="ob-bulk-actions" style="display:none;gap:6px;align-items:center;flex-shrink:0">
@@ -3746,6 +3748,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
         window.ordersShowAll = function(){ window._ordersMine = false; render(MOCK); };
         function render(data){
+          try { if(window.obBuildExtra) window.obBuildExtra(); } catch(e){}
           if(window._ordersMine){ data = data.filter(o => window.wtIsMine({assignee_name:o.sales}) || window.wtIsMine({assignee_name:o.coordinator}) || window.wtIsMine({assignee_name:o.trainer})); }
           const sorted = sortedData(data);
           const tbody = document.getElementById('orders-tbody');
@@ -7462,12 +7465,53 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const l = document.getElementById('ob-location-filter').value;
           const filtered = MOCK.filter(o=>{
             const matchQ = !q || [o.seq,o.customer,o.training,o.contact,o.region,o.sales].some(x=>(x||'').toLowerCase().includes(q));
-            return matchQ && (!s||o.status===s) && (!r||o.region===r) && (!l||o.location===l);
+            return matchQ && (!s||o.status===s) && (!r||o.region===r) && (!l||o.location===l) && obExtraOk(o);
           });
           render(filtered);
           updateKPIs(filtered);
         }
 
+
+        // ── Configurable extra filters (any order field can become a filter) ──────────
+        const OB_LABELS = { sales:'Sales owner', coordinator:'Coordinator', trainer:'Trainer', location:'Format / location', region:'Region', entity:'Entity', paymentTerms:'Payment terms', customer:'Customer', contact:'Key contact', days:'Training days', module:'Module', status:'Status', po:'PO required', contractRequired:'Contract required' };
+        const OB_DEFAULT = ['sales','coordinator'];
+        window._obExtra = {};
+        function obActiveKeys(){ try { const v = JSON.parse(localStorage.getItem('npch_ob_filters') || 'null'); if(Array.isArray(v)) return v; } catch(e){} return OB_DEFAULT.slice(); }
+        function obCatalog(){
+          const keys = {}; MOCK.forEach(o => Object.keys(o).forEach(k => { const v = o[k]; if(v === '' || v == null || typeof v === 'object' || typeof v === 'function') return; (keys[k] = keys[k] || new Set()).add(String(v)); }));
+          const out = Object.keys(keys).filter(k => keys[k].size > 1 && keys[k].size <= 40 && !/^(id|companyId|link|bookingId|seq|date|created|updated)/i.test(k) && !/Comment|Url|Link|Id$|At$|Date$|Text$/.test(k)).map(k => ({ key:k, label: OB_LABELS[k] || k.replace(/([A-Z])/g,' $1').replace(/^./, c => c.toUpperCase()) }));
+          Object.keys(OB_LABELS).forEach(k => { if(!out.some(x => x.key === k)) out.push({ key:k, label:OB_LABELS[k] }); });
+          return out.sort((a,b) => a.label.localeCompare(b.label));
+        }
+        function obExtraOk(o){ return Object.entries(window._obExtra).every(([k,v]) => !v || String(o[k] == null ? '' : o[k]) === v); }
+        let _obSig = '';
+        window.obBuildExtra = function(){
+          const host = document.getElementById('ob-extra-filters'); if(!host) return;
+          const keys = obActiveKeys();
+          const vals = keys.map(k => [k, [...new Set(MOCK.map(o => o[k]).filter(v => v !== '' && v != null && typeof v !== 'object').map(String))].sort((a,b) => a.localeCompare(b,'de'))]);
+          const sig = JSON.stringify(vals);
+          if(sig === _obSig) return; _obSig = sig;
+          const lab = k => (obCatalog().find(c => c.key === k) || {}).label || k;
+          host.innerHTML = vals.map(([k, list]) => `<select data-obx="${k}" title="${lab(k)}" style="padding:7px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);color:var(--fg);font-size:13px;max-width:170px"><option value="">All ${lab(k)}</option>${list.map(v => `<option value="${String(v).replace(/"/g,'&quot;')}"${window._obExtra[k] === v ? ' selected' : ''}>${v}</option>`).join('')}</select>`).join('');
+          host.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => { window._obExtra[sel.dataset.obx] = sel.value; filter(); }));
+        };
+        window.obFilterEditor = function(){
+          let ov = document.getElementById('ob-filter-ed'); if(ov) ov.remove();
+          const cat = obCatalog(), on = new Set(obActiveKeys());
+          ov = document.createElement('div'); ov.id = 'ob-filter-ed';
+          ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
+          ov.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:18px 20px;width:420px;max-width:92vw;max-height:80vh;display:flex;flex-direction:column;gap:10px">
+            <div style="font-size:15px;font-weight:700">Edit filters</div>
+            <div style="font-size:12px;color:var(--fg3)">Pick the order fields you want to filter by. Your choice is saved for you.</div>
+            <div style="overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;padding:6px 0">${cat.map(c => `<label style="font-size:13px;display:flex;gap:7px;align-items:center;cursor:pointer"><input type="checkbox" value="${c.key}" ${on.has(c.key) ? 'checked' : ''}>${c.label}</label>`).join('')}</div>
+            <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-sm" id="obfe-reset">Reset</button><button class="btn btn-sm" id="obfe-cancel">Cancel</button><button class="btn btn-sm btn-primary" id="obfe-save">Save</button></div></div>`;
+          document.body.appendChild(ov);
+          const close = () => ov.remove();
+          ov.querySelector('#obfe-cancel').onclick = close;
+          ov.addEventListener('click', e => { if(e.target === ov) close(); });
+          ov.querySelector('#obfe-reset').onclick = () => { try { localStorage.removeItem('npch_ob_filters'); } catch(e){} window._obExtra = {}; _obSig = ''; obBuildExtra(); filter(); close(); };
+          ov.querySelector('#obfe-save').onclick = () => { const ks = [...ov.querySelectorAll('input:checked')].map(i => i.value); try { localStorage.setItem('npch_ob_filters', JSON.stringify(ks)); } catch(e){} Object.keys(window._obExtra).forEach(k => { if(!ks.includes(k)) delete window._obExtra[k]; }); _obSig = ''; obBuildExtra(); filter(); close(); };
+        };
         ['ob-search','ob-status-filter','ob-region-filter','ob-location-filter'].forEach(id=>{
           const el = document.getElementById(id);
           el.addEventListener(id==='ob-search'?'input':'change', filter);
@@ -7541,7 +7585,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const l = document.getElementById('ob-location-filter')?.value||'';
             const filtered = MOCK.filter(o=>{
               const matchQ = !q || [o.seq,o.customer,o.training,o.contact,o.region,o.sales].some(x=>(x||'').toLowerCase().includes(q));
-              return matchQ && statuses.includes(o.status) && (!r||o.region===r) && (!l||o.location===l);
+              return matchQ && statuses.includes(o.status) && (!r||o.region===r) && (!l||o.location===l) && obExtraOk(o);
             });
             render(filtered);
             return;
