@@ -12352,6 +12352,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         window.initDevRole = initDevRole;
         window.onDevRoleChange = onDevRoleChange;
         async function ordersLoadLive(){
+          for(let i = MOCK.length - 1; i >= 0; i--){ if(MOCK[i]._apTemp) MOCK.splice(i, 1); }
           const showArch = !!window._showArchivedOrders;
           try {
             await window.unread.load('order');
@@ -12387,7 +12388,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           try { if(document.documentElement.classList.contains('embed') && window.parent !== window && (location.hash || '').replace('#','').split('?')[0] !== 'orders'){ sessionStorage.setItem('npch_open_order', id); if(statusKey) sessionStorage.setItem('npch_open_status', statusKey); window.parent.location.hash = '#/orders'; return; } } catch(e){}
           navigate('orders');
           let ix = MOCK.findIndex(o => o.id === id);
-          if(ix < 0){ try { await ordersLoadLive(); } catch(e){} ix = MOCK.findIndex(o => o.id === id); }
+          if(ix < 0 || MOCK[ix]._apTemp){ try { await ordersLoadLive(); } catch(e){} ix = MOCK.findIndex(o => o.id === id); }
           if(ix < 0){ showToast('Order not found'); return; }
           setTimeout(() => { try { showDetail(ix); ordersFocus(ix, statusKey); } catch(e){} }, 150);
         };
@@ -20063,7 +20064,7 @@ window.apCostsMount = function(id, order){
     const M = window.MOCK; if(!M || !window.renderCosts) return;
     let i = M.findIndex(o => o.id === id);
     const x = order.extra || {};
-    if(i < 0){ M.push(Object.assign({ region:'D', entity:'NP GER', location:'Online', days:'', delivery:'', amountNum:0, amount:'', paymentTerms:'', po:false }, x, { id: id, seq: x.seq || ('B' + String(id).slice(0,6)), customer: order.customer_name || x.customer || '', training: order.training_title || x.training || '', status: order.status || 'BOOKING_RECEIVED' })); i = M.length - 1; }
+    if(i < 0){ M.push(Object.assign({ region:'D', entity:'NP GER', location:'Online', days:'', delivery:'', amountNum:0, amount:'', paymentTerms:'', po:false }, x, { id: id, seq: x.seq || ('B' + String(id).slice(0,6)), customer: order.customer_name || x.customer || '', training: order.training_title || x.training || '', status: order.status || 'BOOKING_RECEIVED', _apTemp: true })); i = M.length - 1; }
     const o = M[i]; o.amountNum = x.amountNum != null ? x.amountNum : o.amountNum; o.simpleCosts = o.simpleCosts || x.simpleCosts || {};
     const sc = o.simpleCosts; if(sc.deliveryFormat === undefined) sc.deliveryFormat = String(x.location || '').toLowerCase() === 'online' ? 'online' : 'onsite';
     const el = document.getElementById('ap-costs-' + id); if(!el) return;
