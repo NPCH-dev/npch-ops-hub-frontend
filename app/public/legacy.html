@@ -9716,7 +9716,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             await api('/crm/companies/' + encodeURIComponent(id) + '/scan', { method: 'POST' });
             showToast('Enrichment started. The data updates when the scan is finished.'); custPollIntel(oIdx);
           }catch(err){
-            showToast(String(err && err.message) === 'no-company' || /404|not found/i.test(String(err && err.message)) ? 'Enrichment is not available yet: the CRM backend (BE-076 / BE-079) is not live.' : 'Enrichment failed: ' + (err && err.message || err));
+            const em = String(err && err.message || err);
+            showToast(em === 'no-company' ? 'This order is not linked to a company yet. Link the company first, then enrich.' : /503|not configured/i.test(em) ? 'The enrichment workflow is not set up on the server yet.' : /404|not found/i.test(em) ? 'This company was not found in the CRM.' : 'Enrichment failed: ' + em);
           }finally{
             if(btn){ btn.disabled = false; btn.lastChild.textContent = 'Enrich Data'; }
           }
@@ -20201,7 +20202,7 @@ function dlvRender() {
   const names = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const first = (new Date(DLV_Y, DLV_M, 1).getDay() + 6) % 7, dim = new Date(DLV_Y, DLV_M + 1, 0).getDate();
   const todayK = new Date().toISOString().slice(0, 10);
-  let h = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><button class="btn btn-sm" onclick="dlvNav(-1)">&#8249;</button><b style="min-width:140px;text-align:center">${names[DLV_M]} ${DLV_Y}</b><button class="btn btn-sm" onclick="dlvNav(1)">&#8250;</button><button class="btn btn-sm" onclick="dlvNav(0)">Today</button><span style="color:var(--fg3);font-size:12px;margin-left:auto">${rows.length} trainings scheduled</span></div>`;
+  let h = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><button class="btn btn-sm" onclick="dlvNav(-1)">&#8249;</button><b style="min-width:140px;text-align:center">${names[DLV_M]} ${DLV_Y}</b><button class="btn btn-sm" onclick="dlvNav(1)">&#8250;</button><button class="btn btn-sm" onclick="dlvNav(0)">Today</button><span style="color:var(--fg3);font-size:12px;margin-left:auto">${rows.filter(r => { const d = dlvDate(r); return d && d.getFullYear() === DLV_Y && d.getMonth() === DLV_M; }).length} in this month · ${rows.length} in total${(() => { const now = new Date(); now.setHours(0,0,0,0); const nx = rows.map(dlvDate).filter(d => d && d >= now).sort((a, b) => a - b)[0]; return nx && !(nx.getFullYear() === DLV_Y && nx.getMonth() === DLV_M) ? ' · <a href="#" onclick="DLV_Y=' + nx.getFullYear() + ';DLV_M=' + nx.getMonth() + ';dlvRender();return false" style="color:var(--accent)">next: ' + nx.toLocaleDateString('en-GB') + '</a>' : ''; })()}</span></div>`;
   h += '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">' + ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<div style="font-size:11px;color:var(--fg3);padding:4px;text-transform:uppercase">${d}</div>`).join('');
   for (let i = 0; i < first; i++) h += '<div></div>';
   for (let d = 1; d <= dim; d++) {
