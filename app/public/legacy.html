@@ -9148,7 +9148,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function smMasterVal(o, key){
           const m = { customerName:o.customer, trainingTitle:o.training, deliveryDate:o.delivery, bookingRef:o.bookingRef,
                       offerNumber:o.offerNumber, salesOwner:o.sales, paymentTerms:o.paymentTerms, confirmedAmt:o.amountNum || '',
-                      trainerName:o.trainer };
+                      trainerName:o.trainer, coordinator:o.coordinator, handoverDate:o.handoverDate || new Date().toISOString().slice(0,10) };
           const v = m[key];
           return (v === undefined || v === null || v === 0) ? '' : v;
         }
@@ -9318,7 +9318,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           });
 
           // Write entered stage data back to the order master data
-          const _bk = { offerNumber:'offerNumber', salesOwner:'sales', paymentTerms:'paymentTerms', trainerName:'trainer' };
+          const _bk = { offerNumber:'offerNumber', salesOwner:'sales', paymentTerms:'paymentTerms', trainerName:'trainer', coordinator:'coordinator', handoverDate:'handoverDate' };
           (STAGE_FIELDS[targetStatus] || []).forEach(f => {
             const inp = document.getElementById('smf_' + f.key);
             const v = inp ? inp.value.trim() : '';
@@ -9326,6 +9326,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(_bk[f.key]) o[_bk[f.key]] = v;
             else if(f.key === 'confirmedAmt'){ o.amountNum = parseFloat(v) || o.amountNum; }
           });
+          if(targetStatus === 'HANDOVER_TO_COORDINATION' && o.coordinator && o.id) api('/order-coordinators/' + encodeURIComponent(o.id), { method:'PUT', body: JSON.stringify({ coordinator_name: o.coordinator }) }).catch(()=>{});
           // Update order status
           o.status = targetStatus;
           if(o.id){ const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
