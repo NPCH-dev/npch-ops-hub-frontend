@@ -5217,7 +5217,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const due = t.due_date ? String(t.due_date).slice(0, 10) : '';
             const late = due && due < todayIso;
             const mine = window.wtIsMine(t);
-            return `<div class="mb-prio-item" style="cursor:pointer" onclick="navigate('orders');setTimeout(()=>{ if(${idx} >= 0 && window.showDetail) showDetail(${idx}); }, 120)">
+            return `<div class="mb-prio-item" style="cursor:pointer" onclick="openOrderById('${plbEsc(t.order_id)}')">
               <div class="mb-prio-dot ${late ? 'red' : 'blue'}"></div>
               <div class="mb-prio-body"><div class="mb-prio-name">${plbEsc(t.title)}</div><div class="mb-prio-meta">${plbEsc(o ? o.customer : 'Order')} · ${plbEsc(t.status_key || '')}</div></div>
               <div style="display:flex;align-items:center;gap:10px;font-size:11px"><span style="color:${mine ? 'var(--accent)' : 'var(--fg3)'}">${plbEsc(mine ? 'You' : (t.assignee_name || 'Unassigned'))}</span><span style="color:${late ? '#ef4444' : 'var(--fg3)'}">${due ? due.split('-').reverse().join('.') : 'no due date'}</span></div></div>`;
@@ -12160,6 +12160,16 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!on){ for(let i = MOCK.length - 1; i >= 0; i--){ if(MOCK[i].archived) MOCK.splice(i, 1); } render(MOCK); updateKPIs(); }
           else { ordersLoadLive(); }
         };
+        window.ordersLoadLive = ordersLoadLive;
+        // Open an order by its id from anywhere (cockpit, today, work board): loads the order list first if it is not there yet
+        window.openOrderById = async function(id){
+          if(!id) return;
+          navigate('orders');
+          let ix = MOCK.findIndex(o => o.id === id);
+          if(ix < 0){ try { await ordersLoadLive(); } catch(e){} ix = MOCK.findIndex(o => o.id === id); }
+          if(ix < 0){ showToast('Order not found'); return; }
+          setTimeout(() => { try { showDetail(ix); } catch(e){} }, 150);
+        };
         window._ordersInit = function(){ render(MOCK); updateKPIs(); applyNavAccess(); ordersLoadLive(); };
         window._ordersInit();
       })();
@@ -16102,7 +16112,7 @@ function ckDetTab(tab) {
 function openTaskDetail(taskId) {
   if (String(taskId).indexOf('ap-') === 0) { navigate('approvals'); return; }
   const wt = CK_TASKS.find(x => x.id === taskId);
-  if (wt && wt.wt_id) { const ix = (window.MOCK || []).findIndex(o => o.id === wt.wt_order); navigate('orders'); setTimeout(() => { if (ix >= 0 && window.showDetail) showDetail(ix); }, 120); return; }
+  if (wt && wt.wt_id) { window.openOrderById(wt.wt_order); return; }
   if (wt && wt.admin_id) { location.hash = '#/swiss-admin'; return; }
   const t = CK_TASKS.find(x => x.id === taskId);
   if (!t) return;
