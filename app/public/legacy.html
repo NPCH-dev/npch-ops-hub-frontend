@@ -13446,8 +13446,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         <div class="card" style="grid-column:1/-1">
           <div class="card-header" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             My Inbox
-            <span style="font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#ef4444;border:2px dashed #ef4444;border-radius:6px;padding:2px 8px">Mockup — not finished</span>
-            <span style="font-size:12px;font-weight:400;color:var(--fg3)">An agent reads your mailbox and suggests action items. Nothing is sent or created without your click.</span>
+            <span style="font-size:12px;font-weight:400;color:var(--fg3)">Suggestions from the mailbox scan for your orders. Nothing is sent or created without your click.</span>
           </div>
           <div class="card-body" id="cockpit-inbox-list"></div>
         </div>
@@ -17086,26 +17085,27 @@ async function ckLoadPerformanceInner() {
 }
 
 
-// ── My Inbox (mockup): suggested action items from the mailbox ─────────────────
-window._ckInbox = window._ckInbox || [
-  { id:1, prio:'High', from:'procurement@wienit.example', subject:'PO 4500123 for OWASP GenAI training', summary:'Customer sent the purchase order. Needs to be attached to the order and passed to finance.', suggest:'Attach PO to order NP-DACH-2026-0002 and mark "PO received"', order:'NP-DACH-2026-0002', when:'09:12' },
-  { id:2, prio:'High', from:'trainer@example.com', subject:'Re: Availability 20–21 Jan', summary:'Trainer confirms both days but asks for the room plan and participant list by Friday.', suggest:'Task: send room plan and participant list to trainer by Fri', order:'NP-DACH-2026-0002', when:'08:47' },
-  { id:3, prio:'Normal', from:'accounting@customer.example', subject:'Invoice question RG-2026-00112', summary:'Customer asks why the invoice shows 19% VAT. Needs an answer from finance.', suggest:'Forward to Finance (Merve) and reply to customer after answer', order:'', when:'Yesterday' },
-  { id:4, prio:'Low', from:'newsletter@vendor.example', subject:'Webinar: Q1 product updates', summary:'No action needed. Marketing mail.', suggest:'Archive', order:'', when:'Yesterday' }
-];
-window.ckInboxRender = function(){
+// ── My Inbox: suggested action items from the mailbox scan (read-only, you decide) ──
+window._ckInbox = [];
+window.ckInboxRender = async function(){
   const host = document.getElementById('cockpit-inbox-list'); if(!host) return;
   const esc = v => (typeof escHtml === 'function' ? escHtml(String(v == null ? '' : v)) : String(v == null ? '' : v));
-  const col = { High:'#ef4444', Normal:'#f59e0b', Low:'#64748b' };
+  let vu = ''; try { vu = localStorage.getItem('npch_view_as') || ''; } catch (e) {}
+  try { const r = await api('/inbox-suggestions?status=open' + (vu ? '&for_name=' + encodeURIComponent(vu) : '')); window._ckInbox = Array.isArray(r) ? r : []; } catch (e) { window._ckInbox = []; }
+  const col = { high:'#ef4444', normal:'#f59e0b', low:'#64748b' };
   const items = window._ckInbox;
   host.innerHTML = items.length ? items.map(m => `<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);align-items:flex-start;flex-wrap:wrap">
-      <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:#fff;background:${col[m.prio]};border-radius:4px;padding:2px 6px;margin-top:2px">${m.prio}</span>
-      <div style="flex:1;min-width:260px"><div style="font-size:13px;font-weight:600">${esc(m.subject)} <span style="font-weight:400;color:var(--fg3);font-size:11px">· ${esc(m.from)} · ${esc(m.when)}</span></div>
+      <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:#fff;background:${col[m.priority] || col.normal};border-radius:4px;padding:2px 6px;margin-top:2px">${esc(m.priority || 'normal')}</span>
+      <div style="flex:1;min-width:260px"><div style="font-size:13px;font-weight:600">${m.gmail_url ? '<a href="' + esc(m.gmail_url) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(m.subject) + '</a>' : esc(m.subject)} <span style="font-weight:400;color:var(--fg3);font-size:11px">· ${esc(m.from_addr)}${m.received_at ? ' · ' + esc(String(m.received_at).slice(0, 16).replace('T', ' ')) : ''}</span></div>
         <div style="font-size:12px;color:var(--fg2);margin-top:2px">${esc(m.summary)}</div>
-        <div style="font-size:12px;margin-top:4px"><span style="color:var(--fg3)">Suggestion:</span> <b>${esc(m.suggest)}</b>${m.order ? ' <span style="color:var(--fg3)">· ' + esc(m.order) + '</span>' : ''}</div></div>
-      <div style="display:flex;gap:6px"><button class="btn btn-sm btn-primary" onclick="ckInboxAct(${m.id},'accept')">Accept</button><button class="btn btn-sm" onclick="ckInboxAct(${m.id},'dismiss')">Dismiss</button></div></div>`).join('') : '<div style="color:var(--fg3);font-size:12px;padding:8px 0">Inbox clear — no open suggestions.</div>';
+        <div style="font-size:12px;margin-top:4px"><span style="color:var(--fg3)">Suggestion:</span> <b>${esc(m.suggestion)}</b>${m.order_id ? ' <a href="#" onclick="openOrderById(\'' + esc(m.order_id) + '\',\'' + esc(m.order_status_at_scan || '') + '\');return false" style="color:var(--accent)">· ' + esc(m.order_seq || m.order_customer || 'order') + '</a>' : ''}${m.fulfils_expected_step ? ' <span style="color:#22c55e">· fulfils the expected step</span>' : ''}</div></div>
+      <div style="display:flex;gap:6px"><button class="btn btn-sm btn-primary" onclick="ckInboxAct('${esc(m.id)}','accept')">Accept</button><button class="btn btn-sm" onclick="ckInboxAct('${esc(m.id)}','dismiss')">Dismiss</button></div></div>`).join('') : '<div style="color:var(--fg3);font-size:12px;padding:8px 0">No open suggestions. They appear here when the mailbox scan finds something for your orders.</div>';
 };
-window.ckInboxAct = function(id, a){ window._ckInbox = window._ckInbox.filter(m => m.id !== id); ckInboxRender(); showToast(a === 'accept' ? 'Mockup: in the live version this creates the task' : 'Dismissed'); };
+window.ckInboxAct = async function(id, a){
+  try { const r = await api('/inbox-suggestions/' + encodeURIComponent(id), { method:'PATCH', body: JSON.stringify({ action: a }) }); showToast(a === 'accept' ? (r && r.work_task_id ? 'Accepted. Task created.' : 'Accepted.') : 'Dismissed.'); }
+  catch (e) { showToast('Could not save: ' + ((e && e.message) || e)); }
+  ckInboxRender();
+};
 window.ckOpenTaskOnBoard = function(id) { switchCockpitTab('board'); switchBoardView('dept'); setTimeout(() => openTaskDetail(id), 250); };
 async function ckViewRoles() {
   let vu = '', vr = ''; try { vu = localStorage.getItem('npch_view_as') || ''; vr = localStorage.getItem('npch_view_role') || ''; } catch (e) {}
