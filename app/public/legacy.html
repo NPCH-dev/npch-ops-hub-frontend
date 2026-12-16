@@ -19520,11 +19520,7 @@ async function decideOrderCandidate(id, decision, coordOverride) {
     await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra }) });
     if (decision === 'approved') {
       try { await api('/order-coordinators/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify({ coordinator_name: coordName }) }); } catch (ec) { console.warn('coordinator not saved', ec); }
-      let moved = false;
-      try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch (e1) {
-        try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'SALES_CONFIRMED' }) }); await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch (e2) {}
-      }
-      showToast(moved ? 'Approved' : 'Approved (status change failed)');
+      showToast('Approved · coordinator: ' + coordName);
     } else showToast('Order rejected');
     loadApprovals();
   } catch (e) { showToast('Error: ' + e.message); }
