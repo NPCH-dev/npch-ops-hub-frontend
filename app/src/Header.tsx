@@ -50,9 +50,9 @@ export default function Header({ pending = [], onPendingOpen = () => {}, greetin
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10" /><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>
         </button>
         <div ref={bellBox} className="relative">
-          <button type="button" title="Notifications" aria-label={'Notifications' + (pending.length ? ' (' + pending.length + ' open)' : '')} aria-expanded={bell} onClick={() => setBell(v => !v)} className={iconBtn}>
+          <button type="button" title={pending.length ? 'Notifications: ' + pending.length + (pending.length === 1 ? ' approval is' : ' approvals are') + ' waiting for your decision' : 'Notifications: nothing is waiting for you'} aria-label={'Notifications' + (pending.length ? ' (' + pending.length + ' open)' : '')} aria-expanded={bell} onClick={() => setBell(v => !v)} className={iconBtn}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
-            {pending.length > 0 && <span className="absolute -right-0.5 -top-0.5 flex min-w-[16px] items-center justify-center rounded-full border-2 border-[var(--header-bg)] bg-bad px-[3px] text-[9px] font-bold leading-[12px] text-white">{pending.length > 9 ? '9+' : pending.length}</span>}
+            {pending.length > 0 && <span title={pending.length + ' open approvals'} className="absolute -right-0.5 -top-0.5 flex min-w-[16px] items-center justify-center rounded-full border-2 border-[var(--header-bg)] bg-bad px-[3px] text-[9px] font-bold leading-[12px] text-white">{pending.length > 9 ? '9+' : pending.length}</span>}
           </button>
           {bell && (
             <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-[9999] w-[340px] max-w-[92vw] overflow-hidden rounded-[10px] border border-line bg-surface2 shadow-[0_8px_24px_rgba(0,0,0,.35)]">
