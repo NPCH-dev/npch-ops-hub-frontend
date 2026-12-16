@@ -2620,6 +2620,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .plb-sec.sel { border-color:var(--accent,#6366f1); }
         .plb-sec-h { display:flex; align-items:center; gap:8px; padding:8px 10px; font-size:12px; font-weight:700; color:var(--fg); cursor:pointer; border-bottom:1px solid var(--border); }
         .plb-sec-h .plb-sp { flex:1; }
+        .plb-missing { outline:1.5px solid #ef4444; outline-offset:3px; border-radius:6px; background:rgba(239,68,68,.07); }
+        .plb-missing .od-sm-label { color:#ef4444 !important; }
         .plb-ic { cursor:pointer; color:var(--fg3); padding:0 4px; font-size:13px; background:none; border:none; }
         .plb-ic:hover { color:var(--fg); }
         .plb-blk { display:flex; align-items:center; gap:8px; padding:7px 10px; margin:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:12px; cursor:pointer; background:var(--bg2,#1a1d2e); color:var(--fg); }
@@ -5464,6 +5466,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               if(v == null || v === '' || v === false || (b.type === 'orderfield' && (b.format === 'currency') && !(Number(v) > 0))) missing.push(b.label || b.key || b.source);
             }));
             if(missing.length){
+              try { const want = missing.map(m => String(m).replace(/\s*\*$/,'').trim().toLowerCase()); let first = null; document.querySelectorAll('.od-sm-field').forEach(f => { const l = f.querySelector('.od-sm-label'); const t = l ? l.textContent.replace(/\s*\*$/,'').trim().toLowerCase() : ''; if(want.includes(t)){ f.classList.add('plb-missing'); if(!first) first = f; } }); if(first) first.scrollIntoView({ block:'center', behavior:'smooth' }); } catch(e){}
               sp02Modal('Missing required items', `<div style="font-size:13px;color:var(--fg2);margin-bottom:10px">Please complete before advancing:</div><ul style="margin:0;padding-left:18px;font-size:12px;color:#fca5a5">${missing.map(m=>`<li>${plbEsc(m)}</li>`).join('')}</ul>`, [{ label:'OK', primary:true, action:null }]);
               return;
             }
@@ -10518,7 +10521,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
           window.forceCloseNewOrderPanel();
         };
-        document.addEventListener('input', e => { if(e.target && e.target.closest && e.target.closest('#no-panel') && document.getElementById('no-panel').classList.contains('open')) window._noDirty = true; }, true);
+        document.addEventListener('input', e => { try { const pf = e.target.closest && e.target.closest('.plb-missing'); if(pf) pf.classList.remove('plb-missing'); } catch(_){}
+          if(e.target && e.target.closest && e.target.closest('#no-panel') && document.getElementById('no-panel').classList.contains('open')) window._noDirty = true; }, true);
         document.addEventListener('change', e => { if(e.target && e.target.closest && e.target.closest('#no-panel') && document.getElementById('no-panel').classList.contains('open')) window._noDirty = true; }, true);
 
         // ── New Order: bookings dropdown + sales team ─────────────────────────
