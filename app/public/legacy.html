@@ -5063,12 +5063,92 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         window.plbCsSave = async () => { try { await scSet('cardstyle', window.PLB_CS, 'Default card style saved'); showToast('Default card style saved'); } catch(e){ showToast('Save failed: ' + ((e && e.message) || e)); } };
         window.plbCsReset = () => { window.PLB_CS = Object.assign({}, PLB_CS_DEF); plbApplyCardStyle(); plb.renderProps(); };
         setTimeout(plbLoadCardStyle, 1500);
+        // ── Work tasks: real tasks per order (assignee, deadline, result), generated from the layout's task objects ──
+        const WT = {};
+        const WT_RT = { task_email:'email', task_document:'document', task_event:'event', task_inform:'inform', task_approval:'approval', task_checklist:'checklist', task_comment:'comment' };
+        const wtOrder = oIdx => ((MOCK[oIdx] || {}).id) || null;
+        const wtState = id => WT[id] || (WT[id] = { tasks:[], loaded:false, loading:false, coord:'', ensured:{} });
+        async function wtLoad(id){
+          const st = wtState(id); st.loading = true;
+          try { const r = await api('/work-tasks?order_id=' + encodeURIComponent(id)); st.tasks = Array.isArray(r) ? r : ((r && r.items) || []); } catch(e){}
+          try { const c = await api('/order-coordinators/' + encodeURIComponent(id)); st.coord = (c && c.coordinator_name) || ''; } catch(e){}
+          st.loaded = true; st.loading = false;
+        }
+        function wtRerender(){ try { plbRefreshView(); } catch(e){} }
+        function wtEnsure(oIdx, status, layout){
+          const id = wtOrder(oIdx); if(!id) return; const st = wtState(id);
+          if(!st.loaded){ if(!st.loading) wtLoad(id).then(wtRerender); return; }
+          if(st.ensured[status]) return; st.ensured[status] = 1;
+          (async () => {
+            const blocks = [];
+            (layout.sections || []).forEach(sec => (sec.blocks || []).forEach(b => { if(plbIsTaskBlock(b) && b.task_std !== false) blocks.push(b); }));
+            let n = 0;
+            for(const b of blocks){
+              try {
+                await api('/order-task-templates', { method:'POST', body: JSON.stringify({ status_key: status, task_key: status + '.' + b.key, label: b.label || b.key, role: b.task_role || 'coordination', sla_days: b.task_days != null ? +b.task_days : 2,
+                  depends_on_key: b.task_depends ? status + '.' + b.task_depends : null, result_type: WT_RT[b.type] || b.task_result || 'comment', sort_order: n++, active: true }) });
+              } catch(e){ break; }
+            }
+            if(blocks.length && ((MOCK[oIdx] || {}).status === status)){
+              try { await api('/work-tasks/generate', { method:'POST', body: JSON.stringify({ order_id: id, status_key: status }) }); } catch(e){}
+            }
+            await wtLoad(id); wtRerender();
+          })();
+        }
+        async function wtPatch(taskId, body, oIdx){
+          try { await api('/work-tasks/' + taskId, { method:'PATCH', body: JSON.stringify(body) }); }
+          catch(e){ showToast((e && e.message) || 'Could not save the task'); }
+          const id = wtOrder(oIdx); if(id){ await wtLoad(id); wtRerender(); }
+        }
+        window.wtPatch = wtPatch;
+        window.wtDone = function(taskId, seq, status, key, oIdx){
+          const g = f => plbVal(seq, status, key + '__' + f);
+          const t = (wtState(wtOrder(oIdx)).tasks.find(x => x.id === taskId)) || {};
+          let txt = '', url = '';
+          const rt = t.result_type;
+          if(rt === 'email') txt = [g('to') && ('To: ' + g('to')), g('subject') && ('Subject: ' + g('subject'))].filter(Boolean).join(' · ');
+          else if(rt === 'document'){ url = g('drive_url') || ''; txt = url ? '' : (g('result') || ''); }
+          else if(rt === 'event') txt = [g('participants'), g('when')].filter(Boolean).join(' · ');
+          else if(rt === 'inform') txt = [g('person') && ('Informed: ' + g('person')), g('message')].filter(Boolean).join(' · ');
+          else if(rt === 'approval') txt = g('decision') === 'yes' ? 'Approved' : g('decision') === 'no' ? 'Rejected' : '';
+          else if(rt === 'checklist') txt = plbVal(seq, status, key) ? 'Checklist completed' : (Object.keys(getStageData(seq, status) || {}).some(k => k.indexOf(key + '__i') === 0 && getStageData(seq, status)[k]) ? 'Checklist completed' : '');
+          else txt = g('result') || '';
+          wtPatch(taskId, { status:'done', result_text: txt || undefined, result_url: url || undefined }, oIdx).then(() => { plbSet(seq, status, key, true, false); });
+        };
+        window.wtSetCoord = async function(oIdx, name){
+          const id = wtOrder(oIdx); if(!id) return; name = (name || '').trim(); if(!name) return;
+          try {
+            await api('/order-coordinators/' + encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ coordinator_name: name }) });
+            const st = wtState(id); await wtLoad(id);
+            for(const t of st.tasks){ if(t.role === 'coordination' && !t.assignee_name && t.status !== 'done'){ try { await api('/work-tasks/' + t.id, { method:'PATCH', body: JSON.stringify({ assignee_name: name }) }); } catch(e){} } }
+            await wtLoad(id); showToast('Coordinator set: ' + name); wtRerender();
+          } catch(e){ showToast((e && e.message) || 'Could not set the coordinator'); }
+        };
+        function wtCoordHtml(oIdx){
+          const id = wtOrder(oIdx); if(!id) return '';
+          const st = wtState(id);
+          return `<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;margin-bottom:8px"><span style="color:var(--fg3)">Coordinator of this order</span><input class="sp02-inline-input" style="width:200px" placeholder="Name" value="${plbEsc(st.coord || '')}" onchange="wtSetCoord(${oIdx},this.value)"><span style="font-size:11px;color:var(--fg3)">Tasks for the coordination role are assigned to this person.</span></div>`;
+        }
+        function wtRow(b, oIdx, status, seq){
+          const id = wtOrder(oIdx); if(!id) return '';
+          const t = wtState(id).tasks.find(x => x.template_key === status + '.' + b.key); if(!t) return '';
+          const q = x => String(x).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+          const due = t.due_date ? String(t.due_date).slice(0, 10) : '';
+          const blocked = t.status === 'blocked', done = t.status === 'done';
+          const late = due && !done && due < new Date().toISOString().slice(0, 10);
+          const badge = done ? '<span style="color:#22c55e">✔ Done</span>' : blocked ? '<span style="color:var(--fg3)">⏸ Waiting for predecessor</span>' : late ? '<span style="color:#ef4444">● Overdue</span>' : '<span style="color:#f59e0b">● Open</span>';
+          return `<div style="grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:11px;margin:-2px 0 8px;padding:6px 10px;border:1px dashed var(--border);border-radius:6px">${badge}
+            <label style="color:var(--fg3)">Assignee <input class="sp02-inline-input" style="width:150px" value="${plbEsc(t.assignee_name || '')}" ${done ? 'disabled' : ''} onchange="wtPatch('${t.id}',{assignee_name:this.value},${oIdx})"></label>
+            <label style="color:var(--fg3)">Due <input type="date" class="sp02-inline-input" value="${due}" ${(done || blocked) ? 'disabled' : ''} onchange="wtPatch('${t.id}',{due_date:this.value},${oIdx})"></label>
+            ${done ? `<span style="color:var(--fg3)">${plbEsc(t.result_url ? 'Result: ' + t.result_url : (t.result_text || ''))}</span>` : `<button class="btn btn-primary btn-sm" ${blocked ? 'disabled' : ''} onclick="wtDone('${t.id}','${q(seq)}','${q(status)}','${q(b.key)}',${oIdx})">Complete task</button>`}</div>`;
+        }
         function plbRender(layout, oIdx, seq, status){
           plbHydrate(MOCK[oIdx]);
           layout = plbNormalize(plbPruneTasks(JSON.parse(JSON.stringify(layout)), status));
+          try { wtEnsure(oIdx, status, layout); } catch(_){}
           const secHtml = s => {
             const cols = +s.columns > 1 ? +s.columns : 1;
-            const inner = (s.blocks || []).map((b, bi) => { const h = plbBlockHtml(b, seq, status, oIdx); if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="grid-column:${full ? '1/-1' : c}">${h}</div>`; }).join('');
+            const inner = (s.id === 's_tasks' && (s.blocks || []).length ? wtCoordHtml(oIdx) : '') + (s.blocks || []).map((b, bi) => { let h = plbBlockHtml(b, seq, status, oIdx); if(h && plbIsTaskBlock(b)) h += wtRow(b, oIdx, status, seq); if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="grid-column:${full ? '1/-1' : c}">${h}</div>`; }).join('');
             if(!inner) return '';
             const body = cols > 1 ? `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px 16px">${inner}</div>` : inner;
             const sp = [1,2,3].includes(+s.span) ? +s.span : 3;
