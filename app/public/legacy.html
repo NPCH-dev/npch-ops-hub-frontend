@@ -9357,7 +9357,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
         function smApprovalBanner(oIdx, o){
           const st = smApprovalState(o); if(!st || st === 'approved') return '';
-          if(st === 'sales_pending') return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(59,130,246,.12);border:1px solid #3b82f6;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>New booking · Sales to complete</strong><span style="color:var(--fg3)">Fill in customer expectations, learning objectives and the other booking details below, then send it to management for approval.</span><span style="margin-left:auto"><button class="btn btn-primary btn-sm" onclick="orderSalesComplete(${oIdx})">Complete booking &amp; request approval</button></span></div>`;
+          if(st === 'sales_pending') return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(59,130,246,.12);border:1px solid #3b82f6;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>New booking · Sales to complete</strong><span style="color:var(--fg3)">Fill in customer expectations, learning objectives and the other booking details below, then complete the booking. Management approves the handover later, in Sales Confirmed.</span><span style="margin-left:auto"><button class="btn btn-primary btn-sm" onclick="orderSalesComplete(${oIdx})">Complete booking</button></span></div>`;
           const who = (o.approval.by || 'sales') + (o.approval.at ? ' · ' + String(o.approval.at).slice(0,10) : '');
           if(st === 'rejected') return `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,.12);border:1px solid var(--red);font-size:12px">✗ Order candidate rejected${o.approval.decidedBy ? ' by ' + o.approval.decidedBy : ''}.</div>`;
           const btns = smIsApprover()
@@ -9380,6 +9380,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const btn = (dis, title, extra) => `<button class="sp02-advance-primary" ${dis ? 'disabled title="' + plbEsc(title) + '"' : ''} style="width:100%;justify-content:center;display:flex;align-items:center;gap:8px;font-size:14px;${dis ? 'opacity:.45;cursor:not-allowed' : ''}" onclick="plbAdvance(${oIdx},'${seq}','${status}')">${plbEsc(label)}</button>`;
           if(status === 'SALES_CONFIRMED' && !past){
             const pct = window.plbMarginOf(o);
+            if(!smIsApprover()) return wrap(btn(true, 'Only management can approve the handover') + `<div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">Waiting for management approval. Only management or admin can hand over to Coordination.</div>`);
             if(pct === null) return wrap(btn(true, 'Save the calculation first') + `<div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">Save the calculation first. With a margin of at least 45 % the booking can go to Coordination.</div>`);
             if(pct < 45){
               const names = window.smNames(o.sales || '').map(n => `<option value="${plbEsc(n)}"${n === o.sales ? ' selected' : ''}>${plbEsc(n)}</option>`).join('');
@@ -9428,8 +9429,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const u = window._currentUser || {};
           o.approval = Object.assign({}, o.approval, { status:'requested', by: u.name || u.email || 'sales', at: new Date().toISOString(), salesCompletedBy: u.name || u.email || 'sales' });
           const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
-          try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }); showToast('Sent to management for approval'); }
-          catch(e){ o.approval.status = 'sales_pending'; showToast('Could not save: ' + e.message); }
+          o.approval.status = 'approved'; o.approval.decidedBy = 'Approval happens at Sales Confirmed'; o.approval.decidedAt = new Date().toISOString(); snap.approval = o.approval;
+          try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }); showToast('Booking completed. Moving to Sales Confirmed, where management approves the handover.'); }
+          catch(e){ o.approval.status = 'sales_pending'; showToast('Could not save: ' + e.message); return; }
+          try { window.advanceOrderStatus(oIdx, 'SALES_CONFIRMED'); } catch(e){}
           try { window.parent && window.parent.dispatchEvent(new Event('approvals-changed')); } catch(_){}
           renderStammdaten(oIdx);
         };
@@ -9632,7 +9635,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             return;
           }
           const fmtAmt = v => v ? v.toLocaleString('de-DE',{maximumFractionDigits:0}) : '—';
-          const currency = o.region==='CH' ? 'CHF' : '€';
+          const currency = o.currency ? (o.currency==='EUR' ? '€' : o.currency) : (o.region==='CH' ? 'CHF' : '€');
           const f = (label, value, href) => {
             const val = href
               ? `<a href="${href}" target="_blank" rel="noopener" class="od-sm-link">${value||'—'}</a>`
@@ -10472,6 +10475,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { const w = document.getElementById('no-offer-wrap'); if(w) w.style.display = ''; }
           document.getElementById('no-panel').classList.add('open');
           document.getElementById('no-backdrop').classList.add('open');
+          window._noDirty = false;
         };
 
         window.editCurrentOrder = function(){
@@ -10484,12 +10488,28 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { const w = document.getElementById('no-offer-wrap'); if(w) w.style.display = 'none'; }
           document.getElementById('no-panel').classList.add('open');
           document.getElementById('no-backdrop').classList.add('open');
+          window._noDirty = false;
         };
 
-        window.closeNewOrderPanel = function(){
+        window._noDirty = false;
+        window.forceCloseNewOrderPanel = function(){
+          window._noDirty = false;
           document.getElementById('no-panel').classList.remove('open');
           document.getElementById('no-backdrop').classList.remove('open');
         };
+        window.closeNewOrderPanel = function(){
+          const open = document.getElementById('no-panel').classList.contains('open');
+          if(open && window._noDirty && !document.querySelector('.no-discard-modal')){
+            sp02Modal('Discard your entries?', 'You have unsaved entries in this form. If you close it now, everything you typed is lost.', [
+              { label:'Keep editing', primary:true },
+              { label:'Discard and close', action: () => window.forceCloseNewOrderPanel() }
+            ]);
+            return;
+          }
+          window.forceCloseNewOrderPanel();
+        };
+        document.addEventListener('input', e => { if(e.target && e.target.closest && e.target.closest('#no-panel') && document.getElementById('no-panel').classList.contains('open')) window._noDirty = true; }, true);
+        document.addEventListener('change', e => { if(e.target && e.target.closest && e.target.closest('#no-panel') && document.getElementById('no-panel').classList.contains('open')) window._noDirty = true; }, true);
 
         // ── New Order: bookings dropdown + sales team ─────────────────────────
         let _noBookings = [];
@@ -10560,7 +10580,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             set('no-f-addpax', ap ? String(ap[1]).replace(/\.(?=\d{3})/g,'').replace(',','.') : ''); }
           set('no-f-delivery', b.start_date || '');
           noSetSel('no-f-location', (b.location_type||'').toLowerCase()==='online' ? 'Online' : 'Inhouse');
-          set('no-f-amount', b.total_price);
+          set('no-f-amount', b.total_price); noSetSel('no-f-cur', (b.currency && /^(EUR|CHF)$/i.test(b.currency)) ? b.currency.toUpperCase() : (cc==='CH' ? 'CHF' : 'EUR'));
           { const r = noParsePay(b.payment_terms, b.payment_method);
             if(r.days) noSetSel('no-f-terms', r.days + ' days net');
             noSetSel('no-f-paymodel', r.model);
@@ -10679,14 +10699,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           set('no-f-days',        o.days||'');
           set('no-f-participants',o.participants||'');
           set('no-f-delivery',    o.delivery||'');
-          set('no-f-amount',      o.amountNum||'');
+          set('no-f-amount',      o.amountNum||''); noSetSel('no-f-cur', o.currency || (o.region==='CH' ? 'CHF' : 'EUR'));
           noSetSel('no-f-terms', o.paymentTerms||'');
           noSetSel('no-f-paymodel', o.paymentModel || (o.prepayment ? 'prepay' : 'after'));
           { const dpEl = document.getElementById('no-f-downpct'); if(dpEl) dpEl.value = o.downPaymentPct || ''; }
           noPayModelChanged();
           set('no-f-link',        o.link||'');
-          noSetSel('no-f-contract', o.contractRequired === false ? 'no' : 'yes'); noSetSel('no-f-po', o.poRequired === true ? 'yes' : 'no'); set('no-f-d-expect', o.discoveryExpectations); set('no-f-d-goal', o.discoveryGoal); set('no-f-d-special', o.discoverySpecial); set('no-f-d-notes', o.discoveryNotes); set('no-f-d-calc', o.discoveryCalculation);
-        }
+          noSetSel('no-f-contract', o.contractRequired === false ? 'no' : 'yes'); noSetSel('no-f-po', o.poRequired === true ? 'yes' : 'no'); set('no-f-d-expect', o.discoveryExpectations); set('no-f-d-goal', o.discoveryGoal); set('no-f-d-special', o.discoverySpecial); set('no-f-d-notes', o.discoveryNotes); }
 
         window.saveNewOrder = function(){
           const val = id=>{ const el=document.getElementById(id); return el?el.value.trim():''; };
@@ -10722,7 +10741,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             delivery:     val('no-f-delivery'),
             confirmedDelivery: val('no-f-delivery'),
             amountNum:    amount,
-            amount:       amount.toLocaleString('de-DE',{style:'currency',currency:region==='CH'?'CHF':'EUR',maximumFractionDigits:0}),
+            amount:       amount.toLocaleString('de-DE',{style:'currency',currency:(val('no-f-cur')||(region==='CH'?'CHF':'EUR')),maximumFractionDigits:0}),
+            currency:     val('no-f-cur') || (region==='CH'?'CHF':'EUR'),
             paymentTerms: val('no-f-terms'),
             paymentModel: val('no-f-paymodel') || 'after',
             downPaymentPct: val('no-f-paymodel') === 'down' ? (parseInt(val('no-f-downpct')) || null) : null,
@@ -10733,7 +10753,6 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             discoveryGoal: val('no-f-d-goal'),
             discoverySpecial: val('no-f-d-special'),
             discoveryNotes: val('no-f-d-notes'),
-            discoveryCalculation: val('no-f-d-calc'),
             contractRequired: val('no-f-contract') !== 'no',
             poRequired: val('no-f-po') === 'yes',
             po:           false,
@@ -10757,7 +10776,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             fields.status = 'BOOKING_RECEIVED';
             Object.assign(fields, { customerName: fields.customer, trainingTitle: fields.training, deliveryDate: fields.delivery, salesOwner: fields.sales, confirmedAmt: fields.amountNum, trainerName: fields.trainer || '' });
             { const u = window._currentUser || {}; let r = (u.role || '').toLowerCase(); try { const vr = (localStorage.getItem('npch_view_role') || '').toLowerCase(); if(vr) r = vr; else if(localStorage.getItem('npch_view_as')) r = 'sales'; } catch(e){}
-              fields.approval = { status: ((r === 'management' || r === 'admin') && !!String(fields.coordinator || '').trim()) ? 'approved' : 'requested', by: u.name || u.email || 'user', at: new Date().toISOString() };
+              fields.approval = { status: ((r === 'management' || r === 'admin') && !!String(fields.coordinator || '').trim()) ? 'approved' : 'sales_pending', by: u.name || u.email || 'user', at: new Date().toISOString() };
               if(fields.approval.status === 'approved'){ fields.approval.decidedBy = fields.approval.by; fields.approval.decidedAt = fields.approval.at; } }
             fields.seq = 'B' + Date.now().toString(36).toUpperCase().slice(-6);
             MOCK.unshift(fields);
@@ -10798,7 +10817,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               catering:{unitCost:0,qty:1}, remoteDesktop:{unitCost:0,qty:1}, other:{unitCost:0,qty:1},
             }; });
           }
-          closeNewOrderPanel();
+          forceCloseNewOrderPanel();
           filter();
         };
 
@@ -21603,7 +21622,7 @@ function fmtDate(d) {
       <div class="no-fields">
         <div class="no-field">
           <label>Contract Value</label>
-          <input id="no-f-amount" type="number" min="0" step="0.01" placeholder="0.00">
+          <div style="display:flex;gap:6px"><select id="no-f-cur" style="width:84px;flex:none"><option value="EUR">EUR €</option><option value="CHF">CHF</option></select><input id="no-f-amount" type="number" min="0" step="0.01" placeholder="0.00" style="flex:1;min-width:0"></div>
         </div>
         <div class="no-field">
           <label>Payment Terms (days)</label>
@@ -21626,10 +21645,6 @@ function fmtDate(d) {
         <div class="no-field" id="no-f-downwrap" style="display:none">
           <label>Down payment (%)</label>
           <input id="no-f-downpct" type="number" min="1" max="99" step="1" placeholder="50">
-        </div>
-        <div class="no-field full">
-          <label>Sales calculation (belongs to Sales Confirmed)</label>
-          <textarea id="no-f-d-calc" rows="2" placeholder="Short summary of the calculation (trainer cost, margin, discounts)"></textarea>
         </div>
         <div class="no-field">
           <label>Contract required</label>
