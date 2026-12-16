@@ -9123,7 +9123,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function smApprovalState(o){ return (o && o.approval && o.approval.status) || ''; }
         window.advanceOrderStatus = function(oIdx, targetStatus, skipMandatory){
           { const _c = MOCK[oIdx]; if(_c && _c.status === 'SALES_CONFIRMED' && targetStatus === 'HANDOVER_TO_COORDINATION'){
-            const _p = window.plbMarginOf(_c);
+            window.plbEnsureCalc(_c); const _p = window.plbMarginOf(_c);
             if(_p === null){ showToast('Save the calculation first. The order cannot go to Coordination without it.'); return; }
             if(!smIsApprover()){ window.plbRequestApproval(oIdx); return; }
             if(_p < 45){ showToast('Margin is below 45 %. Use Reject booking & assign to Sales, or approve it explicitly in the action box.'); return; }
@@ -9395,7 +9395,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(r && r.quoteNet > 0){ const ok = r.marginPct >= 45; el.innerHTML = `<span style="font-weight:600;color:${ok ? '#22c55e' : '#ef4444'}">Margin ${Number(r.margin).toLocaleString('de-DE',{maximumFractionDigits:0})} (${r.marginPct.toFixed(1)} %)</span> · ${ok ? 'meets the 45 % rule' : 'below 45 %'}`; }
           else el.textContent = o && o.calc ? 'Saved margin ' + Number(o.calc.marginPct || 0).toFixed(1) + ' %' : 'Enter the contract value to calculate.';
         };
-        window.plbMarginOf = function(o){ const c = o && o.calc; if(c && c.quoteNet > 0 && typeof c.marginPct === 'number') return c.marginPct; return null; };
+        window.plbMarginOf = function(o){ const c = o && o.calc; if(c && c.quoteNet > 0 && typeof c.marginPct === 'number') return c.marginPct; const r = o && o._costResult; if(r && r.quoteNet > 0 && typeof r.marginPct === 'number') return r.marginPct; return null; };
+        // the figures shown in the calculator count as the calculation once the order moves on: store them with the order
+        window.plbEnsureCalc = function(o){ if(!o || (o.calc && o.calc.quoteNet > 0)) return; const r = o._costResult; if(r && r.quoteNet > 0) o.calc = Object.assign({}, r, { by:(window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || '', at:new Date().toISOString() }); };
         window.plbActionHtml = function(a, oIdx, seq, status, past){
           const o = MOCK[oIdx] || {}; const label = a.label || 'Push to Next Gate →';
           const wrap = inner => `<div class="plb-act" data-oidx="${oIdx}" data-seq="${plbEsc(seq)}" data-status="${plbEsc(status)}" data-label="${plbEsc(label)}" data-hint="${plbEsc(a.hint || '')}" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">${inner}</div>`;
@@ -9422,7 +9424,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
         window.plbPersistOrder = function(o){ if(!o || !o.id) return Promise.resolve(); const sn = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') sn[k] = o[k]; }); return api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: sn }) }); };
         window.plbRequestApproval = function(oIdx){
-          const o = MOCK[oIdx]; if(!o) return;
+          const o = MOCK[oIdx]; if(!o) return; window.plbEnsureCalc(o);
           const today = new Date().toISOString().slice(0,10);
           sp02Modal('Request order approval', `<div style="font-size:12px;color:var(--fg2);margin-bottom:10px">Management reviews the order and hands it over to Coordination. You do not choose the coordinator.</div><label style="font-size:11px;color:var(--fg3)">Handover date *</label><input id="ra-date" type="date" class="form-control" value="${today}" style="margin-bottom:10px"><label style="font-size:11px;color:var(--fg3)">Comment (optional)</label><textarea id="ra-cmt" class="form-control" rows="3" placeholder="Anything Coordination should know"></textarea>`, [
             { label:'Cancel', action:()=>{} },
@@ -9440,6 +9442,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const o = MOCK[oIdx]; if(!o || !smIsApprover() || !o.orderRequest) return;
           const by = (window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || 'management';
           if(ok){
+            window.plbEnsureCalc(o);
             o.orderRequest = Object.assign({}, o.orderRequest, { status:'approved', decidedBy:by, decidedAt:new Date().toISOString() });
             try { await window.plbPersistOrder(o); } catch(e){ showToast('Could not save: ' + e.message); return; }
             advanceOrderStatus(oIdx, 'HANDOVER_TO_COORDINATION');
