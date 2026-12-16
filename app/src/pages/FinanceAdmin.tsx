@@ -309,7 +309,7 @@ function TasksView({ k, viewAs = '' }: { k: string; viewAs?: string }) {
     else save([{ id: 'n' + Date.now(), t: body.title, owner: body.assignee_name, due: nt.due, status: 'assigned', mail: '', manual: true }, ...tasks])
     setNt({ t: '', owner: nt.owner, due: '', ai: nt.ai })
   }
-    const cols: [Task['status'], string, string][] = [['draft', 'Draft', ''], ['assigned', 'Assigned', 'warn'], ['active', 'Active', ''], ['done', 'Done', 'ok']]
+    const cols: [Task['status'], string, string][] = [['assigned', 'Assigned', 'warn'], ['active', 'Active', ''], ['done', 'Done', 'ok']]
   const ct = confirm ? tasks.find(x => x.id === confirm.id) : undefined
   return <>
     {confirm && ct && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
