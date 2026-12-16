@@ -365,7 +365,7 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
   const [viewOpts, setViewOpts] = useState<{ name: string; roles?: string[] }[]>([])
   useEffect(() => {
     if (!adminMode) return
-    api<any>('/admin/view-as-options').then(r => { if (Array.isArray(r)) setViewOpts(r) }).catch(() => { /* keep the saved choice only */ })
+    api<any>('/admin/view-as-options').then(r => { if (Array.isArray(r)) setViewOpts(r.some((o: { name: string }) => o.name === 'Merve Eser') ? r : [...r, { name: 'Merve Eser', roles: ['office management'] }]) }).catch(() => { /* keep the saved choice only */ })
   }, [adminMode])
   const pickViewAs = (v: string) => { setViewAs(v); try { localStorage.setItem('npch_view_as', v) } catch { /* storage unavailable */ } }
   useEffect(() => {
