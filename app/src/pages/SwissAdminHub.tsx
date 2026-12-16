@@ -36,7 +36,7 @@ const X = {
   subj: 'text-[13px] overflow-hidden text-ellipsis [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]',
   meta: 'flex flex-wrap items-center gap-3 text-xs text-fg3',
   warn: 'border border-bad rounded-md px-3 py-2 text-[13px]',
-  sum: 'border border-line rounded-lg overflow-hidden [&_dl]:grid [&_dl]:grid-cols-1 sm:[&_dl]:grid-cols-[120px_1fr] [&_dl]:m-0 [&_dl]:gap-x-3 [&_dl]:gap-y-1.5 [&_dl]:px-3 [&_dl]:py-2.5 [&_dt]:text-fg3 [&_dd]:m-0 max-sm:[&_dd]:mb-1.5',
+  sum: 'border border-line rounded-lg [&>:first-child]:rounded-t-lg [&_dl]:grid [&_dl]:grid-cols-1 sm:[&_dl]:grid-cols-[120px_1fr] [&_dl]:m-0 [&_dl]:gap-x-3 [&_dl]:gap-y-1.5 [&_dl]:px-3 [&_dl]:py-2.5 [&_dt]:text-fg3 [&_dd]:m-0 max-sm:[&_dd]:mb-1.5',
   hd: 'flex justify-between px-3 py-1.5 bg-surface text-[11px] uppercase tracking-wide text-fg3',
   att: 'flex items-center gap-2.5 border border-line rounded-lg px-2.5 py-2',
   ico: 'bg-surface border border-line rounded text-[10px] p-1.5',
