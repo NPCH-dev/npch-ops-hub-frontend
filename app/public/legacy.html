@@ -15872,7 +15872,7 @@ async function loadCockpitBoard() {
       const vuP = (() => { try { return localStorage.getItem('npch_view_as') || ''; } catch (e) { return ''; } })();
       const amP = window.wtAdminOnly && window.wtAdminOnly();
       const dvP = ckVisibleDepts();
-      (ol || []).filter(r => r.extra && !r.extra.archived && r.status && !/COMPLETED|CANCEL|CLOSED|LOST/.test(r.status) && !(r.extra.approval && r.extra.approval.status === 'requested')).forEach(r => {
+      (ol || []).filter(r => r.extra && !r.extra.archived && r.status && !/COMPLETED|CANCEL|CLOSED|LOST/.test(r.status) && !(r.extra.approval && (r.extra.approval.status === 'requested' || r.extra.approval.status === 'rejected'))).forEach(r => {
         const x = r.extra || {}; const sk = r.status;
         const dept = salesSteps.includes(sk) ? 'Sales' : /TRAINER|CANDIDATE|RECRUIT/.test(sk) ? 'Recruitment' : /INVOICE|PAYMENT|PAID|DUNNING/.test(sk) ? 'Finance' : 'Coordination';
         const assignee = dept === 'Sales' ? (x.sales || '') : dept === 'Coordination' ? (x.coordinator || '') : '';
@@ -16766,6 +16766,66 @@ function gsKeyNav(e) {
 }
 
 // ── Cockpit page ──────────────────────────────────────────────────────────────
+
+async function ckLoadOverview() {
+  const setEl = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  const html = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
+  const esc = v => (typeof escHtml === 'function' ? escHtml(String(v == null ? '' : v)) : String(v == null ? '' : v));
+  const empty = t => '<div style="color:var(--fg3);font-size:12px;padding:4px 0">' + t + '</div>';
+  let ol = [];
+  try { const r = await api('/orders?limit=200'); ol = Array.isArray(r) ? r : (r && (r.items || r.data)) || []; } catch (e) {}
+  try { await loadCockpitBoard(); } catch (e) {}
+  let vu = '', vr = ''; try { vu = localStorage.getItem('npch_view_as') || ''; vr = localStorage.getItem('npch_view_role') || ''; } catch (e) {}
+  const seeAll = !vu && (vr || (window.wtAdminOnly && window.wtAdminOnly()));
+  const nm = a => window.wtIsMine({ assignee_name: a || '' });
+  const live = ol.filter(r => r.extra && !r.extra.archived && r.status && !/COMPLETED|CANCEL|CLOSED|LOST/.test(r.status));
+  const pending = live.filter(r => r.extra.approval && r.extra.approval.status === 'requested');
+  const running = live.filter(r => !(r.extra.approval && r.extra.approval.status === 'requested') && !(r.extra.approval && r.extra.approval.status === 'rejected'));
+  const mineO = seeAll ? running : running.filter(r => nm(r.extra.sales) || nm(r.extra.coordinator) || nm(r.extra.trainer));
+  setEl('ck-orders', mineO.length);
+  setEl('ck-orders-sub', seeAll ? 'all open orders' : 'orders you work on');
+  const out = mineO.filter(r => /INVOICE|PAYMENT/.test(r.status) && !/DONE|PAID/.test(r.status));
+  setEl('ck-outstanding', out.length);
+  // Tasks: process steps, order tasks and admin tasks assigned to me
+  const open = (CK_TASKS || []).filter(t => t.status !== 'done' && !t._approval && (seeAll ? true : nm(t.assignee)));
+  setEl('ck-tasks', open.length);
+  const sub = document.getElementById('ck-tasks'); if (sub && sub.nextElementSibling) sub.nextElementSibling.textContent = 'open tasks';
+  const old = document.getElementById('ck-ordertasks'); if (old) old.remove();
+  const today = new Date().toISOString().slice(0, 10);
+  const tl = open.slice().sort((x, y) => String(x.due_date || '9999').localeCompare(String(y.due_date || '9999')));
+  html('cockpit-tasks-list', tl.length ? tl.slice(0, 8).map(t => {
+    const late = t.due_date && t.due_date < today;
+    const kind = t.type === 'process' ? 'Process step' : t.type === 'admin' ? 'Admin' : 'Order task';
+    return `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openTaskDetail('${esc(t.id)}')">
+      <div style="width:7px;height:7px;border-radius:50%;background:${late ? '#ef4444' : 'var(--accent)'};flex-shrink:0"></div>
+      <div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:500;color:var(--fg)">${esc(t.title)}</div><div style="font-size:11px;color:var(--fg3)">${esc(t.customer || '')} · ${kind}${seeAll && t.assignee ? ' · ' + esc(t.assignee) : ''}</div></div>
+      <div style="font-size:11px;color:${late ? '#ef4444' : 'var(--fg3)'}">${t.due_date ? t.due_date.split('-').reverse().join('.') : ''}</div></div>`;
+  }).join('') + (tl.length > 8 ? `<div style="font-size:11px;color:var(--fg3);padding-top:6px">+ ${tl.length - 8} more</div>` : '') : empty('No open tasks for you ✓'));
+  // Upcoming deliveries (next 30 days)
+  const dOf = r => { const v = String((r.extra && (r.extra.delivery || r.extra.deliveryDate)) || ''); let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return new Date(+m[1], m[2] - 1, +m[3]); m = v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
+  const now = Date.now() - 86400000;
+  const up = mineO.map(r => ({ r, d: dOf(r) })).filter(x => x.d && x.d.getTime() > now && x.d.getTime() < now + 31 * 86400000).sort((x, y) => x.d - y.d).slice(0, 6);
+  html('cockpit-calendar-list', up.length ? up.map(({ r, d }) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openOrderById('${esc(r.id)}')">
+      <div style="min-width:64px;text-align:center;background:var(--bg3);border-radius:6px;padding:3px 6px;font-size:11px;font-weight:600;color:var(--accent)">${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--fg)">${esc(r.customer_name)}</div><div style="font-size:11px;color:var(--fg3)">${esc((r.training_title || '').substring(0, 40))}</div></div></div>`).join('') : empty('No deliveries in the next 30 days'));
+  // Open questions: approvals waiting for me, and rejected orders that need clarification from the salesperson
+  const mgr = seeAll || /management|admin/.test(String((window._currentUser && window._currentUser.role) || '')) && !vu;
+  const qa = (mgr ? pending : pending.filter(r => nm(r.extra.sales))).map(r => ({ r, k: 'Approval needed', c: 'var(--accent)' }));
+  const qc = live.filter(r => r.extra.approval && r.extra.approval.status === 'rejected' && (seeAll || nm(r.extra.sales))).map(r => ({ r, k: 'Clarification needed', c: '#ef4444' }));
+  const qs = qc.concat(qa);
+  let tix = []; if (!vu && window.wtAdminOnly && window.wtAdminOnly()) { try { const t = await api('/data/tickets?status=needs_clarification'); tix = Array.isArray(t) ? t : (t && (t.items || t.data)) || []; } catch (e) {} }
+  html('cockpit-questions-list', (qs.length || tix.length) ? qs.slice(0, 6).map(({ r, k, c }) => `<div style="padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="${k === 'Approval needed' ? "navigate('approvals')" : `openOrderById('${esc(r.id)}')`}">
+      <div style="font-size:12px;font-weight:500;color:var(--fg)">${esc(r.customer_name)}</div><div style="font-size:11px;color:${c};margin-top:2px">${k}${r.extra.sales ? ' · ' + esc(r.extra.sales) : ''}</div></div>`).join('')
+      + tix.slice(0, 3).map(t => `<div style="padding:6px 0;border-bottom:1px solid var(--border)"><div style="font-size:12px;font-weight:500;color:var(--fg)">${esc(t.ticket_id || t.id)}: ${esc(t.title || '')}</div></div>`).join('') : empty('No open questions ✓'));
+  // Recent activity on my orders
+  const rec = mineO.slice().sort((x, y) => String(y.updated_at || y.created_at || '').localeCompare(String(x.updated_at || x.created_at || ''))).slice(0, 6);
+  html('cockpit-activity-list', rec.length ? rec.map(r => {
+    const when = String(r.updated_at || r.created_at || '').slice(0, 10).split('-').reverse().join('.');
+    const lbl = r.status.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    return `<div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openOrderById('${esc(r.id)}')"><div style="width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0"></div><div style="flex:1;font-size:12px;color:var(--fg)">${esc(r.customer_name)} — <span style="color:var(--fg3)">${esc(lbl)}</span></div><div style="font-size:11px;color:var(--fg3)">${when}</div></div>`;
+  }).join('') : empty('No recent activity'));
+}
+
 function loadCockpit() {
   // Greeting
   const h = new Date().getHours();
@@ -16776,74 +16836,8 @@ function loadCockpit() {
   const dateEl = document.getElementById('cockpit-date');
   if (dateEl) dateEl.textContent = new Date().toLocaleDateString('en-DE', {weekday:'long',day:'numeric',month:'long',year:'numeric'});
 
-  // KPI from MOCK orders
-  const orders = window.MOCK || [];
-  const open = orders.filter(o => o.status && !o.status.includes('FULL_PAYMENT_DONE')).length;
-  const outstanding = orders.filter(o => o.status === 'FULL_PAYMENT_INVOICED').length;
-  const setEl = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-  setEl('ck-orders', open);
-  setEl('ck-orders-sub', open + ' of ' + orders.length + ' total');
-  setEl('ck-tasks', '—');
-  if(window.wtLoadAll) window.wtLoadAll().then(ts => {
-    if(!ts) return;
-    const mine = ts.filter(window.wtIsMine);
-    setEl('ck-tasks', mine.length);
-    const sub = document.getElementById('ck-tasks'); if(sub && sub.nextElementSibling) sub.nextElementSibling.textContent = 'open order tasks';
-    let box = document.getElementById('ck-ordertasks');
-    const row = document.getElementById('cockpit-kpi-row');
-    if(!box && row){ box = document.createElement('div'); box.id = 'ck-ordertasks'; box.className = 'card'; box.style.cssText = 'padding:0;margin-bottom:20px'; row.parentNode.insertBefore(box, row.nextSibling); }
-    if(box) box.innerHTML = '<div class="card-header">✅ Order tasks <span style="color:var(--fg3);font-weight:400;font-size:12px">(' + ts.length + ' open)</span></div><div class="card-body" style="padding:0">' + (ts.length ? window.wtListHtml(ts, 12) : '<div style="color:var(--fg3);font-size:12px;padding:12px">No open order tasks for you</div>') + '</div>';
-  });
-  setEl('ck-outstanding', outstanding);
-
-  // Upcoming deliveries (next 30 days from MOCK)
-  const calEl = document.getElementById('cockpit-calendar-list');
-  if (calEl) {
-    const now = Date.now();
-    const upcoming = orders.filter(o => {
-      if (!o.delivery) return false;
-      const parts = o.delivery.split('.');
-      if (parts.length < 3) return false;
-      const d = new Date(parts[2], parts[1]-1, parts[0]);
-      return d > now && d < now + 30*86400000;
-    }).slice(0,5);
-    if (!upcoming.length) {
-      calEl.innerHTML = '<div style="color:var(--fg3);font-size:12px;padding:4px 0">No deliveries in the next 30 days</div>';
-    } else {
-      calEl.innerHTML = upcoming.map(o => `
-        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer"
-             onclick="navigate('orders');setTimeout(()=>openOrder(${o._idx??0}),80)">
-          <div style="min-width:52px;text-align:center;background:var(--bg3);border-radius:6px;padding:3px 6px;font-size:11px;font-weight:600;color:var(--accent)">${o.delivery}</div>
-          <div>
-            <div style="font-size:12px;font-weight:500;color:var(--fg)">${o.customer}</div>
-            <div style="font-size:11px;color:var(--fg3)">${(o.training||'').substring(0,40)}</div>
-          </div>
-        </div>`).join('');
-    }
-  }
-
-  // Open questions placeholder
-  const qEl = document.getElementById('cockpit-questions-list');
-  if (qEl) {
-    qEl.innerHTML = '<div style="color:var(--fg3);font-size:12px;padding:4px 0">Loading…</div>';
-    api('/data/tickets?status=needs_clarification').then(r => {
-      const items = r?.items || r?.data || r || [];
-      if (!items.length) { qEl.innerHTML = '<div style="color:var(--fg3);font-size:12px;padding:4px 0">No open questions ✓</div>'; return; }
-      qEl.innerHTML = items.slice(0,5).map(t => `
-        <div style="padding:6px 0;border-bottom:1px solid var(--border)">
-          <div style="font-size:12px;font-weight:500;color:var(--fg)">${t.ticket_id||t.id}: ${t.title||''}</div>
-          <div style="font-size:11px;color:var(--fg3);margin-top:2px">${(t.description||'').substring(0,60)}…</div>
-        </div>`).join('');
-    }).catch(() => { qEl.innerHTML = '<div style="color:var(--fg3);font-size:12px">Could not load questions</div>'; });
-  }
-
-  // Activity placeholder
-  const actEl = document.getElementById('cockpit-activity-list');
-  if (actEl) actEl.innerHTML = orders.slice(0,5).map(o => `
-    <div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--border)">
-      <div style="width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0"></div>
-      <div style="font-size:12px;color:var(--fg)">${o.customer} — <span style="color:var(--fg3)">${o.status||''}</span></div>
-    </div>`).join('');
+  // Overview cards: live data, limited to whoever is being looked at (View as / admin mode / own)
+  ckLoadOverview();
 
   // Auto-open AI panel on cockpit if setting enabled
   try {
