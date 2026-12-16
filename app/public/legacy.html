@@ -16894,6 +16894,10 @@ function ckPerfRoleMock(role) {
 
 async function ckLoadPerformance() {
   const box = document.getElementById('ck-perf-body'); if (!box) return;
+  try { await ckLoadPerformanceInner(); } catch (e) { console.error('performance', e); box.innerHTML = '<div style="color:#ef4444;font-size:12px;padding:16px">My Performance could not be shown: ' + String(e && e.message || e) + '</div>'; }
+}
+async function ckLoadPerformanceInner() {
+  const box = document.getElementById('ck-perf-body'); if (!box) return;
   const esc = v => (typeof escHtml === 'function' ? escHtml(String(v == null ? '' : v)) : String(v == null ? '' : v));
   let ol = []; try { const r = await api('/orders?limit=200'); ol = Array.isArray(r) ? r : (r && (r.items || r.data)) || []; } catch (e) {}
   let vu = '', vr = ''; try { vu = localStorage.getItem('npch_view_as') || ''; vr = localStorage.getItem('npch_view_role') || ''; } catch (e) {}
@@ -16910,7 +16914,7 @@ async function ckLoadPerformance() {
     // Real roles of the person selected in "View as"; falls back to a guess from their orders
     try { const ur = await api('/users'); const arr = Array.isArray(ur) ? ur : (ur && (ur.items || ur.users)) || [];
       const f = vu.trim().toLowerCase(); const u = arr.find(x => String(x.full_name || x.name || '').trim().toLowerCase() === f) || arr.find(x => String(x.full_name || x.name || '').trim().toLowerCase().split(' ')[0] === f.split(' ')[0]);
-      if (u) roles = (u.roles || []).map(r => String(r.name || r).toLowerCase()).filter(Boolean);
+      if (u) roles = (u.roles || []).map(r => String(r.name || r).toLowerCase()).concat(String(u.role || '').toLowerCase().split(/[,\s]+/)).filter((r, i, a) => r && a.indexOf(r) === i);
     } catch (e) {}
     if (!roles.length) roles = asSales.length || !asCoord.length ? ['sales'] : ['coordination'];
   }
