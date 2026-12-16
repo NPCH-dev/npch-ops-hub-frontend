@@ -9459,9 +9459,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             o.handoverDraft = hd;
             try { const snap2 = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap2[k] = o[k]; }); await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap2 }) }); } catch(e){}
             let moved = false;
-            try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch(e1){
-              try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'SALES_CONFIRMED' }) }); await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch(e2){} }
-            if(moved) o.status = 'HANDOVER_TO_COORDINATION';
+            // Approval no longer jumps to Handover: the order goes to Sales Confirmed, where the calculation is saved and the margin rule decides.
+            try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'SALES_CONFIRMED' }) }); moved = true; } catch(e1){}
+            if(moved) o.status = 'SALES_CONFIRMED';
             showToast(moved ? 'Approved' : 'Approved (status change failed)');
           } else showToast(decision === 'approved' ? 'Order approved' : 'Order rejected');
           renderStammdaten(oIdx);
