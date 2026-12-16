@@ -3889,7 +3889,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const dueColor = cls==='overdue' ? '#f87171' : cls==='today' ? '#fbbf24' : 'var(--fg3)';
           return `<span class="step-owner-chip">
             <span class="step-owner-avatar">${name[0]}</span>
-            ${(sp.owner === 'coordination' && window.wtAdminOnly && window.wtAdminOnly() && MOCK.indexOf(o) >= 0) ? window.smPickHtml(MOCK.indexOf(o), 'coordinator', (o.coordinator && o.coordinator !== '—') ? o.coordinator : '', 'height:22px;min-width:110px;font-size:11px') : `<span class="step-owner-name">${name}</span>`}
+            ${(sp.owner === 'coordination' && window.smCanPick && window.smCanPick() && MOCK.indexOf(o) >= 0) ? window.smPickHtml(MOCK.indexOf(o), 'coordinator', (o.coordinator && o.coordinator !== '—') ? o.coordinator : '', 'height:22px;min-width:110px;font-size:11px') : `<span class="step-owner-name">${name}</span>`}
             ${dueStr ? `<span class="step-owner-due" style="color:${dueColor}">· Due ${dueStr}</span>` : ''}
           </span>`;
         }
@@ -5266,6 +5266,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(vu || vr) return false;
           try { if(localStorage.getItem('npch_admin_mode') === '1' || document.body.classList.contains('admin-mode')) return true; } catch(e){}
           return String((window._currentUser && window._currentUser.role) || '').split(',').map(r => r.trim().toLowerCase()).includes('admin');
+        };
+        // management (and admin) may assign the owners and the coordinator of an order without switching on admin mode
+        window.smCanPick = function(){
+          if(window.wtAdminOnly && window.wtAdminOnly()) return true;
+          let vu = '', vr = ''; try { vu = localStorage.getItem('npch_view_as') || ''; vr = localStorage.getItem('npch_view_role') || ''; } catch(e){}
+          if(vu || vr) return false;
+          const r = String((window._currentUser && window._currentUser.role) || '').toLowerCase(); return r === 'management' || r === 'admin';
         };
         function wtCoordHtml(oIdx){
           const id = wtOrder(oIdx); if(!id) return '';
@@ -9701,7 +9708,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         // Order tab with admin-defined zones: same card look as the customer tab, plus the owner pickers for admins
         function ordZoneCards(oIdx, o, orderHtml, trainingHtml){
           const adm = !!(window.wtAdminOnly && window.wtAdminOnly());
-          const owners = adm ? `<div class="cu-card"><div class="cu-h">${ci('users')}Owners</div><div class="od-sm-grid"><div class="od-sm-field"><div class="od-sm-label">Sales Owner</div><div class="od-sm-value">${window.smPickHtml(oIdx,'sales',o.sales,'height:28px;width:100%')}</div></div><div class="od-sm-field"><div class="od-sm-label">Coordinator (Delivery Owner)</div><div class="od-sm-value">${window.smPickHtml(oIdx,'coordinator',o.coordinator,'height:28px;width:100%')}</div></div></div></div>` : `<div class="cu-card"><div class="cu-h">${ci('users')}Owners</div><div class="od-sm-grid"><div class="od-sm-field"><div class="od-sm-label">Sales Owner</div><div class="od-sm-value">${escHtml(o.sales || '—')}</div></div><div class="od-sm-field"><div class="od-sm-label">Coordinator (Delivery Owner)</div><div class="od-sm-value">${escHtml(o.coordinator || '—')}</div></div></div></div>`;
+          const owners = (adm || (window.smCanPick && window.smCanPick())) ? `<div class="cu-card"><div class="cu-h">${ci('users')}Owners</div><div class="od-sm-grid"><div class="od-sm-field"><div class="od-sm-label">Sales Owner</div><div class="od-sm-value">${window.smPickHtml(oIdx,'sales',o.sales,'height:28px;width:100%')}</div></div><div class="od-sm-field"><div class="od-sm-label">Coordinator (Delivery Owner)</div><div class="od-sm-value">${window.smPickHtml(oIdx,'coordinator',o.coordinator,'height:28px;width:100%')}</div></div></div></div>` : `<div class="cu-card"><div class="cu-h">${ci('users')}Owners</div><div class="od-sm-grid"><div class="od-sm-field"><div class="od-sm-label">Sales Owner</div><div class="od-sm-value">${escHtml(o.sales || '—')}</div></div><div class="od-sm-field"><div class="od-sm-label">Coordinator (Delivery Owner)</div><div class="od-sm-value">${escHtml(o.coordinator || '—')}</div></div></div></div>`;
           const css = PLB_CARD_CSS;
           return CUST_CSS + css + `<div class="cu">${owners}${orderHtml}${trainingHtml}</div>`;
         }
@@ -9752,7 +9759,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const ordCard = (ic, title, items) => `<div class="cu-card"><div class="cu-h">${ci(ic)}${title}</div><div class="od-sm-grid">${items}</div></div>`;
           const ordHtml = CUST_CSS + `<div class="cu">`
             + ordCard('list', 'Order', `
-            ${(window.wtAdminOnly && window.wtAdminOnly()) ? `<div class="od-sm-field"><div class="od-sm-label">Sales Owner</div><div class="od-sm-value">${window.smPickHtml(oIdx,'sales',o.sales)}</div></div><div class="od-sm-field"><div class="od-sm-label">Coordinator (Delivery Owner)</div><div class="od-sm-value">${window.smPickHtml(oIdx,'coordinator',o.coordinator)}</div></div>` : f('Sales Owner', o.sales) + f('Coordinator (Delivery Owner)', o.coordinator)}
+            ${(window.smCanPick && window.smCanPick()) ? `<div class="od-sm-field"><div class="od-sm-label">Sales Owner</div><div class="od-sm-value">${window.smPickHtml(oIdx,'sales',o.sales)}</div></div><div class="od-sm-field"><div class="od-sm-label">Coordinator (Delivery Owner)</div><div class="od-sm-value">${window.smPickHtml(oIdx,'coordinator',o.coordinator)}</div></div>` : f('Sales Owner', o.sales) + f('Coordinator (Delivery Owner)', o.coordinator)}
             ${fe('Order Date', o.orderDate, 'orderDate', 'date')}
             ${fe('Value ('+currency+')', o.amountNum ? currency+' '+fmtAmt(o.amountNum) : '—', 'amountNum', 'number')}
             ${fe('Payment Terms', o.paymentTerms, 'paymentTerms')}
