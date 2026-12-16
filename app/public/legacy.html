@@ -10173,10 +10173,22 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(res.every(r => r === null)){ el2.innerHTML = '<div class="cu-empty">Email history could not be loaded from the mailbox. Please try again in a moment.</div>'; return; }
           const rows = [].concat(...res.filter(Boolean)).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 40);
           if(!rows.length){ el2.innerHTML = '<div class="cu-empty">No emails found for the orders of this customer.</div>'; return; }
-          el2.innerHTML = rows.map(m => {
-            const d = m.date ? new Date(m.date).toLocaleDateString('en-DE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-            const sn = String(m.snippet || m.body_preview || m.body || '').substring(0, 160);
-            return `<div class="cu-ev"><div class="cu-ev-dot">${ci('mail', 10)}</div><div class="cu-ev-t">${escHtml(m.subject || '(no subject)')}</div><div class="cu-ev-m">${m.direction === 'inbound' ? 'Received' : 'Sent'} · ${escHtml(d)} · ${escHtml(m._o.seq || '')}</div><div class="cu-ev-m">${escHtml(m.from || '')} → ${escHtml(m.to || '')}</div>${sn ? `<div class="cu-ev-b">${escHtml(sn)}</div>` : ''}</div>`;
+          const fmtD = x => x ? new Date(x).toLocaleDateString('en-DE', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+          const fmtDT = x => x ? new Date(x).toLocaleDateString('en-DE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+          const cleanSubj = x => String(x || '(no subject)').replace(/^\s*((re|aw|fwd?|wg|antw)\s*:\s*)+/i, '').trim() || '(no subject)';
+          const nameOf = x => String(x || '').replace(/<.*>/, '').replace(/"/g, '').trim() || String(x || '');
+          const thr = new Map();
+          rows.forEach(m => { const k = m.threadId || ('s:' + cleanSubj(m.subject).toLowerCase()); if(!thr.has(k)) thr.set(k, []); thr.get(k).push(m); });
+          const threads = [...thr.values()].map(arr => { arr.sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0)); return arr; }).sort((a, b) => new Date(b[b.length - 1].date || 0) - new Date(a[a.length - 1].date || 0));
+          const waitingCust = threads.filter(a => a[a.length - 1].direction !== 'inbound').length, waitingUs = threads.length - waitingCust;
+          const lastAll = threads.length ? threads[0][threads[0].length - 1] : null;
+          const summary = `<div style="margin:0 0 10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);font-size:11.5px;color:var(--fg2)"><b style="color:var(--fg)">${threads.length} conversation${threads.length === 1 ? '' : 's'} · ${rows.length} mail${rows.length === 1 ? '' : 's'}</b>${lastAll ? ' · last contact ' + escHtml(fmtD(lastAll.date)) + ' (' + (lastAll.direction === 'inbound' ? 'received' : 'sent') + ')' : ''}${waitingUs ? ' · <span style="color:#f59e0b">' + waitingUs + ' waiting for our reply</span>' : ''}${waitingCust ? ' · ' + waitingCust + ' waiting for the customer' : ''}</div>`;
+          const msgHtml = m => { const sn = String(m.snippet || m.body_preview || m.body || '').substring(0, 220); return `<div style="padding:6px 0 6px 10px;border-left:2px solid var(--border);margin:4px 0 4px 4px"><div class="cu-ev-m">${m.direction === 'inbound' ? 'Received' : 'Sent'} · ${escHtml(fmtDT(m.date))} · ${escHtml(m._o.seq || '')}</div><div class="cu-ev-m">${escHtml(nameOf(m.from))} → ${escHtml(m.to || '')}</div>${sn ? `<div class="cu-ev-b">${escHtml(sn)}</div>` : ''}</div>`; };
+          el2.innerHTML = summary + threads.map(arr => {
+            const last = arr[arr.length - 1], first = arr[0];
+            const sn = String(last.snippet || last.body_preview || last.body || '').replace(/\s+/g, ' ').substring(0, 140);
+            const state = last.direction === 'inbound' ? '<span style="color:#f59e0b">answer open</span>' : 'waiting for the customer';
+            return `<div class="cu-ev"><div class="cu-ev-dot">${ci('mail', 10)}</div><details><summary style="cursor:pointer;list-style:none"><span class="cu-ev-t">${escHtml(cleanSubj(first.subject))}</span><div class="cu-ev-m">${arr.length} mail${arr.length === 1 ? '' : 's'} · ${escHtml(fmtD(first.date))} → ${escHtml(fmtD(last.date))} · ${state} · ${escHtml(first._o.seq || '')}</div><div class="cu-ev-b"><b>Last:</b> ${escHtml(nameOf(last.from))} — ${escHtml(sn)}</div></summary><div style="margin-top:4px">${arr.map(msgHtml).join('')}</div></details></div>`;
           }).join('');
         }
         function smTabsHtml(custHtml, ordHtml, oIdx){
