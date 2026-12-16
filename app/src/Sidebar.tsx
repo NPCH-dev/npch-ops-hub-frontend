@@ -26,8 +26,8 @@ function useExtraCompanies() {
   return list
 }
 
-export default function Sidebar({ page, showAll, collapsed, mobileOpen, onNavigate, onClose, user }: {
-  page: string; showAll: boolean; collapsed: boolean; mobileOpen: boolean; onNavigate: () => void; onClose: () => void
+export default function Sidebar({ page, showAll, onlyPages, collapsed, mobileOpen, onNavigate, onClose, user }: {
+  page: string; showAll: boolean; onlyPages?: string[] | null; collapsed: boolean; mobileOpen: boolean; onNavigate: () => void; onClose: () => void
   user: { name: string; role: string; initials: string }
 }) {
   const [shut, setShut] = useState<Record<string, boolean>>({})
@@ -38,7 +38,7 @@ export default function Sidebar({ page, showAll, collapsed, mobileOpen, onNaviga
       <Icon svg={i.icon} />{i.label}
     </Link>
   )
-  const topVisible = (i: NavItem) => showAll || ['cockpit', 'users', 'settings'].includes(i.page)
+  const topVisible = (i: NavItem) => onlyPages ? onlyPages.includes(i.page) : showAll || ['cockpit', 'users', 'settings'].includes(i.page)
   const base = 'flex flex-col overflow-y-auto overflow-x-hidden border-r border-[var(--sidebar-div)] bg-[var(--sidebar-bg)] fixed bottom-0 left-0 top-[var(--header-h)] z-[90] transform-none w-[280px] transition-transform duration-200 md:static md:z-auto md:w-[var(--sidebar-w)] md:shrink-0 md:translate-x-0 md:transform-none md:shadow-none md:transition-[width] '
   const state = (mobileOpen ? 'translate-x-0 shadow-[4px_0_24px_rgba(0,0,0,.35)] ' : '-translate-x-[105%] ') + (collapsed ? 'md:!w-0 md:border-0 md:overflow-hidden' : '')
   return (
@@ -51,7 +51,7 @@ export default function Sidebar({ page, showAll, collapsed, mobileOpen, onNaviga
       <div className="px-2.5 pb-1">{NAV_TOP.filter(topVisible).map(i => link(i, 'mb-0.5'))}</div>
       <div className="mx-2.5 mb-1 h-px bg-[var(--sidebar-div)]" />
       {NAV_SECTIONS.map(sec => {
-        const items = sec.items.filter(i => showAll || ALWAYS_SECTION(sec.label) || RELEASED.includes(i.page))
+        const items = sec.items.filter(i => onlyPages ? onlyPages.includes(i.page) : (showAll || ALWAYS_SECTION(sec.label) || RELEASED.includes(i.page)))
         if (!items.length) return null
         const isShut = !!shut[sec.label]
         return (

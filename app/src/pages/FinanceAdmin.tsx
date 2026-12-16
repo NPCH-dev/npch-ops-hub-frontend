@@ -1,3 +1,4 @@
+import { getViewAs } from '../lib/viewAs'
 import type React from 'react'
 import { Fragment, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -360,14 +361,7 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
   const c = CO[k]
   const views = ENT_VIEWS
   const [legalLive, setLegalLive] = useState('')
-  const adminMode = (() => { try { return localStorage.getItem('npch_admin_mode') === '1' } catch { return false } })()
-  const [viewAs, setViewAs] = useState(() => { try { return localStorage.getItem('npch_view_as') || '' } catch { return '' } })
-  const [viewOpts, setViewOpts] = useState<{ name: string; roles?: string[] }[]>([])
-  useEffect(() => {
-    if (!adminMode) return
-    api<any>('/admin/view-as-options').then(r => { if (Array.isArray(r)) setViewOpts(r.some((o: { name: string }) => o.name === 'Merve Eser') ? r : [...r, { name: 'Merve Eser', roles: ['office management'] }]) }).catch(() => { /* keep the saved choice only */ })
-  }, [adminMode])
-  const pickViewAs = (v: string) => { setViewAs(v); try { localStorage.setItem('npch_view_as', v) } catch { /* storage unavailable */ } }
+  const viewAs = getViewAs().user
   useEffect(() => {
     let off = false
     setLegalLive('')
@@ -376,7 +370,6 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
   }, [k])
   return <>
     <Head t={c.name} lead={'Legal entity ' + (legalLive || c.legal) + '. Everything on these tabs belongs to this company only.'} note={k === 'switzerland' ? 'live where available' : 'sample data'} />
-    {adminMode && <div className={T.muted + ' mt-1 mb-2'}><label htmlFor="view-as">View as </label><select id="view-as" value={viewAs} onChange={e => pickViewAs(e.target.value)} className={T.inp + ' !py-0.5 !px-1.5 !min-h-0'}><option value="">Me (admin, sees everything)</option>{viewAs && !viewOpts.some(o => o.name === viewAs) && <option value={viewAs}>{viewAs}</option>}{viewOpts.map(o => <option key={o.name} value={o.name}>{o.name}{o.roles && o.roles.length ? ' (' + o.roles.join(', ') + ')' : ''}</option>)}</select>{viewAs && <b className="ml-2">Showing the data as {viewAs} sees it.</b>}</div>}
     <div className={T.seg}>{views.map(([id, l]) => <button key={id} className={T.segBtn(v === id)} onClick={() => setV(id)}>{l}</button>)}</div>
     {v === 'overview' && <SwissAdminHub entity={k} currency={c.cur} view="inbox" hideTabs viewAs={viewAs} />}
     {v === 'tasks' && <TasksView k={k} viewAs={viewAs} />}

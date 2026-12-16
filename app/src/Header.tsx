@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ViewAsSelect from './ViewAsSelect'
 
 const iconBtn = 'relative shrink-0 rounded-lg border-0 bg-transparent p-2 leading-[0] text-fg3 transition-colors hover:bg-page hover:text-fg md:p-[7px]'
 
@@ -33,6 +34,7 @@ export default function Header({ greeting, isAdmin, adminOn, onAdmin, onMenu, on
         <span className="ml-auto shrink-0 rounded bg-line px-1.5 py-px text-[11px]">⌘K</span>
       </div>
       <span className="hidden shrink-0 whitespace-nowrap text-[13px] text-fg2 lg:inline">{greeting}</span>
+      {isAdmin && <ViewAsSelect />}
       <div className="ml-auto flex shrink-0 items-center gap-0.5 md:gap-1.5">
         <button type="button" title="Refresh" aria-label="Refresh" onClick={onRefresh} className={iconBtn}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10" /><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>

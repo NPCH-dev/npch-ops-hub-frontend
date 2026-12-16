@@ -1,3 +1,4 @@
+import { getViewAs } from './viewAs'
 const DEFAULT_API = 'https://api.npch-nobleprog.com/api/v1'
 
 export function apiBase(): string {
@@ -29,6 +30,14 @@ let onUnauthorized: () => void = () => {}
 export function setUnauthorizedHandler(fn: () => void) { onUnauthorized = fn }
 
 export async function api<T = unknown>(path: string, opts: RequestInit = {}): Promise<T> {
+  // Global "View as": add the chosen user / role to read requests (endpoints that support it filter their data)
+  if (!opts.method || opts.method.toUpperCase() === 'GET') {
+    const va = getViewAs()
+    if ((va.user || va.role) && !/^\/(auth|admin\/view-as-options)/.test(path)) {
+      const add = (k: string, v: string) => { if (v && !new RegExp('[?&]' + k + '=').test(path)) path += (path.includes('?') ? '&' : '?') + k + '=' + encodeURIComponent(v) }
+      add('as_user', va.user); add('as_role', va.role)
+    }
+  }
   const headers: Record<string, string> = { ...(opts.headers as Record<string, string> | undefined) }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
