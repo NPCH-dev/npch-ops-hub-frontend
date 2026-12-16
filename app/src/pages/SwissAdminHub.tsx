@@ -231,7 +231,7 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
   useEffect(() => { if (actsQ.data) setActs(viewAs ? actsQ.data.data.filter(a => a.owner === viewAs) : actsQ.data.data) }, [actsQ.data, viewAs])
   useEffect(() => { if (payQ.data) setPays(payQ.data.data) }, [payQ.data])
 
-  const live = async (fn: () => Promise<unknown>) => { if (sample) return; try { await fn(); setErr('') } catch (e) { setErr((e as Error).message); qc.invalidateQueries() } }
+  const live = async (fn: () => Promise<unknown>) => { if (sample) return; try { await fn(); setErr(''); window.dispatchEvent(new Event('admin-hub-changed')); window.dispatchEvent(new Event('approvals-changed')) } catch (e) { setErr((e as Error).message); qc.invalidateQueries() } }
   const advance = (p: Pay) => { const nx = NEXT[p.status][1]; setPays(a => a.map(x => x.id === p.id ? { ...x, status: nx, paidOn: nx === 'paid' ? iso(0) : x.paidOn } : x)); live(() => api('/ch/payables/' + p.id, { method: 'PATCH', body: JSON.stringify({ status: nx }) })) }
   const setOwner = (p: Pay, owner: string) => { setPays(a => a.map(x => x.id === p.id ? { ...x, owner } : x)); live(() => api('/ch/payables/' + p.id, { method: 'PATCH', body: JSON.stringify({ owner }) })) }
   const toggle = (a: Act, done: boolean) => { setActs(l => l.map(x => x.id === a.id ? { ...x, done } : x)); live(() => api('/ch/actions/' + a.id, { method: 'PATCH', body: JSON.stringify({ done }) })) }
