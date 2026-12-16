@@ -13256,6 +13256,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6" stroke-linecap="round" stroke-width="3"/><line x1="3" y1="12" x2="3.01" y2="12" stroke-linecap="round" stroke-width="3"/><line x1="3" y1="18" x2="3.01" y2="18" stroke-linecap="round" stroke-width="3"/></svg>
           Work Board
         </button>
+        <button class="ck-tab" data-tab="performance" onclick="switchCockpitTab('performance')">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>
+          My Performance
+        </button>
         <button class="ck-tab" data-tab="admin" id="ck-tab-admin" onclick="switchCockpitTab('admin')" style="display:none">
           <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
           Board Admin
@@ -13387,6 +13391,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         </div>
 
       </div><!-- end ck-panel-board -->
+      <div id="ck-panel-perf" style="display:none"><div id="ck-perf-body"><div style="color:var(--fg3);font-size:12px;padding:16px">Loading…</div></div></div>
 
       <!-- Admin Panel -->
       <div id="ck-panel-admin" style="display:none">
@@ -15631,6 +15636,8 @@ function switchCockpitTab(tab) {
   if (ov) ov.style.display = tab === 'overview' ? '' : 'none';
   if (bd) bd.style.display = tab === 'board'    ? '' : 'none';
   if (ad) ad.style.display = tab === 'admin'    ? '' : 'none';
+  const pf = document.getElementById('ck-panel-perf'); if (pf) pf.style.display = tab === 'performance' ? '' : 'none';
+  if (tab === 'performance') ckLoadPerformance();
   if (tab === 'board' && !CK_LOADED) loadCockpitBoard();
   if (tab === 'admin') loadAdminTab();
 }
@@ -16766,6 +16773,119 @@ function gsKeyNav(e) {
 }
 
 // ── Cockpit page ──────────────────────────────────────────────────────────────
+
+window.ckSaveTarget = function() { const v = parseFloat(String((document.getElementById('perf-target') || {}).value || '').replace(/[^0-9.]/g, '')); try { if (v > 0) localStorage.setItem('npch_target_' + window.wtMeName(), String(v)); } catch (e) {} ckLoadPerformance(); };
+function ckPerfMock() {
+  const eur = n => '€' + Math.round(n).toLocaleString('en-US');
+  const mons = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const rev = [41,52,38,61,57,66,48,72,69,58,74,62].map(x => x * 1000), tgt = 60000;
+  const W = 560, H = 190, pl = 34, pb = 22, bw = (W - pl) / 12;
+  const max = 80000, y = v => H - pb - (H - pb - 8) * v / max;
+  let bars = '', lbl = '';
+  rev.forEach((v, i) => { const x = pl + i * bw + bw * .18, w = bw * .64, hh = (H - pb - 8) * v / max; const ok = v >= tgt;
+    bars += `<rect class="pm-bar" x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="3" fill="${ok ? 'var(--accent)' : 'rgba(59,130,246,.40)'}" style="animation-delay:${i * 60}ms"><title>${mons[i]}: ${eur(v)}</title></rect>`;
+    lbl += `<text x="${(x + w / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="9" fill="var(--fg3)">${mons[i]}</text>`; });
+  let grid = ''; [0, 20000, 40000, 60000, 80000].forEach(v => { grid += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-width="1"/><text x="${pl - 4}" y="${y(v) + 3}" text-anchor="end" font-size="9" fill="var(--fg3)">${v / 1000}k</text>`; });
+  const revChart = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${bars}<line x1="${pl}" x2="${W}" y1="${y(tgt)}" y2="${y(tgt)}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${pl + 4}" y="${y(tgt) - 4}" font-size="9" fill="#f59e0b">target ${eur(tgt)}</text>${lbl}</svg>`;
+  // Funnel
+  const fun = [['Inquiries', 64, 100], ['Offers sent', 41, 64], ['Negotiation', 22, 34], ['Won', 15, 23]];
+  const funnel = fun.map(([l, n, w], i) => `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--fg3);margin-bottom:3px"><span>${l}</span><b style="color:var(--fg)">${n}</b></div><div style="height:16px;background:var(--bg3);border-radius:4px;overflow:hidden"><div class="pm-grow" style="height:100%;width:${w}%;background:linear-gradient(90deg,var(--accent),rgba(59,130,246,.55));border-radius:4px;animation-delay:${i * 120}ms"></div></div></div>`).join('');
+  // Gauge (semi-circle)
+  const g = 0.82, R = 62, GC = Math.PI * R;
+  const gauge = `<svg viewBox="0 0 160 100" style="width:100%;max-width:230px"><path d="M18 88 A62 62 0 0 1 142 88" fill="none" stroke="var(--border)" stroke-width="12" stroke-linecap="round"/><path class="pm-gauge" d="M18 88 A62 62 0 0 1 142 88" fill="none" stroke="${g >= .8 ? '#22c55e' : '#f59e0b'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(GC * g).toFixed(1)} ${GC.toFixed(1)}"/><text x="80" y="72" text-anchor="middle" font-size="26" font-weight="700" fill="currentColor">${Math.round(g * 100)}%</text><text x="80" y="90" text-anchor="middle" font-size="9" fill="var(--fg3)">of monthly target</text></svg>`;
+  // Forecast line
+  const fc = [0, 8, 15, 22, 31, 38, 47, 0, 0, 0], pts = fc.slice(0, 7).map((v, i) => [10 + i * 40, 90 - v * 1.4]);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+  const forecast = `<svg viewBox="0 0 300 100" style="width:100%;height:auto"><line x1="10" y1="22" x2="290" y2="22" stroke="#f59e0b" stroke-dasharray="4 3"/><text x="290" y="16" text-anchor="end" font-size="9" fill="#f59e0b">target 60k</text><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="pm-line"/><path d="M${pts[6][0]} ${pts[6][1]} L290 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4" opacity=".7"/><circle cx="${pts[6][0]}" cy="${pts[6][1]}" r="4" fill="var(--accent)"/><text x="10" y="98" font-size="9" fill="var(--fg3)">1 Dec</text><text x="290" y="98" text-anchor="end" font-size="9" fill="var(--fg3)">31 Dec</text></svg>`;
+  // Pipeline stages
+  const pipe = [['Offer sent', 18, 112000], ['Negotiation', 9, 86000], ['Verbal yes', 4, 41500], ['Booking pending', 3, 27800]];
+  const pmax = 112000;
+  const pipeH = pipe.map(([l, n, v], i) => `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><div style="width:110px;font-size:11px;color:var(--fg3)">${l}<br><b style="color:var(--fg)">${n} deals</b></div><div style="flex:1;height:18px;background:var(--bg3);border-radius:4px;overflow:hidden"><div class="pm-grow" style="height:100%;width:${v / pmax * 100}%;background:rgba(34,197,94,${.85 - i * .15});animation-delay:${i * 120}ms"></div></div><div style="width:70px;text-align:right;font-size:12px;font-weight:600">${eur(v)}</div></div>`).join('');
+  // Top customers donut
+  const don = [['Public sector', 38, '#3b82f6'], ['Industry', 27, '#22c55e'], ['Finance', 21, '#f59e0b'], ['Other', 14, '#8b5cf6']];
+  let acc = 0; const DR = 40, DC = 2 * Math.PI * DR;
+  const rings = don.map(([l, v, c]) => { const seg = `<circle cx="55" cy="55" r="${DR}" fill="none" stroke="${c}" stroke-width="16" stroke-dasharray="${(DC * v / 100).toFixed(1)} ${DC.toFixed(1)}" stroke-dashoffset="${(-DC * acc / 100).toFixed(1)}" transform="rotate(-90 55 55)"/>`; acc += v; return seg; }).join('');
+  const donut = `<div style="display:flex;align-items:center;gap:16px"><svg viewBox="0 0 110 110" style="width:110px;flex-shrink:0">${rings}<text x="55" y="52" text-anchor="middle" font-size="9" fill="var(--fg3)">Revenue</text><text x="55" y="65" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">by segment</text></svg><div style="font-size:11px">${don.map(([l, v, c]) => `<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="width:9px;height:9px;border-radius:2px;background:${c}"></span>${l} <b style="margin-left:auto;padding-left:14px">${v}%</b></div>`).join('')}</div></div>`;
+  // Activity + leaderboard
+  const act = [['Calls', 46, 60], ['Meetings', 11, 12], ['Offers sent', 14, 15], ['Follow-ups', 29, 30]];
+  const actH = act.map(([l, v, t]) => `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--fg3)"><span>${l}</span><span><b style="color:var(--fg)">${v}</b> / ${t}</span></div><div style="height:6px;background:var(--bg3);border-radius:3px;overflow:hidden;margin-top:3px"><div class="pm-grow" style="height:100%;width:${Math.min(100, v / t * 100)}%;background:${v >= t ? '#22c55e' : 'var(--accent)'}"></div></div></div>`).join('');
+  const lead = [['You', 49200, 1], ['Team member B', 61400, 0], ['Team member C', 38800, 0], ['Team member D', 31200, 0]].sort((a, b) => b[1] - a[1]);
+  const leadH = lead.map(([n, v, me], i) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;${me ? 'background:rgba(59,130,246,.14)' : ''}"><span style="width:18px;color:var(--fg3);font-size:11px">${i + 1}</span><span style="flex:1;font-size:12px;${me ? 'font-weight:600' : ''}">${n}</span><b style="font-size:12px">${eur(v)}</b></div>`).join('');
+  const kpi = (l, v, d, up) => `<div class="card" style="padding:14px 16px"><div style="font-size:11px;color:var(--fg3);text-transform:uppercase;letter-spacing:.06em">${l}</div><div style="font-size:24px;font-weight:700;margin-top:2px">${v}</div><div style="font-size:11px;margin-top:2px;color:${up ? '#22c55e' : '#ef4444'}">${up ? '▲' : '▼'} ${d} vs. last month</div></div>`;
+  const card = (t, body, extra) => `<div class="card" style="${extra || ''}"><div class="card-header">${t}</div><div class="card-body">${body}</div></div>`;
+  return `<style>
+    @keyframes pmUp{from{transform:scaleY(0)}to{transform:scaleY(1)}} @keyframes pmGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}} @keyframes pmDraw{from{stroke-dashoffset:400}to{stroke-dashoffset:0}} @keyframes pmGauge{from{stroke-dasharray:0 200}}
+    .pm-bar{transform-box:fill-box;transform-origin:bottom;animation:pmUp .7s ease-out both} .pm-grow{transform-origin:left;animation:pmGrow .9s ease-out both} .pm-line{stroke-dasharray:400;animation:pmDraw 1.4s ease-out both} .pm-gauge{animation:pmGauge 1.2s ease-out both}
+    @media (prefers-reduced-motion:reduce){.pm-bar,.pm-grow,.pm-line,.pm-gauge{animation:none}}
+  </style>
+  <div style="display:flex;align-items:center;gap:10px;margin:8px 0 14px"><h3 style="margin:0;font-size:15px">Sales dashboard</h3><span class="badge badge-yellow">Mockup · sample data</span></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:16px">
+    ${kpi('Win rate', '65%', '4 pts', true)}${kpi('Avg. deal size', eur(12400), '€1,100', true)}${kpi('Sales cycle', '23 days', '3 days', true)}${kpi('Open pipeline', eur(267300), '€18,400', false)}${kpi('Margin', '41%', '2 pts', false)}
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:16px">
+    ${card('Revenue per month vs. target (2026)', revChart)}
+    ${card('Target attainment (December)', `<div style="text-align:center">${gauge}</div><div style="font-size:12px;color:var(--fg3);text-align:center;margin-top:4px">${eur(49200)} of ${eur(60000)} · ${eur(10800)} to go · 11 working days left</div>`)}
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px">
+    ${card('Sales funnel (last 90 days)', funnel)}
+    ${card('Open pipeline by stage', pipeH)}
+    ${card('Revenue forecast (December)', forecast + '<div style="font-size:11px;color:var(--fg3)">Forecast at the current pace: <b style="color:var(--fg)">' + eur(63500) + '</b></div>')}
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
+    ${card('Revenue by segment', donut)}
+    ${card('Activities this month', actH)}
+    ${card('Team ranking (revenue this year, Dec)', leadH)}
+  </div>`;
+}
+
+async function ckLoadPerformance() {
+  const box = document.getElementById('ck-perf-body'); if (!box) return;
+  const esc = v => (typeof escHtml === 'function' ? escHtml(String(v == null ? '' : v)) : String(v == null ? '' : v));
+  let ol = []; try { const r = await api('/orders?limit=200'); ol = Array.isArray(r) ? r : (r && (r.items || r.data)) || []; } catch (e) {}
+  let vu = '', vr = ''; try { vu = localStorage.getItem('npch_view_as') || ''; vr = localStorage.getItem('npch_view_role') || ''; } catch (e) {}
+  const seeAll = !vu && (vr || (window.wtAdminOnly && window.wtAdminOnly()));
+  const nm = a => window.wtIsMine({ assignee_name: a || '' });
+  const live = ol.filter(r => r.extra && !r.extra.archived && r.status && !/CANCEL|LOST/.test(r.status));
+  const real = live.filter(r => !(r.extra.approval && /requested|rejected/.test(r.extra.approval.status || '')));
+  const asSales = seeAll ? real : real.filter(r => nm(r.extra.sales));
+  const asCoord = seeAll ? real : real.filter(r => nm(r.extra.coordinator));
+  const salesMode = seeAll || asSales.length || !asCoord.length;
+  const parse = v => { v = String(v || ''); let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return new Date(+m[1], m[2] - 1, +m[3]); m = v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
+  const now = new Date(), ym = d => d && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  const odate = r => parse(r.extra.orderDate || r.extra.date) || parse(r.created_at);
+  const eur = n => '€' + Math.round(n).toLocaleString('en-US');
+  const tile = (lbl, val, sub) => `<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:4px"><div style="font-size:11px;color:var(--fg3);font-weight:500;text-transform:uppercase;letter-spacing:.06em">${lbl}</div><div style="font-size:28px;font-weight:700;color:var(--fg)">${val}</div><div style="font-size:11px;color:var(--fg3)">${sub}</div></div>`;
+  let h = '';
+  if (salesMode) {
+    const month = asSales.filter(r => ym(odate(r)));
+    const rev = month.reduce((x, r) => x + (+r.extra.amountNum || 0), 0);
+    let target = 0; try { target = parseFloat(localStorage.getItem('npch_target_' + window.wtMeName()) || '0') || 0; } catch (e) {}
+    const pct = target ? Math.min(100, Math.round(rev / target * 100)) : 0;
+    const openOffers = live.filter(r => r.extra.approval && r.extra.approval.status === 'requested' && (seeAll || nm(r.extra.sales))).length;
+    const C = 2 * Math.PI * 34;
+    const ring = `<svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--border)" stroke-width="8"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">${target ? pct + '%' : '–'}</text></svg>`;
+    h += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:4px 0 20px">
+      ${tile('Bookings this month', month.length, seeAll ? 'whole team' : 'orders you booked')}
+      <div class="card" style="padding:16px;display:flex;gap:14px;align-items:center">${ring}<div><div style="font-size:11px;color:var(--fg3);font-weight:500;text-transform:uppercase;letter-spacing:.06em">Revenue vs. target</div><div style="font-size:22px;font-weight:700">${eur(rev)}</div>
+        <div style="font-size:11px;color:var(--fg3);margin-top:2px">${target ? 'target ' + eur(target) : 'no target set'}</div>
+        <div style="margin-top:6px;display:flex;gap:4px"><input id="perf-target" type="text" inputmode="numeric" placeholder="Monthly target €" style="width:120px;height:24px;font-size:11px" value="${target || ''}"><button class="btn btn-sm" onclick="ckSaveTarget()">Save</button></div></div></div>
+      ${tile('Waiting for approval', openOffers, 'bookings in approval')}
+      ${tile('Average order value', month.length ? eur(rev / month.length) : '–', 'this month')}
+    </div>`;
+    const last = asSales.slice().sort((x, y) => (odate(y) || 0) - (odate(x) || 0)).slice(0, 8);
+    h += `<div class="card"><div class="card-header">Latest orders</div><div class="card-body" style="padding:0">` + (last.length ? last.map(r => { const d = odate(r); return `<div style="display:flex;gap:12px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--border);cursor:pointer" onclick="openOrderById('${esc(r.id)}')"><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:500">${esc(r.customer_name)}</div><div style="font-size:11px;color:var(--fg3)">${esc((r.training_title || '').substring(0, 60))}</div></div><div style="font-size:12px;font-weight:600">${r.extra.amountNum ? eur(+r.extra.amountNum) : ''}</div><div style="font-size:11px;color:var(--fg3);min-width:78px;text-align:right">${d ? String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear() : ''}</div></div>`; }).join('') : '<div style="color:var(--fg3);font-size:12px;padding:14px 16px">No orders yet</div>') + '</div></div>';
+  } else {
+    const dl = r => parse(r.extra.delivery || r.extra.deliveryDate);
+    const inMonth = asCoord.filter(r => ym(dl(r)));
+    const t30 = asCoord.filter(r => { const d = dl(r); return d && d > Date.now() - 86400000 && d < Date.now() + 31 * 86400000; });
+    const staffing = asCoord.filter(r => /TRAINER|CANDIDATE/.test(r.status));
+    const run = asCoord.filter(r => /DELIVERY_IN_PROGRESS/.test(r.status));
+    h += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:4px 0 20px">
+      ${tile('Trainings this month', inMonth.length, 'scheduled deliveries')}${tile('Next 30 days', t30.length, 'upcoming deliveries')}${tile('Trainer search', staffing.length, 'orders without confirmed trainer')}${tile('Running now', run.length, 'deliveries in progress')}</div>`;
+    h += `<div class="card"><div class="card-header">Upcoming deliveries</div><div class="card-body" style="padding:0">` + (t30.length ? t30.sort((x, y) => dl(x) - dl(y)).slice(0, 8).map(r => { const d = dl(r); return `<div style="display:flex;gap:12px;padding:9px 16px;border-bottom:1px solid var(--border);cursor:pointer" onclick="openOrderById('${esc(r.id)}')"><div style="flex:1"><div style="font-size:12px;font-weight:500">${esc(r.customer_name)}</div><div style="font-size:11px;color:var(--fg3)">${esc((r.training_title || '').substring(0, 60))}</div></div><div style="font-size:11px;color:var(--fg3)">${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}</div></div>`; }).join('') : '<div style="color:var(--fg3);font-size:12px;padding:14px 16px">No deliveries in the next 30 days</div>') + '</div></div>';
+  }
+  box.innerHTML = h + (salesMode ? ckPerfMock() : '');
+}
 
 async function ckLoadOverview() {
   const setEl = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
