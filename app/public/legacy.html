@@ -2257,7 +2257,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
       <!-- Filter Bar -->
       <div class="card" style="margin-bottom:16px">
         <div class="card-body" style="padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:nowrap;overflow-x:auto">
-          <input type="search" id="ob-search" name="ob-search-q" autocomplete="off" placeholder="Search by order, customer, training…"
+          <input type="text" id="ob-search" name="ob-q-filter" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" readonly onfocus="this.removeAttribute('readonly')" placeholder="Search by order, customer, training…"
             style="flex:1;min-width:200px;padding:7px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);color:var(--fg);font-size:13px">
           <select id="ob-status-filter" style="padding:7px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);color:var(--fg);font-size:13px">
             <option value="">All Status</option>
@@ -20792,5 +20792,11 @@ function fmtDate(d) {
   </div>
 </div>
 
+<script>
+/* Browser autofill guard: the order search must never be pre-filled with the login e-mail */
+(function(){var typed=false,n=0;function clr(){var el=document.getElementById('ob-search');if(!el)return;if(!typed&&/@/.test(el.value)){el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));}}
+document.addEventListener('keydown',function(e){if(e.target&&e.target.id==='ob-search')typed=true;},true);
+var t=setInterval(function(){clr();if(++n>40)clearInterval(t);},250);})();
+</script>
 </body>
 </html>
