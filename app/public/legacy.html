@@ -13277,7 +13277,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           <div style="font-size:11px;color:var(--fg3)">open action items</div>
         </div>
         <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:4px">
-          <div style="font-size:11px;color:var(--fg3);font-weight:500;text-transform:uppercase;letter-spacing:.06em">Outstanding</div>
+          <div style="font-size:11px;color:var(--fg3);font-weight:500;text-transform:uppercase;letter-spacing:.06em" id="ck-outstanding-label">Outstanding</div>
           <div style="font-size:28px;font-weight:700;color:#f59e0b" id="ck-outstanding">—</div>
           <div style="font-size:11px;color:var(--fg3)">pending payments</div>
         </div>
@@ -16785,7 +16785,8 @@ async function ckLoadOverview() {
   setEl('ck-orders', mineO.length);
   setEl('ck-orders-sub', seeAll ? 'all open orders' : 'orders you work on');
   const out = mineO.filter(r => /INVOICE|PAYMENT/.test(r.status) && !/DONE|PAID/.test(r.status));
-  setEl('ck-outstanding', out.length);
+  const finRole = seeAll || /finance|management/.test(String((vu ? '' : (window._currentUser && window._currentUser.role)) || ''));
+  window._ckFinKpi = { finRole, out };
   // Tasks: process steps, order tasks and admin tasks assigned to me
   const open = (CK_TASKS || []).filter(t => t.status !== 'done' && !t._approval && (seeAll ? true : nm(t.assignee)));
   setEl('ck-tasks', open.length);
@@ -16805,6 +16806,8 @@ async function ckLoadOverview() {
   const dOf = r => { const v = String((r.extra && (r.extra.delivery || r.extra.deliveryDate)) || ''); let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return new Date(+m[1], m[2] - 1, +m[3]); m = v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
   const now = Date.now() - 86400000;
   const up = mineO.map(r => ({ r, d: dOf(r) })).filter(x => x.d && x.d.getTime() > now && x.d.getTime() < now + 31 * 86400000).sort((x, y) => x.d - y.d).slice(0, 6);
+  if (finRole) { setEl('ck-outstanding-label', 'Outstanding'); setEl('ck-outstanding', out.length); const sb = document.getElementById('ck-outstanding'); if (sb && sb.nextElementSibling) sb.nextElementSibling.textContent = 'pending payments'; }
+  else { setEl('ck-outstanding-label', 'Deliveries'); setEl('ck-outstanding', up.length); const sb = document.getElementById('ck-outstanding'); if (sb && sb.nextElementSibling) sb.nextElementSibling.textContent = 'trainings in the next 30 days'; }
   html('cockpit-calendar-list', up.length ? up.map(({ r, d }) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openOrderById('${esc(r.id)}')">
       <div style="min-width:64px;text-align:center;background:var(--bg3);border-radius:6px;padding:3px 6px;font-size:11px;font-weight:600;color:var(--accent)">${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}</div>
       <div><div style="font-size:12px;font-weight:500;color:var(--fg)">${esc(r.customer_name)}</div><div style="font-size:11px;color:var(--fg3)">${esc((r.training_title || '').substring(0, 40))}</div></div></div>`).join('') : empty('No deliveries in the next 30 days'));
