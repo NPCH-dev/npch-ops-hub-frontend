@@ -5150,8 +5150,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
           if(b.type === 'offerpdf'){
             const o = MOCK[oIdx] || {}; const eid = 'plb-offer-' + oIdx + '-' + Math.random().toString(36).slice(2,7);
-            if(!(o.offerFileId || o.offerMessageId)) return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label || 'Offer')}</div><div class="od-sm-value" style="color:var(--fg3)">No offer PDF on this order yet.</div></div>`;
-            return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label || 'Offer')}</div><div class="od-sm-value"><a href="#" id="${eid}" onclick="event.preventDefault();window.plbOpenOffer(${oIdx},this);return false" style="color:var(--accent);text-decoration:underline">📄 Open offer (PDF)</a></div></div>`;
+            const pickLnk = ((canEdit() || DEV_ROLE === 'sales') ? `<a href="#" onclick="event.preventDefault();window.plbOfferPick(${oIdx});return false" style="margin-left:12px;color:var(--fg3);text-decoration:underline;font-size:11px">${(o.offerFileId || o.offerMessageId) ? 'Change offer' : 'Choose offer from mailbox'}</a>` : '');
+            if(!(o.offerFileId || o.offerMessageId)) return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label || 'Offer')}</div><div class="od-sm-value" style="color:var(--fg3)">No offer PDF on this order yet.${pickLnk}</div></div>`;
+            return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label || 'Offer')}</div><div class="od-sm-value"><a href="#" id="${eid}" onclick="event.preventDefault();window.plbOpenOffer(${oIdx},this);return false" style="color:var(--accent);text-decoration:underline">📄 Open offer (PDF)</a>${pickLnk}</div></div>`;
           }
           if(b.type === 'info') return `<div style="margin:6px 0;padding:8px 12px;border-radius:6px;font-size:12px;${b.tone==='warning'?'background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fca5a5':'background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--fg2)'}">${plbEsc(b.text)}</div>`;
           if(b.type === 'signoff'){
@@ -9474,6 +9475,35 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         // who acts: the person selected in "View as", otherwise the logged-in user
         window.plbActor = function(){ let n = ''; try { n = (localStorage.getItem('npch_view_as') || '').trim(); } catch(e){} return n || (window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || ''; };
         window.plbPersistOrder = function(o){ if(!o || !o.id) return Promise.resolve(); const sn = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') sn[k] = o[k]; }); return api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: sn }) }); };
+        window.plbOfferPick = async function(oIdx){
+          const o = MOCK[oIdx]; if(!o) return;
+          let list = [];
+          try { const r = await api('/booking-imports?limit=200'); list = (Array.isArray(r) ? r : (r.items || [])).filter(b => b.offer_filename && b.offer_message_id); } catch(e){ showToast('Could not load the mailbox offers: ' + ((e && e.message) || e)); return; }
+          const cust = String(o.customer || '').toLowerCase().trim(), ref = String(o.bookingRef || '');
+          const dom = x => String(x || '').toLowerCase().split('@')[1] || '';
+          const FREE = /^(gmail|googlemail|gmx|web|outlook|hotmail|yahoo|icloud|t-online|bluewin|proton|freenet|aol)\./i;
+          const od = dom(o.contactEmail || o.email);
+          const score = b => (ref && b.booking_ref === ref ? 3 : 0) + (cust && String(b.company || '').toLowerCase().indexOf(cust) >= 0 ? 2 : 0) + (od && !FREE.test(od) && dom(b.contact_email) === od ? 1 : 0);
+          list.forEach(b => { b._s = score(b); });
+          list.sort((a, b) => b._s - a._s);
+          window._plbOfferList = list;
+          const rows = list.slice(0, 40).map((b, i) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 4px;border-bottom:1px solid var(--border);cursor:pointer"><input type="radio" name="plb-offer-sel" value="${i}" ${i === 0 && b._s > 0 ? 'checked' : ''}><span style="font-size:12px"><b>${plbEsc(b.offer_filename)}</b>${b.offer_number ? ' (#' + plbEsc(b.offer_number) + ')' : ''}<br><span style="color:var(--fg3)">${plbEsc(b.company || '')} · ${plbEsc(b.booking_ref || '')}${b._s > 0 ? ' · matches this order' : ''}</span></span></label>`).join('');
+          const body = list.length ? `<div style="max-height:340px;overflow:auto">${rows}</div>` : '<div style="color:var(--fg3)">No offers found in the mailbox import.</div>';
+          sp02Modal('Choose offer from mailbox', body, [
+            { label: 'Cancel' },
+            { label: 'Use this offer', primary: true, action: () => {
+              const sel = document.querySelector('input[name="plb-offer-sel"]:checked'); if(!sel){ showToast('Choose an offer first'); return false; }
+              const b = (window._plbOfferList || [])[parseInt(sel.value)]; if(!b) return false;
+              o.offerMessageId = b.offer_message_id; o.offerFile = b.offer_filename; o.offerFileId = '';
+              if(b.offer_number) o.offerNumber = b.offer_number;
+              smFieldChange(oIdx, 'offerMessageId', o.offerMessageId); smFieldChange(oIdx, 'offerFile', o.offerFile); smFieldChange(oIdx, 'offerFileId', '');
+              if(b.offer_number) smFieldChange(oIdx, 'offerNumber', b.offer_number);
+              try { window.smOfferAutoStore(oIdx); } catch(_){}
+              showToast('Offer selected: ' + b.offer_filename, 'success');
+              try { plbRefreshView(); } catch(_){}
+            } }
+          ]);
+        };
         window.plbRequestApproval = function(oIdx){
           const o = MOCK[oIdx]; if(!o) return; window.plbEnsureCalc(o);
           const today = new Date().toISOString().slice(0,10);
