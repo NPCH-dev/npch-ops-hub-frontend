@@ -291,7 +291,7 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
 
       {view === 'inbox' && <div className={X.inbox}>
         <div className={X.col}>
-          <div className={X.filters}>{(['unread', 'unassigned', 'assigned', 'done'] as const).map(k => <button key={k} className={X.filt(filter === 'st:' + k)} onClick={() => setFilter('st:' + k)}>{MSTAT[k][0]} ({mails.filter(m => statusOf(m) === k).length})</button>)}</div>
+          <div className={X.filters}>{((!viewAs && drafts.length > 0 ? ['unread', 'unassigned', 'assigned', 'done'] : ['assigned', 'done']) as ('unread' | 'unassigned' | 'assigned' | 'done')[]).map(k => <button key={k} className={X.filt(filter === 'st:' + k)} onClick={() => setFilter('st:' + k)}>{k === 'assigned' && (viewAs || drafts.length === 0) ? 'Open' : MSTAT[k][0]} ({mails.filter(m => statusOf(m) === k).length})</button>)}</div>
           <div className={X.filters}>{[['all', 'All'], ['todo', 'Needs action'], ['invoice', 'Invoices'], ['authority', 'Authorities'], ['scam', 'Suspicious']].map(([k, l]) => <button key={k} className={X.filt(filter === k)} onClick={() => setFilter(k)}>{l}</button>)}</div>
           <div className={X.ms}>{list.length} of {mails.length}</div>
           {list.map(m => <button key={m.id} className={X.mail(m.id === sel)} onClick={() => pick(m.id)}>
