@@ -9110,7 +9110,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function smApprovalState(o){ return (o && o.approval && o.approval.status) || ''; }
         window.advanceOrderStatus = function(oIdx, targetStatus, skipMandatory){
           const _ap = smApprovalState(MOCK[oIdx]);
-          if(_ap === 'sales_pending'){ showToast('Sales must complete the booking details and request approval first.'); return; }
+          if(_ap === 'sales_pending'){
+            // Approval now happens at Sales Confirmed (handover), so confirming the booking itself is not blocked any more.
+            const _o = MOCK[oIdx]; _o.approval = Object.assign({}, _o.approval, { status:'approved', decidedBy:'Approval happens at Sales Confirmed', decidedAt: new Date().toISOString() });
+            if(_o.id){ const sn = {}; Object.keys(_o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof _o[k] !== 'function') sn[k] = _o[k]; }); api('/orders/' + _o.id, { method:'PATCH', body: JSON.stringify({ extra: sn }) }).catch(()=>{}); }
+          }
           if(_ap === 'requested'){ showToast('This order candidate is waiting for management approval.'); return; }
           if(_ap === 'rejected'){ showToast('This order candidate was rejected.'); return; }
           if(MOCK[oIdx] && MOCK[oIdx].status === targetStatus){ showToast('Order is already in this status.'); return; }
@@ -10773,15 +10777,15 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             Object.assign(MOCK[_editingOrderIdx], fields);
             if(currentOrderIdx===_editingOrderIdx) showDetail(currentOrderIdx);
           } else {
-            fields.status = 'BOOKING_RECEIVED';
+            fields.status = 'SALES_CONFIRMED';
             Object.assign(fields, { customerName: fields.customer, trainingTitle: fields.training, deliveryDate: fields.delivery, salesOwner: fields.sales, confirmedAmt: fields.amountNum, trainerName: fields.trainer || '' });
             { const u = window._currentUser || {}; let r = (u.role || '').toLowerCase(); try { const vr = (localStorage.getItem('npch_view_role') || '').toLowerCase(); if(vr) r = vr; else if(localStorage.getItem('npch_view_as')) r = 'sales'; } catch(e){}
-              fields.approval = { status: ((r === 'management' || r === 'admin') && !!String(fields.coordinator || '').trim()) ? 'approved' : 'sales_pending', by: u.name || u.email || 'user', at: new Date().toISOString() };
+              fields.approval = { status: ((r === 'management' || r === 'admin') && !!String(fields.coordinator || '').trim()) ? 'approved' : 'approved', by: u.name || u.email || 'user', at: new Date().toISOString() };
               if(fields.approval.status === 'approved'){ fields.approval.decidedBy = fields.approval.by; fields.approval.decidedAt = fields.approval.at; } }
             fields.seq = 'B' + Date.now().toString(36).toUpperCase().slice(-6);
             MOCK.unshift(fields);
             api('/orders', { method:'POST', body: JSON.stringify({ customer_name: customer, training_title: training, extra: fields }) })
-              .then(r => api('/orders/' + r.id, { method:'PATCH', body: JSON.stringify({ status:'BOOKING_RECEIVED' }) }).then(() => { fields.id = r.id; }))
+              .then(r => api('/orders/' + r.id, { method:'PATCH', body: JSON.stringify({ status:'SALES_CONFIRMED' }) }).then(() => { fields.id = r.id; }))
               .then(() => {
                 if(!(offPick && fields.id)) return;
                 const getFile = offPick.type === 'upload' ? Promise.resolve(offPick.file)
