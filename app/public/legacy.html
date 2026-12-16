@@ -10759,6 +10759,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const revAtMax       = calcRevenue(maxPax);
           const grossMargin    = revAtPax - C.direct;
           const grossMarginPct = revAtPax > 0 ? (grossMargin / revAtPax * 100) : 0;
+          o._costResult = { quoteNet: revAtPax, costTotal: C.direct, margin: grossMargin, marginPct: grossMarginPct };
           const gmCls = grossMarginPct >= 45 ? 'od-profit-pos' : grossMarginPct >= 30 ? 'od-profit-warn' : 'od-profit-neg';
 
           const grossMarginM    = revAtMax - Cm.direct;
@@ -10881,7 +10882,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               ${pct.toFixed(1)}%
             </span>`;
 
-          document.getElementById('od-costs-body').innerHTML = `
+          const _costsEl = (window._costsTarget && document.body.contains(window._costsTarget)) ? window._costsTarget : document.getElementById('od-costs-body');
+          _costsEl.innerHTML = `
             <div style="padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start">
 
               <!-- ══════════════ LEFT COLUMN ══════════════ -->
@@ -11381,8 +11383,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
               </div><!-- end right column -->
             </div><!-- end outer grid -->`;
+          if(window._costsTarget && _costsEl === window._costsTarget){ _costsEl.querySelectorAll('.cb-confirm-btn,.cb-confirmed-bar').forEach(e => { if(e.parentElement) e.parentElement.remove(); }); if(window.apCalcPreview) window.apCalcPreview(o.id); }
         }
 
+        window.renderCosts = renderCosts; window.MOCK = MOCK;
         window.updateSC = function(oIdx, key, val){
           if(!MOCK[oIdx].simpleCosts) MOCK[oIdx].simpleCosts={};
           const sc = MOCK[oIdx].simpleCosts;
@@ -19978,7 +19982,7 @@ async function loadApprovals() {
           ${summaryHtml}
           <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin-top:8px">
             ${pub ? '' : fld('Offer number', 'offer', x.offerNumber)}
-            ${fld(pub ? 'Booked amount (EUR, from the website)' : 'Amount (EUR)', 'amount', x.amountNum, 'number').replace('<input ', '<input oninput="apCalcPreview(\'' + r.id + '\')" ')}
+            ${fld(pub ? 'Booked amount (EUR, from the website)' : 'Amount (EUR)', 'amount', x.amountNum, 'number')}
             ${pub ? '' : fld('Payment terms (from offer)', 'terms', x.paymentTerms)}
             ${pub ? '<div style="min-width:0"><div style="font-size:11px;color:var(--fg3);margin:0 0 3px">Payment</div><div style="font-size:12px;padding-top:7px">100 % prepayment (public booking, no offer)</div></div>' : `<div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">Payment model</label>
               <select id="ap-model-${r.id}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px">
@@ -19989,16 +19993,15 @@ async function loadApprovals() {
             ${fld('Sales owner', 'sales', x.sales || (pub ? window.apMeName() : ''))}
             <div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">Coordinator <span style="color:#ef4444">*</span></label><select id="ap-coord-${r.id}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px"><option value="">— choose coordinator (Coordination) —</option>${coordNames.map(n => `<option value="${escHtml(n)}"${n === (x.coordinator || '') ? ' selected' : ''}>${escHtml(n)}</option>`).join('')}</select></div>
           </div>
-          ${(() => { const c = x.calc || {}; const t0 = (c.items || []).find(i => i.name === 'Trainer'), o0 = (c.items || []).find(i => i.name === 'Other costs'); return `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
-            <div style="font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg3);margin-bottom:6px">Sales calculation ${pub ? '(required before release)' : ''}</div>
-            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;align-items:end">
-              ${fld('Trainer cost (EUR)', 'ctrainer', t0 ? t0.total : '', 'number').replace('<input ', '<input oninput="apCalcPreview(\'' + r.id + '\')" ')}
-              ${fld('Other costs (EUR)', 'cother', o0 ? o0.total : '', 'number').replace('<input ', '<input oninput="apCalcPreview(\'' + r.id + '\')" ')}
-              <div><button class="btn btn-ghost btn-sm" onclick="apCalcSave('${r.id}')">Save calculation</button></div>
+          <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap">
+              <div style="font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg3)">Sales calculation ${pub ? '(required before release)' : ''}</div>
+              <span id="ap-calcres-${r.id}" style="font-size:12px"></span>
+              <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="apCostsSave('${r.id}')">Save calculation</button>
             </div>
-            <div id="ap-calcres-${r.id}" style="font-size:12px;margin-top:6px"></div>
+            <div id="ap-costs-${r.id}" style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--bg2)"></div>
             <div style="font-size:11px;color:var(--fg3);margin-top:4px">Or open the booking in the NobleProg backend (link at the top), click the “Send calculation” bookmark, then <a href="#" onclick="loadApprovals();return false">reload this list</a>.</div>
-          </div>`; })()}
+          </div>
           <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
             <div style="font-size:11px;color:var(--fg3);margin-bottom:4px">Notes on this approval · saved with the order, not sent to anyone</div>
             <div style="max-height:160px;overflow:auto;font-size:12px;margin-bottom:6px">${msgs.map(m => `<div style="margin:3px 0"><strong>${escHtml(m.by || '')}</strong> <span style="color:var(--fg3)">${String(m.at || '').slice(0,16).replace('T',' ')}</span><br>${escHtml(m.text || '')}</div>`).join('') || '<span style="color:var(--fg3)">No messages yet.</span>'}</div>
@@ -20039,7 +20042,7 @@ async function loadApprovals() {
           <button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red)" onclick="rejectItem('${item.id}')">Reject</button>
         </div>`;
     }).join('') + '</div>';
-    try { cands.forEach(r => window.apCalcPreview(r.id)); } catch(e) {}
+    try { cands.forEach(r => window.apCostsMount(r.id, r)); } catch(e) {}
     const appBadge = document.getElementById('badge-approvals');
     if (appBadge) { appBadge.textContent = items.length; appBadge.style.display = items.length ? '' : 'none'; }
     const statEl = document.getElementById('stat-approvals');
@@ -20055,23 +20058,32 @@ window.apOfferHover = function(oid, fid, e) {
 };
 window.apIsPublic = function(x){ x = x || {}; return String(x.bookingCourseType || '').toLowerCase() === 'public' || (!!x.autoCreated && !x.offerNumber && !x.offerFileId && !x.offerFile && !String(x.sales || '').trim() && String(x.location || '').toLowerCase() === 'online'); };
 window.apMeName = function(){ const u = window._currentUser || {}; return u.full_name || u.name || ''; };
-window.apCalcPreview = function(id){
-  const g = k => parseFloat((document.getElementById('ap-' + k + '-' + id) || {}).value) || 0;
-  const net = g('amount'), cost = g('ctrainer') + g('cother'); const m = net - cost; const pct = net > 0 ? m / net * 100 : 0;
-  const el = document.getElementById('ap-calcres-' + id); if(!el) return pct;
-  const ok = pct >= 45;
-  el.innerHTML = `<span style="font-weight:600;color:${ok ? '#22c55e' : '#ef4444'}">Margin ${calcFmt(m)} (${pct.toFixed(1)} %)</span> · ${ok ? 'meets the 45 % rule' : 'below 45 %: this booking cannot be released'}`;
-  return pct;
-};
-window.apCalcSave = async function(id){
+window.apCostsMount = function(id, order){
   try {
-    const cur = await apGetOrder(id); const g = k => parseFloat((document.getElementById('ap-' + k + '-' + id) || {}).value) || 0;
-    const net = g('amount'), t = g('ctrainer'), o = g('cother');
-    if(!(net > 0)){ showToast('Enter the amount first.'); return; }
-    const cost = t + o, m = net - cost, pct = m / net * 100; const x = cur.extra || {};
-    const calc = { manual: true, quoteNet: net, costTotal: cost, margin: m, marginPct: pct, items: [{ name: 'Trainer', total: t }, { name: 'Other costs', total: o }], meta: { courseName: cur.training_title || '', locationType: x.location || '', days: x.days || '', courseType: x.bookingCourseType || '' }, at: new Date().toISOString(), by: window.apMeName() || 'management' };
-    await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra: Object.assign({}, x, { calc: calc, amountNum: net }) }) });
-    showToast(pct >= 45 ? 'Calculation saved. Margin ' + pct.toFixed(1) + ' %, you can release the booking.' : 'Calculation saved. Margin ' + pct.toFixed(1) + ' % is below 45 %.');
+    const M = window.MOCK; if(!M || !window.renderCosts) return;
+    let i = M.findIndex(o => o.id === id);
+    const x = order.extra || {};
+    if(i < 0){ M.push(Object.assign({ region:'D', entity:'NP GER', location:'Online', days:'', delivery:'', amountNum:0, amount:'', paymentTerms:'', po:false }, x, { id: id, seq: x.seq || ('B' + String(id).slice(0,6)), customer: order.customer_name || x.customer || '', training: order.training_title || x.training || '', status: order.status || 'BOOKING_RECEIVED' })); i = M.length - 1; }
+    const o = M[i]; o.amountNum = x.amountNum != null ? x.amountNum : o.amountNum; o.simpleCosts = o.simpleCosts || x.simpleCosts || {};
+    const sc = o.simpleCosts; if(sc.deliveryFormat === undefined) sc.deliveryFormat = String(x.location || '').toLowerCase() === 'online' ? 'online' : 'onsite';
+    const el = document.getElementById('ap-costs-' + id); if(!el) return;
+    window._costsTarget = el; window.renderCosts(i); window.apCalcPreview(id);
+  } catch(e){ console.warn('costs embed failed', e); }
+};
+window.apCalcPreview = function(id){
+  const o = (window.MOCK || []).find(r => r.id === id); const res = o && o._costResult; const el = document.getElementById('ap-calcres-' + id); if(!res || !el) return;
+  const pct = res.marginPct, ok = pct >= 45;
+  el.innerHTML = `<span style="font-weight:600;color:${ok ? '#22c55e' : '#ef4444'}">Margin ${calcFmt(res.margin)} (${pct.toFixed(1)} %)</span> · ${ok ? 'meets the 45 % rule' : 'below 45 %: this booking cannot be released'}`;
+};
+window.apCostsSave = async function(id){
+  try {
+    const o = (window.MOCK || []).find(r => r.id === id); if(!o || !o._costResult){ showToast('Open the calculation first.'); return; }
+    const r = o._costResult; if(!(r.quoteNet > 0)){ showToast('Enter the amount first.'); return; }
+    const cur = await apGetOrder(id); const x = cur.extra || {};
+    const sc = JSON.parse(JSON.stringify(o.simpleCosts || {}));
+    const calc = { manual: true, quoteNet: r.quoteNet, costTotal: r.costTotal, margin: r.margin, marginPct: r.marginPct, items: [{ name: 'Direct costs', total: r.costTotal }], meta: { courseName: cur.training_title || '', locationType: x.location || '', days: x.days || '' }, at: new Date().toISOString(), by: window.apMeName() || 'management' };
+    await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ extra: Object.assign({}, x, { calc: calc, simpleCosts: sc }) }) });
+    showToast(r.marginPct >= 45 ? 'Calculation saved. Margin ' + r.marginPct.toFixed(1) + ' %, you can release the booking.' : 'Calculation saved. Margin ' + r.marginPct.toFixed(1) + ' % is below 45 %.');
     loadApprovals();
   } catch(e){ showToast('Error: ' + e.message); }
 };
