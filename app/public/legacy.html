@@ -2302,6 +2302,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             <option value="Inhouse">Inhouse</option>
           </select>
           <span id="ob-extra-filters" style="display:contents"></span>
+ <button type="button" id="ob-unread-btn" onclick="window._obUnreadOnly=!window._obUnreadOnly;this.style.background=window._obUnreadOnly?'var(--accent)':'transparent';this.style.color=window._obUnreadOnly?'#fff':'var(--fg2)';window.obRefilter()" title="Show only new orders for your project team role that you have not opened yet" style="padding:7px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--fg2);font-size:12px;cursor:pointer">Unread <span id="ob-unread-n"></span></button>
           <button type="button" id="ob-filter-edit" onclick="obFilterEditor()" title="Choose which fields you can filter by" style="padding:7px 10px;border-radius:6px;border:1px dashed var(--border);background:transparent;color:var(--fg2);font-size:12px;cursor:pointer">+ Filters</button>
           <button type="button" id="ob-reset" onclick="obResetAll()" style="display:none;align-items:center;padding:7px 12px;border-radius:6px;border:none;background:var(--accent);color:#fff;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">✕ Reset filters</button>
           <span id="ob-count" style="font-size:12px;color:var(--fg3);white-space:nowrap"></span>
@@ -3753,11 +3754,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           });
         }
 
+        window.obIsUnread = function(o){ try { if(!o || !o.id || !window.unread.is('order', o.id, o.createdAt)) return false; return ['sales','coordinator','recruiter','finance','financeOwner'].some(k => o[k] && window.wtIsMine({ assignee_name: o[k] })); } catch(e){ return false; } };
         function render(data){
           try { if(window.obBuildExtra) window.obBuildExtra(); if(window.obMarkActive) window.obMarkActive(); } catch(e){}
           if(window._ordersMine){ data = data.filter(o => window.wtIsMine({assignee_name:o.sales}) || window.wtIsMine({assignee_name:o.coordinator}) || window.wtIsMine({assignee_name:o.trainer})); }
           const sorted = sortedData(data);
           const tbody = document.getElementById('orders-tbody');
+          try { const un = MOCK.filter(o => window.obIsUnread(o)).length; const ue = document.getElementById('ob-unread-n'); if(ue) ue.textContent = un ? '(' + un + ')' : ''; } catch(e){}
           const count = data.length;
           document.getElementById('ob-count').textContent = count + ' order' + (count!==1?'s':'');
           if(!count){
@@ -3768,11 +3771,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const origIdx = MOCK.indexOf(o);
             const sel = origIdx===currentOrderIdx ? ' selected' : '';
             const chk = selectedIdxs.has(origIdx) ? 'checked' : '';
-            return `<tr onclick="showDetail(${origIdx})" data-idx="${origIdx}" class="${sel}">
+            const unr = window.obIsUnread(o);
+            return `<tr onclick="showDetail(${origIdx})" data-idx="${origIdx}" class="${sel}"${unr ? ' style="font-weight:700"' : ''}>
               <td class="ob-cb-col" onclick="event.stopPropagation()">
                 <input type="checkbox" class="ob-row-cb" data-idx="${origIdx}" ${chk} onchange="toggleRowSelect(${origIdx},this.checked)">
               </td>
-              <td style="font-family:monospace;font-size:11px;color:var(--accent)">${o.seq}</td>
+              <td style="font-family:monospace;font-size:11px;color:var(--accent)">${unr ? '<span title="New order you have not opened yet" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px"></span>' : ''}${o.seq}</td>
               <td style="font-size:11px;color:var(--fg3)">${o.region||'—'}</td>
               <td style="font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)" title="${o.customer}">${o.customer}</td>
               <td class="od-col-training" style="color:var(--fg);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px" title="${o.training}">${o.training}</td>
@@ -7303,6 +7307,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
           currentOrderIdx = idx;
           viewingStepIdx  = STATUS_SP_IDX[o.status] ?? 3;
+          try { if(window.unread.mark('order', o.id)) setTimeout(() => { try { window.obRefilter && window.obRefilter(); } catch(e){} }, 0); } catch(e){}
 
           const meta = STATUS_META[o.status]||{phase:'?',label:o.status,css:'sp04'};
           document.getElementById('od-det-id').textContent    = `Order #${o.seq}`;
@@ -7535,6 +7540,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             return matchQ && st && (!r||o.region===r) && (!l||o.location===l) && obExtraOk(o);
           });
           if(window._ordersMine) out = out.filter(o => window.wtIsMine({assignee_name:o.sales}) || window.wtIsMine({assignee_name:o.coordinator}) || window.wtIsMine({assignee_name:o.trainer}));
+          if(window._obUnreadOnly) out = out.filter(o => window.obIsUnread(o));
           return out;
         };
         function obValues(k){
@@ -7572,7 +7578,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
         window.obResetAll = function(){
           ['ob-search','ob-status-filter','ob-region-filter','ob-location-filter'].forEach(id => { const e = document.getElementById(id); if(e) e.value = ''; });
-          window._obExtra = {}; window._ordersMine = false; window._obStatuses = null; try { _activeKpiFilter = null; document.querySelectorAll('.kpi-clickable').forEach(el => el.classList.remove('kpi-active-filter')); } catch(e){}
+          window._obExtra = {}; window._ordersMine = false; window._obUnreadOnly = false; { const ub = document.getElementById('ob-unread-btn'); if(ub){ ub.style.background = 'transparent'; ub.style.color = 'var(--fg2)'; } } window._obStatuses = null; try { _activeKpiFilter = null; document.querySelectorAll('.kpi-clickable').forEach(el => el.classList.remove('kpi-active-filter')); } catch(e){}
           _obSig = ''; obBuildExtra(); filter();
         };
         window.ordersShowAll = window.obResetAll;
@@ -7617,6 +7623,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           } catch(e){}
           try { await obEnsureZones(); _obSig = ''; obBuildExtra(); obMarkActive(); } catch(e){}
         };
+        window.obRefilter = function(){ filter(); };
         function filter(){
           const f = window.obFiltered();
           render(f);
@@ -12336,12 +12343,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         async function ordersLoadLive(){
           const showArch = !!window._showArchivedOrders;
           try {
+            await window.unread.load('order');
             const list = await api('/orders?limit=200');
             const known = new Set(MOCK.map(o => o.id).filter(Boolean));
             (list || []).filter(r => (showArch || !(r.extra && r.extra.archived)) && !known.has(r.id)).forEach(r => {
               const x = r.extra || {};
               const st = STATUS_META[r.status] ? r.status : 'BOOKING_RECEIVED';
-              const row = Object.assign({ region:'D', entity:'NP GER', location:'Online', days:'', delivery:'', amountNum:0, amount:'', paymentTerms:'', po:false }, x, { id:r.id, companyId: r.company_id || x.companyId || '', seq: x.seq || ('B' + String(r.id).slice(0,6)), customer: r.customer_name || x.customer || '', training: r.training_title || x.training || '', status: st });
+              const row = Object.assign({ region:'D', entity:'NP GER', location:'Online', days:'', delivery:'', amountNum:0, amount:'', paymentTerms:'', po:false }, x, { id:r.id, createdAt: r.created_at || '', companyId: r.company_id || x.companyId || '', seq: x.seq || ('B' + String(r.id).slice(0,6)), customer: r.customer_name || x.customer || '', training: r.training_title || x.training || '', status: st });
               if(x.archived) row.archived = true;
               MOCK.push(row);
             });
@@ -14316,6 +14324,19 @@ async function api(path, opts = {}) {
   if (opts.raw) return res; // caller handles blobs / empty bodies
   return res.json();
 }
+
+// ── Unread markers per user (like a mailbox): unread until the user opens the entry ──
+window.unread = {
+  st: {},
+  async load(kind) { try { const r = await api('/read-marks?kind=' + kind); this.st[kind] = { base: r.baseline ? new Date(r.baseline).getTime() : Date.now(), refs: new Set(r.refs || []) }; } catch (e) { this.st[kind] = this.st[kind] || { base: Date.now(), refs: new Set() }; } return this.st[kind]; },
+  is(kind, ref, created) { const s = this.st[kind]; if (!s || !ref || s.refs.has(String(ref))) return false; const t = created ? new Date(created).getTime() : 0; return !!t && t > s.base; },
+  mark(kind, ref) {
+    const s = this.st[kind]; if (!s || !ref || s.refs.has(String(ref))) return false;
+    s.refs.add(String(ref));
+    api('/read-marks', { method: 'POST', body: JSON.stringify({ kind, refs: [String(ref)] }) }).then(() => { try { window.parent.dispatchEvent(new Event('unread-changed')); } catch (e) {} }).catch(() => {});
+    return true;
+  }
+};
 
 function showToast(msg, type = 'error') {
   let container = document.getElementById('toast-container');
@@ -20219,6 +20240,7 @@ async function loadBookings(skipSync) {
   el.innerHTML = '<tr><td colspan="'+C+'" style="text-align:center;color:var(--fg3);padding:32px">Loading…</td></tr>';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   try {
+    await window.unread.load('booking');
     const data = await api('/booking-imports?limit=200');
     const rows = (Array.isArray(data) ? data : []).filter(b => b.company || b.course_name);
     let orders = [];
@@ -20236,8 +20258,9 @@ async function loadBookings(skipSync) {
       const owner = b.sales_owner_email ? esc(b.sales_owner_email.split('@')[0].replace('.', ' ')) : '—';
       const ord = byMsg[b.message_id];
       const action = ord ? '<span class="badge badge-green">Order created</span>' : `<button class="btn-secondary" style="padding:3px 10px;font-size:11px" onclick="createOrderFromBooking('${esc(b.message_id)}')">Create order</button>` + `<button class="btn-secondary bk-retrigger" style="padding:3px 10px;font-size:11px;margin-left:6px" title="Admin: run the booking workflow again for this booking (simulation)" onclick="retriggerBooking('${esc(b.message_id)}', this)">↻ Re-trigger</button>`;
-      return `<tr>
-        <td><strong>${esc(b.booking_ref) || '—'}</strong></td>
+      const unr = window.unread.is('booking', b.message_id, b.received_at || b.created_at);
+      return `<tr data-bk="${esc(b.message_id)}" style="cursor:pointer${unr ? ';font-weight:700' : ''}" onclick="window.bookingOpened(this)" title="${unr ? 'New booking you have not opened yet. Click to mark it as read.' : ''}">
+        <td>${unr ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px"></span>' : ''}<strong>${esc(b.booking_ref) || '—'}</strong></td>
         <td>${d ? fmtDate(d) : '—'}</td>
         <td>${esc(b.company) || '—'}</td>
         <td>${esc(b.course_name) || '—'}</td>
@@ -20267,6 +20290,7 @@ window.retriggerBooking = async function(messageId, btn){
   } catch(e){ showToast('Re-trigger failed: ' + e.message); }
   finally { if(btn){ btn.disabled = false; btn.textContent = '↻ Re-trigger'; } }
 };
+window.bookingOpened = function(tr){ try { const id = tr.getAttribute('data-bk'); if(window.unread.mark('booking', id)){ tr.style.fontWeight = ''; tr.removeAttribute('title'); const d = tr.querySelector('td span'); if(d && d.style.borderRadius === '50%') d.remove(); } } catch(e){} };
 window.createOrderFromBooking = async function(messageId){
   try { navigate('orders'); } catch(e) {}
   await new Promise(r => setTimeout(r, 400));
