@@ -26,8 +26,8 @@ function useExtraCompanies() {
   return list
 }
 
-export default function Sidebar({ approvals = 0, unread = { orders: 0, bookings: 0 }, page, showAll, onlyPages, collapsed, mobileOpen, onNavigate, onClose, user }: {
-  approvals?: number; unread?: { orders: number; bookings: number }; page: string; showAll: boolean; onlyPages?: string[] | null; collapsed: boolean; mobileOpen: boolean; onNavigate: () => void; onClose: () => void
+export default function Sidebar({ hub = { unread: 0, active: 0, overdue: 0 }, approvals = 0, unread = { orders: 0, bookings: 0 }, page, showAll, onlyPages, collapsed, mobileOpen, onNavigate, onClose, user }: {
+  hub?: { unread: number; active: number; overdue: number }; approvals?: number; unread?: { orders: number; bookings: number }; page: string; showAll: boolean; onlyPages?: string[] | null; collapsed: boolean; mobileOpen: boolean; onNavigate: () => void; onClose: () => void
   user: { name: string; role: string; initials: string }
 }) {
   const [shut, setShut] = useState<Record<string, boolean>>({})
@@ -38,6 +38,13 @@ export default function Sidebar({ approvals = 0, unread = { orders: 0, bookings:
       <Icon svg={i.icon} />{i.label}
       {i.page === 'orders' && unread.orders > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 py-px text-[10px] font-bold text-accent-fg" title={unread.orders + (unread.orders === 1 ? (user.role === 'admin' || user.role === 'management' ? ' new order that you have not opened yet' : ' new order in your project team that you have not opened yet') : (user.role === 'admin' || user.role === 'management' ? ' new orders that you have not opened yet' : ' new orders in your project team that you have not opened yet'))} aria-label={unread.orders + ' unread orders'}>{unread.orders > 99 ? '99+' : unread.orders}</span>}
       {i.page === 'bookings' && unread.bookings > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 py-px text-[10px] font-bold text-accent-fg" title={unread.bookings + (unread.bookings === 1 ? ' new booking that you have not opened yet' : ' new bookings that you have not opened yet')} aria-label={unread.bookings + ' unread bookings'}>{unread.bookings > 99 ? '99+' : unread.bookings}</span>}
+      {i.page === 'finance-admin' && (hub.unread > 0 || hub.active > 0 || hub.overdue > 0) && (
+        <span className="ml-auto flex items-center gap-1">
+          {hub.unread > 0 && <span className="rounded-full bg-accent px-1.5 py-px text-[10px] font-bold text-accent-fg" title={hub.unread + (hub.unread === 1 ? ' new mail that nobody has opened yet' : ' new mails that nobody has opened yet')}>{hub.unread}</span>}
+          {hub.active > 0 && <span className="rounded-full bg-amber-500 px-1.5 py-px text-[10px] font-bold text-black" title={hub.active + (hub.active === 1 ? ' task is in progress' : ' tasks are in progress') + ' (open, due date not passed)'}>{hub.active}</span>}
+          {hub.overdue > 0 && <span className="rounded-full bg-bad px-1.5 py-px text-[10px] font-bold text-white" title={hub.overdue + ' overdue (open tasks and unpaid payables past their due date)'}>{hub.overdue}</span>}
+        </span>
+      )}
       {i.page === 'approvals' && approvals > 0 && <span className="ml-auto rounded-full bg-bad px-1.5 py-px text-[10px] font-bold text-white" title={approvals + (approvals === 1 ? ' approval is waiting for your decision' : ' approvals are waiting for your decision')} aria-label={approvals + ' open approvals'}>{approvals > 99 ? '99+' : approvals}</span>}
     </Link>
   )
