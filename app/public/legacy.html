@@ -2593,6 +2593,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         .plb-body { flex:1; display:grid; grid-template-columns:190px 1fr 280px; min-height:0; }
         .plb-pal, .plb-props { overflow:auto; padding:12px; border-right:1px solid var(--border); }
         .plb-props { border-right:none; border-left:1px solid var(--border); }
+        .plb-form-sec { container-type:inline-size; }
+        .plb-cg { display:grid; grid-template-columns:repeat(var(--c,2),minmax(0,1fr)); gap:10px 14px; }
+        @container (max-width:780px){ .plb-cg { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+        @container (max-width:430px){ .plb-cg { grid-template-columns:minmax(0,1fr); } .plb-cg > * { grid-column:auto !important; } }
         .plb-tile { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:12px; background:var(--bg2); min-width:0; transition:border-color .15s, background .15s; }
         .plb-tile:hover, .plb-tile:focus-within { border-color:var(--accent); }
         .plb-tile-ic { font-size:22px; line-height:1; flex:0 0 auto; width:30px; text-align:center; }
@@ -5295,9 +5299,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const _lk = (() => { const c = STATUS_SEQUENCE.indexOf((MOCK[oIdx] || {}).status), m = STATUS_SEQUENCE.indexOf(status); return c >= 0 && m >= 0 && c > m; })();
           const secHtml = s => {
             const cols = +s.columns > 1 ? +s.columns : 1;
-            const inner = (s.id === 's_tasks' && (s.blocks || []).length ? wtCoordHtml(oIdx) : '') + (s.blocks || []).map((b, bi) => { let h = plbBlockHtml(b, seq, status, oIdx); if(h && plbIsTaskBlock(b)) h += wtRow(b, oIdx, status, seq); if(h && b.icon && !plbIsTaskBlock(b)){ const fl = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; h = `<div class="plb-tile"${fl ? ' style="grid-column:1/-1"' : ''}><div class="plb-tile-ic">${plbEsc(b.icon)}</div><div class="plb-tile-body">${h.split('grid-column:1/-1').join('grid-column:auto')}</div></div>`; if(fl) return h; } if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="grid-column:${full ? '1/-1' : c}">${h}</div>`; }).join('');
+            const inner = (s.id === 's_tasks' && (s.blocks || []).length ? wtCoordHtml(oIdx) : '') + (s.blocks || []).map((b, bi) => { let h = plbBlockHtml(b, seq, status, oIdx); if(h && plbIsTaskBlock(b)) h += wtRow(b, oIdx, status, seq); if(h && b.icon && !plbIsTaskBlock(b)){ const fl = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; h = `<div class="plb-tile"${fl ? ' style="grid-column:1/-1"' : ''}><div class="plb-tile-ic">${plbEsc(b.icon)}</div><div class="plb-tile-body">${h.split('grid-column:1/-1').join('grid-column:auto')}</div></div>`; if(fl) return h; } if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="${full ? 'grid-column:1/-1' : (cols >= 3 ? '' : 'grid-column:' + c)}">${h}</div>`; }).join('');
             if(!inner) return '';
-            const body = cols > 1 ? `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px 16px">${inner}</div>` : inner;
+            const body = cols > 1 ? `<div class="plb-cg" style="--c:${cols}">${inner}</div>` : inner;
             const sp = [1,2,3].includes(+s.span) ? +s.span : 3;
             const bare = (s.blocks || []).length && (s.blocks || []).every(b => b.type === 'custcard');
             return `<div class="plb-form-sec plb-card${bare ? ' plb-bare' : ''} tone-${plbEsc(s.tone||'default')}" style="grid-column:span ${sp}">${bare ? '' : `<div class="plb-form-title">${plbEsc((s.icon?s.icon+' ':'')+(s.title||''))}</div>`}${_lk && s.id !== 's_tasks' ? `<fieldset disabled style="border:0;margin:0;padding:0;min-width:0;display:contents">${body}</fieldset>` : body}</div>`;
