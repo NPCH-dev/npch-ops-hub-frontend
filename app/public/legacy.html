@@ -10153,9 +10153,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         async function custLoadActivities(oIdx){
           const el = document.getElementById('cust-activities'); if(!el) return;
           const list = custOrders(MOCK[oIdx] || {});
-          const res = await Promise.all(list.map(r => api('/orders/' + encodeURIComponent(r.x.seq) + '/emails').then(d => (Array.isArray(d) ? d : (d.emails || d.items || [])).map(m => Object.assign({ _o: r.x }, m))).catch(() => null)));
+          const own = /nobleprog/i; const seenMail = new Set();
+          const res = await Promise.all(list.map(r => { const terms = actMailTerms(r.x, false); if(!terms.length) return Promise.resolve([]); return actMailCall({ mode:'list', e: terms.join(',') }).then(d => (d.messages || []).filter(m => { if(seenMail.has(m.id)) return false; seenMail.add(m.id); return true; }).map(m => Object.assign({ _o: r.x, direction: own.test(String(m.from || '')) ? 'outbound' : 'inbound' }, m))).catch(() => null); }));
           const el2 = document.getElementById('cust-activities'); if(!el2) return;
-          if(res.every(r => r === null)){ el2.innerHTML = '<div class="cu-empty">Email history is not available yet. It appears here as soon as the mail endpoint is live.</div>'; return; }
+          if(res.every(r => r === null)){ el2.innerHTML = '<div class="cu-empty">Email history could not be loaded from the mailbox. Please try again in a moment.</div>'; return; }
           const rows = [].concat(...res.filter(Boolean)).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 40);
           if(!rows.length){ el2.innerHTML = '<div class="cu-empty">No emails found for the orders of this customer.</div>'; return; }
           el2.innerHTML = rows.map(m => {
