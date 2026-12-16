@@ -9118,7 +9118,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch(e1){
               try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'SALES_CONFIRMED' }) }); await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch(e2){} }
             if(moved) o.status = 'HANDOVER_TO_COORDINATION';
-            showToast(moved ? 'Approved · moved to Handover · handover mail prepared' : 'Approved · handover mail prepared (status change failed)');
+            showToast(moved ? 'Approved' : 'Approved (status change failed)');
           } else showToast(decision === 'approved' ? 'Order approved' : 'Order rejected');
           renderStammdaten(oIdx);
         };
@@ -19524,7 +19524,7 @@ async function decideOrderCandidate(id, decision, coordOverride) {
       try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch (e1) {
         try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'SALES_CONFIRMED' }) }); await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); moved = true; } catch (e2) {}
       }
-      showToast(moved ? 'Approved · moved to Handover · handover mail prepared' : 'Approved · handover mail prepared (status change failed)');
+      showToast(moved ? 'Approved' : 'Approved (status change failed)');
     } else showToast('Order rejected');
     loadApprovals();
   } catch (e) { showToast('Error: ' + e.message); }
