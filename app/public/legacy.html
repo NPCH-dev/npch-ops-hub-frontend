@@ -9298,6 +9298,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               : (value||'—');
             return `<div class="od-sm-field"><div class="od-sm-label">${label}</div><div class="od-sm-value">${val}</div></div>`;
           };
+          // Admin mode: the value itself is editable and saved to the order (master data)
+          const adm = !!(window.wtAdminOnly && window.wtAdminOnly());
+          const fe = (label, value, key, kind) => {
+            if(!adm) return f(label, value);
+            const raw = o[key] == null ? '' : o[key];
+            return `<div class="od-sm-field"><div class="od-sm-label">${label}</div><div class="od-sm-value"><input class="od-sm-date-inp" type="${kind || 'text'}" value="${plbEsc(String(raw))}" style="width:100%;box-sizing:border-box" onchange="smFieldChange(${oIdx},'${key}',${kind === 'number' ? 'parseFloat(this.value)||0' : 'this.value'})"></div></div>`;
+          };
           // Editable requested date field
           const reqDateField = `<div class="od-sm-field">
             <div class="od-sm-label">Requested Delivery</div>
@@ -9307,26 +9314,26 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             </div>
           </div>`;
           const custHtml = `<div class="od-sm-grid">
-            ${f('Customer', o.customer)}
-            ${f('Entity', o.entity)}
-            ${f('Region', o.region)}
-            ${f('Key Contact', o.keyContact||o.contact)}
+            ${fe('Customer', o.customer, 'customer')}
+            ${fe('Entity', o.entity, 'entity')}
+            ${fe('Region', o.region, 'region')}
+            ${fe('Key Contact', o.keyContact||o.contact, 'keyContact')}
             ${(()=>{ const bc=o.bookingContact||{}; const em=bc.email||o.enqEmail||o.contactEmail||''; return em ? f('Contact Email', em, 'mailto:'+em) : f('Contact Email','—'); })()}
             ${(()=>{ const bc=o.bookingContact||{}; const ph=bc.phone||o.enqPhone||o.contactPhone||''; return ph ? f('Contact Phone', ph, 'tel:'+ph.replace(/[^+\d]/g,'')) : f('Contact Phone','—'); })()}
             ${o.xeroLink    ? f('Xero Customer',  '🔗 Open', o.xeroLink)    : f('Xero Customer',  '—')}
           </div>`;
           const ordHtml = `<div class="od-sm-grid">
-            ${f('Trainer', o.trainer||'—')}
+            ${fe('Trainer', o.trainer||'—', 'trainer')}
             ${(window.wtAdminOnly && window.wtAdminOnly()) ? `<div class="od-sm-field"><div class="od-sm-label">Sales Owner</div><div class="od-sm-value">${window.smPickHtml(oIdx,'sales',o.sales)}</div></div><div class="od-sm-field"><div class="od-sm-label">Coordinator (Delivery Owner)</div><div class="od-sm-value">${window.smPickHtml(oIdx,'coordinator',o.coordinator)}</div></div>` : f('Sales Owner', o.sales) + f('Coordinator (Delivery Owner)', o.coordinator)}
-            ${f('Order Date', o.orderDate)}
+            ${fe('Order Date', o.orderDate, 'orderDate', 'date')}
             ${reqDateField}
-            ${f('Confirmed Del.', o.confirmedDelivery||'—')}
-            ${f('Value', o.amountNum ? currency+' '+fmtAmt(o.amountNum) : '—')}
-            ${f('Participants', o.participants)}
-            ${f('Max Participants', o.maxParticipants||'—')}
+            ${fe('Confirmed Del.', o.confirmedDelivery||'—', 'confirmedDelivery', 'date')}
+            ${fe('Value ('+currency+')', o.amountNum ? currency+' '+fmtAmt(o.amountNum) : '—', 'amountNum', 'number')}
+            ${fe('Participants', o.participants, 'participants', 'number')}
+            ${fe('Max Participants', o.maxParticipants||'—', 'maxParticipants', 'number')}
             ${f('Add. Participant Price', o.addPaxPrice ? currency+' '+fmtAmt(o.addPaxPrice) : '—')}
-            ${f('Payment Terms', o.paymentTerms)}
-            ${f('Payment Status', o.paymentStatus||'—')}
+            ${fe('Payment Terms', o.paymentTerms, 'paymentTerms')}
+            ${fe('Payment Status', o.paymentStatus||'—', 'paymentStatus')}
             ${f('Prepayment', o.prepayment ? '✅ Yes' : 'No')}
             ${o.offerLink   ? f('Offer / Quote',   '🔗 Open', o.offerLink)   : f('Offer / Quote',  '—')}
             ${o.bookingLink ? f('HubSpot Booking', '🔗 Open', o.bookingLink) : f('HubSpot Booking','—')}
@@ -12164,6 +12171,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         // Open an order by its id from anywhere (cockpit, today, work board): loads the order list first if it is not there yet
         window.openOrderById = async function(id){
           if(!id) return;
+          try { if(document.documentElement.classList.contains('embed') && window.parent !== window && (location.hash || '').replace('#','').split('?')[0] !== 'orders'){ sessionStorage.setItem('npch_open_order', id); window.parent.location.hash = '#/orders'; return; } } catch(e){}
           navigate('orders');
           let ix = MOCK.findIndex(o => o.id === id);
           if(ix < 0){ try { await ordersLoadLive(); } catch(e){} ix = MOCK.findIndex(o => o.id === id); }
@@ -12172,6 +12180,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
         window._ordersInit = function(){ render(MOCK); updateKPIs(); applyNavAccess(); ordersLoadLive(); };
         window._ordersInit();
+        (async () => { let id = ''; try { id = sessionStorage.getItem('npch_open_order') || ''; sessionStorage.removeItem('npch_open_order'); } catch(e){}
+          if(id){ try { await ordersLoadLive(); } catch(e){} const ix = MOCK.findIndex(o => o.id === id); if(ix >= 0) setTimeout(() => { try { showDetail(ix); } catch(e){} }, 150); else showToast('Order not found'); } })();
       })();
       </script>
 
@@ -16110,7 +16120,7 @@ function ckDetTab(tab) {
 
 /* ── Task Detail — open / close ──────────────────────────────────────────── */
 function openTaskDetail(taskId) {
-  if (String(taskId).indexOf('ap-') === 0) { navigate('approvals'); return; }
+  if (String(taskId).indexOf('ap-') === 0) { try { if (document.documentElement.classList.contains('embed') && window.parent !== window) { window.parent.location.hash = '#/approvals'; return; } } catch (e) {} navigate('approvals'); return; }
   const wt = CK_TASKS.find(x => x.id === taskId);
   if (wt && wt.wt_id) { window.openOrderById(wt.wt_order); return; }
   if (wt && wt.admin_id) { location.hash = '#/swiss-admin'; return; }
