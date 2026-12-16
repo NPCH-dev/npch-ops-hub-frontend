@@ -13346,10 +13346,6 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               My Tasks
             </button>
-            <button class="ck-view-btn" data-view="project" onclick="switchBoardView('project')">
-              <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-              Projects
-            </button>
           </div>
           <div class="ck-toolbar-right">
             <div class="ck-mode-toggle">
@@ -13409,7 +13405,6 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 <select class="form-control" id="adm-default-view" onchange="localStorage.setItem('npch_ck_default_view',this.value);showToast('Saved','success')">
                   <option value="dept">Department</option>
                   <option value="mine">My Tasks</option>
-                  <option value="project">Projects</option>
                 </select>
               </div>
               <div>
@@ -15814,6 +15809,7 @@ function switchDeptFilter(dept) {
 }
 
 function switchBoardView(view) {
+  if (view === 'project') view = 'dept';
   CK_VIEW = view;
   document.querySelectorAll('.ck-view-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.view === view));
