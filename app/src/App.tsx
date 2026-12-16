@@ -3,6 +3,7 @@ import { useAuth } from './auth'
 import Layout from './Layout'
 import Login from './pages/Login'
 import LegacyFrame from './pages/LegacyFrame'
+import Wiki from './pages/Wiki'
 import Development from './pages/Development'
 import SwissAdminHub from "./pages/SwissAdminHub"
 import FinanceAdmin from "./pages/FinanceAdmin"
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/servers" element={<LegacyFrame />} />
         <Route path="/users" element={<Users />} />
         <Route path="/settings" element={<LegacyFrame />} />
+        <Route path="/wiki" element={<Wiki />} />
         <Route path="/:page" element={<LegacyFrame />} />
         <Route path="/:page/:id" element={<LegacyFrame />} />
       </Route>

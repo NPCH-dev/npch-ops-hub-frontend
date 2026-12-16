@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth'
 import AiPanel from './AiPanel'
@@ -25,7 +25,13 @@ export default function Layout() {
 
   useEffect(() => { document.documentElement.setAttribute('data-theme', localStorage.getItem('npch-theme') || 'dark') }, [])
   const toggleAi = () => setAi(v => { localStorage.setItem('npch_ai', v ? '0' : '1'); return !v })
-  useEffect(() => { localStorage.setItem('npch_sidebar_collapsed', collapsed ? '1' : '0') }, [collapsed])
+  // The wiki has its own navigation: the Hub navigation folds away while it is open and returns afterwards.
+  const beforeWiki = useRef<boolean | null>(null)
+  useEffect(() => {
+    if (page === 'wiki' && beforeWiki.current === null) { beforeWiki.current = collapsed; setCollapsed(true) }
+    else if (page !== 'wiki' && beforeWiki.current !== null) { setCollapsed(beforeWiki.current); beforeWiki.current = null }
+  }, [page]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (page !== 'wiki') localStorage.setItem('npch_sidebar_collapsed', collapsed ? '1' : '0') }, [collapsed, page])
   // legacy iframe pages and old CSS key off this body class
   useEffect(() => { document.body.classList.toggle('admin-mode', isAdmin && adminOn) }, [isAdmin, adminOn])
   useEffect(() => { setMobileOpen(false) }, [loc.pathname])
