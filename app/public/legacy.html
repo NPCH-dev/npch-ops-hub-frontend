@@ -9337,7 +9337,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(pct === null) return wrap(btn(true, 'Save the calculation first') + `<div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">Save the calculation first. With a margin of at least 45 % the booking can go to Coordination.</div>`);
             if(pct < 45){
               const names = window.smNames(o.sales || '').map(n => `<option value="${plbEsc(n)}"${n === o.sales ? ' selected' : ''}>${plbEsc(n)}</option>`).join('');
-              return wrap(`<div style="padding:12px 14px;border-radius:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35)"><div style="font-size:13px;font-weight:700;color:#fca5a5;margin-bottom:4px">Margin ${pct.toFixed(1)} % is below 45 %</div><div style="font-size:12px;color:var(--fg2);margin-bottom:10px">The booking cannot go to Coordination. It goes back to a sales rep, who takes it over as an opportunity.</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="plb-rej-${oIdx}" class="sp02-inline-input" style="min-width:200px">${names}</select><button class="sp02-advance-primary" style="background:#b91c1c" onclick="plbRejectToSales(${oIdx})">Reject booking &amp; assign to Sales</button></div></div>`);
+              return wrap(`<div style="padding:12px 14px;border-radius:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35)"><div style="font-size:13px;font-weight:700;color:#fca5a5;margin-bottom:4px">Margin ${pct.toFixed(1)} % is below 45 %</div><div style="font-size:12px;color:var(--fg2);margin-bottom:10px">The booking cannot go to Coordination. It is cancelled and a new opportunity is created for the sales rep you choose.</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="plb-rej-${oIdx}" class="sp02-inline-input" style="min-width:200px">${names}</select><button class="sp02-advance-primary" style="background:#b91c1c" onclick="plbRejectToSales(${oIdx})">Reject booking &amp; assign to Sales</button></div></div>`);
             }
           }
           return wrap(btn(past, 'This status was already passed') + hint);
@@ -9347,14 +9347,26 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         };
         window.plbRejectToSales = async function(oIdx){
           const o = MOCK[oIdx]; if(!o || !o.id) return; const sel = document.getElementById('plb-rej-' + oIdx); const who = sel && sel.value; if(!who){ showToast('Choose a sales rep first.'); return; }
-          const u = window._currentUser || {};
-          o.sales = who; o.salesOwner = who;
-          o.approval = { status:'sales_pending', by:'Margin rule', at: new Date().toISOString(), reason:'Margin below 45 %: rejected by ' + (u.name || u.email || 'management') + ', assigned to ' + who, messages: ((o.approval || {}).messages || []) };
+          const u = window._currentUser || {}; const by = u.name || u.email || 'management'; const now = new Date().toISOString();
+          const pct = window.plbMarginOf(o);
+          // 1) new opportunity for the sales rep (copy of the booking data, back at Booking Received, sales has to complete it)
+          const f = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k !== 'seq' && k !== 'status' && k !== 'approval' && k !== 'handoverDraft' && k.charAt(0) !== '_' && typeof o[k] !== 'function') f[k] = o[k]; });
+          f.sales = who; f.salesOwner = who; f.status = 'BOOKING_RECEIVED';
+          f.approval = { status:'sales_pending', by:'Margin rule', at: now, reason:'Margin ' + (pct == null ? '' : pct.toFixed(1) + ' %') + ' below 45 %: booking ' + o.seq + ' rejected by ' + by };
+          f.opportunityFrom = o.seq; f.seq = 'B' + Date.now().toString(36).toUpperCase().slice(-6);
+          let nid = null;
+          try { const r = await api('/orders', { method:'POST', body: JSON.stringify({ customer_name: f.customer || o.customer, training_title: f.training || o.training, extra: f }) }); nid = r.id; await api('/orders/' + nid, { method:'PATCH', body: JSON.stringify({ status:'BOOKING_RECEIVED' }) }); f.id = nid; }
+          catch(e){ showToast('Could not create the opportunity: ' + e.message + '. The booking was not changed.'); return; }
+          // 2) cancel the old booking (soft cancel, can be restored)
+          o.approval = Object.assign({}, o.approval, { status:'rejected', decidedBy: by, decidedAt: now, reason:'Margin below 45 %', reassignedTo: who, opportunityId: nid });
           const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
-          try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }); } catch(e){ showToast('Could not save: ' + e.message); return; }
-          try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'BOOKING_RECEIVED' }) }); o.status = 'BOOKING_RECEIVED'; } catch(e){ showToast('Assigned to ' + who + ', but the status could not be reset: ' + e.message); }
-          showToast('Booking rejected and assigned to ' + who);
-          try { renderStammdaten(oIdx); } catch(e){}
+          try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }); } catch(e){}
+          let cancelled = true; try { await api('/orders/' + o.id, { method:'DELETE' }); } catch(e){ cancelled = false; }
+          MOCK.unshift(f);
+          if(cancelled){ const i = MOCK.indexOf(o); if(i >= 0) MOCK.splice(i, 1); }
+          showToast('Booking cancelled. New opportunity created for ' + who + (cancelled ? '' : ' (cancelling the old booking failed)'));
+          try { if(typeof renderOrders === 'function') renderOrders(); } catch(e){}
+          setTimeout(() => { try { location.reload(); } catch(e){} }, 1200);
         };
         window.plbCalcSave = function(oIdx, cid){
           const o = MOCK[oIdx], r = o && o._costResult; if(!o || !r || !(r.quoteNet > 0)){ showToast('Enter the contract value first.'); return; }
