@@ -4917,6 +4917,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { type:'task_checklist', grp:'Tasks', label:'☑️ Checklist' },
           { type:'task_comment', grp:'Tasks', label:'💬 Comment' },
           { type:'orderfield', grp:'Display fields', label:'▤ Order field' },
+          { type:'calc', grp:'Display fields', label:'🧮 Sales calculation' },
           { type:'cc_head', grp:'Customer cards', label:'📇 Customer header' },
           { type:'cc_orders', grp:'Customer cards', label:'📇 Orders' },
           { type:'cc_contacts', grp:'Customer cards', label:'📇 Contacts' },
@@ -4927,7 +4928,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { type:'signoff',  grp:'Other',  label:'✅ Sign-off' },
           { type:'action',   grp:'Other',  label:'▶ Action button' },
         ];
-        const PLB_ICON = { custcard:'📇', mailpreview:'✉️', orderfield:'▤', date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶', task_email:'✉️', task_document:'📄', task_event:'📅', task_inform:'📣', task_approval:'✔️', task_checklist:'☑️', task_comment:'💬' };
+        const PLB_ICON = { custcard:'📇', mailpreview:'✉️', orderfield:'▤', calc:'🧮', date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶', task_email:'✉️', task_document:'📄', task_event:'📅', task_inform:'📣', task_approval:'✔️', task_checklist:'☑️', task_comment:'💬' };
         const PLB_TASKS = { task_email:{name:'E-mail', result:'email'}, task_document:{name:'Document', result:'document'}, task_event:{name:'Calendar entry', result:'calendar'}, task_inform:{name:'Inform person', result:'comment'}, task_approval:{name:'Approval', result:'comment'}, task_checklist:{name:'Checklist', result:'none'}, task_comment:{name:'Comment', result:'comment'} };
         const PLB_COLL = { 'Layout':true, 'Inputs':true, 'Display fields':true, 'Tasks':true, 'Customer cards':true, 'Other':true };
         const PLB_SCOLL = {};
@@ -5036,6 +5037,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           }
           if(b.type === 'custcard') return `<div data-custcard="${plbEsc(b.card)}" style="grid-column:1/-1"></div>`;
           if(b.type === 'mailpreview') return `<div class="plb-mailprev" data-oidx="${oIdx}" data-seq="${plbEsc(seq)}" data-status="${plbEsc(status)}" data-b="${plbEsc(JSON.stringify({label:b.label,subject:b.subject,template:b.template}))}">${plbMailHtml(b, seq, status, oIdx)}</div>`;
+          if(b.type === 'calc'){
+            const o = MOCK[oIdx] || {}; const c = o.calc; const cur = o.region === 'CH' ? 'CHF' : 'EUR';
+            const f = v => Number(v || 0).toLocaleString('de-DE', { style:'currency', currency:cur, maximumFractionDigits:2 });
+            if(!c || !c.items) return `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${plbEsc(b.label || 'Sales calculation')}</div><div class="od-sm-value" style="color:var(--fg3)">No sales calculation saved on this order yet. For public bookings it is made in the approval, otherwise from the quote.</div></div>`;
+            const pct = Number(c.marginPct) || 0, ok = pct >= 45;
+            const rows = (c.items || []).map(it => `<tr><td style="padding:3px 0">${plbEsc(it.name || '')}</td><td style="text-align:right;padding:3px 0;font-variant-numeric:tabular-nums">${f(it.total)}</td></tr>`).join('');
+            return `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${plbEsc(b.label || 'Sales calculation')}</div><div class="od-sm-value" style="display:block"><div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px"><div><div style="font-size:10px;color:var(--fg3);text-transform:uppercase">Net price</div><div style="font-weight:700">${f(c.quoteNet)}</div></div><div><div style="font-size:10px;color:var(--fg3);text-transform:uppercase">Direct costs</div><div style="font-weight:700">${f(c.costTotal)}</div></div><div><div style="font-size:10px;color:var(--fg3);text-transform:uppercase">Margin</div><div style="font-weight:700;color:${ok ? '#22c55e' : '#ef4444'}">${f(c.margin)} · ${pct.toFixed(1)} %</div></div><div style="align-self:end;font-size:11px;color:${ok ? '#22c55e' : '#ef4444'}">${ok ? 'meets the 45 % rule' : 'below the 45 % rule'}</div></div><table style="width:100%;font-size:12px;border-collapse:collapse">${rows}</table><div style="font-size:11px;color:var(--fg3);margin-top:6px">Calculated${c.by ? ' by ' + plbEsc(c.by) : ''}${c.at ? ' on ' + plbEsc(String(c.at).slice(0, 10)) : ''}</div></div></div>`;
+          }
           if(b.type === 'orderfield'){
             const o = MOCK[oIdx] || {};
             const src = String(b.source || '').split('|');
@@ -5722,6 +5731,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(type === 'textarea') return { type, key:k, label:'Notes', placeholder:'' };
             if(type === 'mailpreview') return { type, label:'Mail preview', subject:'Booking confirmed: {customer}', template:'Hello team,\n\nthe booking for {customer} ({training}) was confirmed.\n\n{summaryLine}' };
             if(type === 'orderfield') return { type, label:'New field', source:'customer', format:'text' };
+            if(type === 'calc') return { type, label:'Sales calculation' };
             if(type === 'date') return { type, key:k, label:'New date' };
             if(type === 'number') return { type, key:k, label:'New number' };
             if(type === 'chips') return { type, key:k, label:'Choice', default:'a', options:[{value:'a',label:'Option A',icon:''},{value:'b',label:'Option B',icon:''}] };
@@ -11387,7 +11397,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(window._costsTarget && _costsEl === window._costsTarget){ _costsEl.querySelectorAll('.cb-confirm-btn,.cb-confirmed-bar').forEach(e => { if(e.parentElement) e.parentElement.remove(); }); if(window.apCalcPreview) window.apCalcPreview(o.id); }
         }
 
-        window.renderCosts = renderCosts; window.MOCK = MOCK;
+        window.renderCosts = renderCosts; window.MOCK = MOCK; window.plbRender = plbRender;
         window.updateSC = function(oIdx, key, val){
           if(!MOCK[oIdx].simpleCosts) MOCK[oIdx].simpleCosts={};
           const sc = MOCK[oIdx].simpleCosts;
