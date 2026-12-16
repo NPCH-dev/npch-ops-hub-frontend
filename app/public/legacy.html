@@ -9122,6 +9122,12 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         function smIsApprover(){ const r = (window._currentUser?.role || '').toLowerCase(); return r === 'management' || r === 'admin'; }
         function smApprovalState(o){ return (o && o.approval && o.approval.status) || ''; }
         window.advanceOrderStatus = function(oIdx, targetStatus, skipMandatory){
+          { const _c = MOCK[oIdx]; if(_c && _c.status === 'SALES_CONFIRMED' && targetStatus === 'HANDOVER_TO_COORDINATION'){
+            const _p = window.plbMarginOf(_c);
+            if(_p === null){ showToast('Save the calculation first. The order cannot go to Coordination without it.'); return; }
+            if(!smIsApprover()){ window.plbRequestApproval(oIdx); return; }
+            if(_p < 45){ showToast('Margin is below 45 %. Use Reject booking & assign to Sales, or approve it explicitly in the action box.'); return; }
+          } }
           const _ap = smApprovalState(MOCK[oIdx]);
           if(_ap === 'sales_pending'){
             // Approval now happens at Sales Confirmed (handover), so confirming the booking itself is not blocked any more.
