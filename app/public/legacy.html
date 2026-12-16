@@ -4901,7 +4901,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         ];
         const PLB_ICON = { custcard:'📇', mailpreview:'✉️', orderfield:'▤', date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶', task_email:'✉️', task_document:'📄', task_event:'📅', task_inform:'📣', task_approval:'✔️', task_checklist:'☑️', task_comment:'💬' };
         const PLB_TASKS = { task_email:{name:'E-mail', result:'email'}, task_document:{name:'Document', result:'document'}, task_event:{name:'Calendar entry', result:'calendar'}, task_inform:{name:'Inform person', result:'comment'}, task_approval:{name:'Approval', result:'comment'}, task_checklist:{name:'Checklist', result:'none'}, task_comment:{name:'Comment', result:'comment'} };
-        const PLB_COLL = {};
+        const PLB_COLL = { 'Layout':true, 'Inputs':true, 'Display fields':true, 'Tasks':true, 'Customer cards':true, 'Other':true };
+        const PLB_SCOLL = {};
         const PLB = { stage:'', status:'', tab:'layout', layout:null, sel:null, dirty:false, version:0, vstate:'none', statuses:[], stmap:[], drag:null, stDirty:false };
         const plbEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -5367,23 +5368,25 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             });
             return html + `<div style="margin-top:14px;font-size:11px;color:var(--fg3)">Drag blocks onto a section, or click to add to the selected section.</div>`;
           },
+          toggleSec(si){ PLB_SCOLL[si] = !PLB_SCOLL[si]; this.renderCanvas(); },
+          collapseAll(v){ PLB.layout.sections.forEach((_, i) => { PLB_SCOLL[i] = v; }); this.renderCanvas(); },
           togglePal(k){ PLB_COLL[k] = !PLB_COLL[k]; const p = document.querySelector('.plb-pal'); if(p) p.innerHTML = this.palHtml(); },
           renderCanvas(){
             const L = PLB.layout, c = document.getElementById('plb-canvas');
             if(!c) return;
-            let html = '';
+            let html = L.sections.length > 1 ? `<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:6px"><button class="plb-btn" onclick="plb.collapseAll(true)">Collapse all</button><button class="plb-btn" onclick="plb.collapseAll(false)">Expand all</button></div>` : '';
             L.sections.forEach((s, si) => {
               const secSel = PLB.sel && PLB.sel.kind === 'section' && PLB.sel.s === si;
               html += `<div class="plb-sec${secSel?' sel':''}">
                 <div class="plb-sec-h" draggable="true" ondragstart="plb.dragSection(${si})" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOnSection(event,${si})" onclick="plb.select('section',${si})">
-                  <span>⠿</span><span>${plbEsc((s.icon?s.icon+' ':'')+(s.title||'Untitled section'))}</span><span class="plb-meta" style="color:var(--fg3);font-weight:400">${s.tone && s.tone!=='default'?s.tone:''}</span><span class="plb-sp"></span>
+                  <span>⠿</span><span onclick="event.stopPropagation();plb.toggleSec(${si})" style="cursor:pointer" title="Collapse or expand">${PLB_SCOLL[si]?'▸':'▾'}</span><span>${plbEsc((s.icon?s.icon+' ':'')+(s.title||'Untitled section'))}</span><span class="plb-meta" style="font-weight:400">${PLB_SCOLL[si]?(s.blocks||[]).length+' blocks':''}</span><span class="plb-meta" style="color:var(--fg3);font-weight:400">${s.tone && s.tone!=='default'?s.tone:''}</span><span class="plb-sp"></span>
                   <button class="plb-ic" onclick="event.stopPropagation();plb.moveSection(${si},-1)" title="Up">↑</button>
                   <button class="plb-ic" onclick="event.stopPropagation();plb.moveSection(${si},1)" title="Down">↓</button>
                   <button class="plb-ic" onclick="event.stopPropagation();plb.delSection(${si})" title="Delete">🗑</button>
                 </div>`;
               const ecols = +s.columns > 1 ? +s.columns : 1;
               if(ecols > 1) html += `<div class="plb-colgrid" style="grid-template-columns:repeat(${ecols},minmax(0,1fr))">` + Array.from({length: ecols}, (_, ci) => `<div class="plb-colz" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},-1,${ci + 1})"><div class="plb-colh">Column ${ci + 1}</div>@@COL${si}_${ci + 1}@@</div>`).join('') + `</div>`;
-              (s.blocks || []).forEach((b, bi) => {
+              (PLB_SCOLL[si] ? [] : (s.blocks || [])).forEach((b, bi) => {
                 const bs = PLB.sel && PLB.sel.kind === 'block' && PLB.sel.s === si && PLB.sel.b === bi;
                 const cond = b.show_if ? ` · if ${b.show_if.field} ${('eq' in b.show_if) ? '= ' + b.show_if.eq : '≠ ' + b.show_if.ne}` : '';
                 const label = b.label || b.text || b.description || (b.type === 'signoff' ? 'Sign-off' : b.type);
@@ -5393,7 +5396,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 if(ecols > 1){ const cc = Math.min(ecols, Math.max(1, +b.col || (bi % ecols) + 1)); const ph = '@@COL' + si + '_' + cc + '@@'; html = html.split(ph).join(blkHtml + ph); } else html += blkHtml;
               });
               if(ecols > 1) html = html.replace(new RegExp('@@COL' + si + '_\\d+@@', 'g'), '');
-              html += `<div class="plb-drop" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},-1)">Drop here to add</div></div>`;
+              html += (PLB_SCOLL[si] ? '' : `<div class="plb-drop" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},-1)">Drop here to add</div>`) + '</div>';
             });
             if(!L.sections.length) html += `<div class="plb-drop" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropNewSection(event)">Empty layout — drag a Section here or click “Section”.</div>`;
             html += `<div class="plb-pal-grp">Actions</div>` + (L.actions || []).map((a, ai) => `<div class="plb-blk${PLB.sel && PLB.sel.kind==='action' && PLB.sel.a===ai?' sel':''}" onclick="plb.select('action',${ai})"><span>▶</span><span style="flex:1">${plbEsc(a.label)}</span><span class="plb-meta">→ ${plbEsc(a.target_status||'')}</span><button class="plb-ic" onclick="event.stopPropagation();plb.delAction(${ai})">🗑</button></div>`).join('') + `<div class="plb-drop" onclick="plb.addAction()" style="cursor:pointer">+ Add action button</div>`;
