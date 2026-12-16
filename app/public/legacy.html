@@ -10413,8 +10413,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(currentOrderIdx===_editingOrderIdx) showDetail(currentOrderIdx);
           } else {
             fields.status = 'BOOKING_RECEIVED';
-            { const u = window._currentUser || {}; const r = (u.role || '').toLowerCase();
-              fields.approval = { status: (r === 'management' || r === 'admin') ? 'approved' : 'requested', by: u.name || u.email || 'user', at: new Date().toISOString() };
+            { const u = window._currentUser || {}; let r = (u.role || '').toLowerCase(); try { const vr = (localStorage.getItem('npch_view_role') || '').toLowerCase(); if(vr) r = vr; else if(localStorage.getItem('npch_view_as')) r = 'sales'; } catch(e){}
+              fields.approval = { status: ((r === 'management' || r === 'admin') && !!String(fields.coordinator || '').trim()) ? 'approved' : 'requested', by: u.name || u.email || 'user', at: new Date().toISOString() };
               if(fields.approval.status === 'approved'){ fields.approval.decidedBy = fields.approval.by; fields.approval.decidedAt = fields.approval.at; } }
             fields.seq = 'B' + Date.now().toString(36).toUpperCase().slice(-6);
             MOCK.unshift(fields);
