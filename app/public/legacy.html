@@ -16151,7 +16151,7 @@ function ckDetTab(tab) {
 
 /* ── Task Detail — open / close ──────────────────────────────────────────── */
 function openTaskDetail(taskId) {
-  if (String(taskId).indexOf('ap-') === 0) { try { if (document.documentElement.classList.contains('embed') && window.parent !== window) { window.parent.location.hash = '#/approvals'; return; } } catch (e) {} navigate('approvals'); return; }
+  if (String(taskId).indexOf('ap-') === 0) { { const rr = (window._currentUser?.role || '').toLowerCase(); if (rr === 'admin' || rr === 'management') { window.apChooseCoordinator(String(taskId).slice(3)); return; } } try { if (document.documentElement.classList.contains('embed') && window.parent !== window) { window.parent.location.hash = '#/approvals'; return; } } catch (e) {} navigate('approvals'); return; }
   const wt = CK_TASKS.find(x => x.id === taskId);
   if (wt && wt.wt_id) { window.openOrderById(wt.wt_order); return; }
   if (wt && wt.admin_id) { location.hash = '#/swiss-admin'; return; }
@@ -19475,10 +19475,31 @@ window.apSend = async function(id) {
     loadApprovals();
   } catch (e) { showToast('Error: ' + e.message); }
 };
-async function decideOrderCandidate(id, decision) {
+window.apChooseCoordinator = async function(id){
+  let names = []; try { const r = await api('/users'); const arr = Array.isArray(r) ? r : (r.items || r.users || []); names = arr.filter(u => u.is_active !== false).map(u => u.full_name || u.name || u.email).filter(Boolean); } catch(e){}
+  if(!names.length) names = ['Sarah','Merve','Christian Hanke','Daniel Kablaoui'];
+  let o = {}; try { o = await apGetOrder(id) || {}; } catch(e){}
+  const old = document.getElementById('ap-coord-modal'); if(old) old.remove();
+  const m = document.createElement('div'); m.id = 'ap-coord-modal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center';
+  m.innerHTML = '<div style="background:var(--bg2,#151a2b);border:1px solid var(--border);border-radius:12px;padding:22px;width:min(440px,92vw);color:var(--fg)">'
+    + '<div style="font-size:16px;font-weight:700;margin-bottom:6px">Who coordinates this order?</div>'
+    + '<div style="font-size:12px;color:var(--fg3);margin-bottom:14px">' + escHtml([o.customer_name, o.training_title].filter(Boolean).join(' · ')) + '</div>'
+    + '<select id="ap-coord-pick" style="width:100%;height:36px;margin-bottom:16px"><option value="">— choose coordinator —</option>' + names.map(n => '<option value="' + escHtml(n) + '">' + escHtml(n) + '</option>').join('') + '</select>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn-secondary" id="ap-coord-cancel">Cancel</button><button class="btn-primary" id="ap-coord-ok">Confirm and open order</button></div></div>';
+  document.body.appendChild(m);
+  document.getElementById('ap-coord-cancel').onclick = () => m.remove();
+  document.getElementById('ap-coord-ok').onclick = async () => {
+    const v = document.getElementById('ap-coord-pick').value; if(!v){ showToast('Please choose a coordinator.'); return; }
+    m.remove(); await decideOrderCandidate(id, 'approved', v);
+    try { if(window.openOrderById) window.openOrderById(id); } catch(e){}
+  };
+};
+
+async function decideOrderCandidate(id, decision, coordOverride) {
   const r = (window._currentUser?.role || '').toLowerCase();
   if (r !== 'management' && r !== 'admin') { showToast('Only management can approve.'); return; }
-  const coordName = decision === 'approved' ? ((document.getElementById('ap-coord-' + id) || {}).value || '').trim() : '';
+  const coordName = decision === 'approved' ? String(coordOverride || (document.getElementById('ap-coord-' + id) || {}).value || '').trim() : '';
   if (decision === 'approved' && !coordName) { showToast('Please choose the coordinator for this order.'); return; }
   try {
     const cur = await apGetOrder(id);
