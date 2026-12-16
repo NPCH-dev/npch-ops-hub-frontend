@@ -12261,9 +12261,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
 
     <!-- ── Page: Delivery Calendar ───────────────────────────────────────── -->
     <div class="page" id="page-delivery">
-      <div class="page-header"><h1>Delivery Calendar</h1><p>SP-05 — Upcoming trainings & schedule</p></div>
+      <div class="page-header"><h1>Delivery Calendar</h1><p>Scheduled trainings <button class="btn btn-sm" style="margin-left:10px" onclick="location.hash='cockpit'">← Back to cockpit</button></p></div>
       <div class="card">
-        <div class="card-header">This Month's Trainings</div>
+        <div class="card-header">Trainings</div>
         <div class="card-body" id="delivery-calendar-body">
           <div class="empty"><div class="empty-icon">📅</div><p>Loading…</p></div>
         </div>
@@ -13299,7 +13299,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         <div class="card">
           <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
             Upcoming Deliveries
-            <button class="btn btn-sm" onclick="navigate('delivery')">Calendar</button>
+            <button class="btn btn-sm" onclick="location.hash='delivery'">Calendar</button>
           </div>
           <div class="card-body" id="cockpit-calendar-list">
             <div style="color:var(--fg3);font-size:12px;padding:8px 0">Loading…</div>
@@ -19785,37 +19785,41 @@ window.createOrderFromBooking = async function(messageId){
 };
 
 // ── Delivery Calendar ─────────────────────────────────────────────────────────
+let DLV_Y = new Date().getFullYear(), DLV_M = new Date().getMonth(), DLV_ROWS = null;
+window.dlvNav = function(d) { if (d === 0) { DLV_Y = new Date().getFullYear(); DLV_M = new Date().getMonth(); } else { DLV_M += d; if (DLV_M < 0) { DLV_M = 11; DLV_Y--; } if (DLV_M > 11) { DLV_M = 0; DLV_Y++; } } dlvRender(); };
+function dlvDate(r) { const v = String((r.extra && (r.extra.delivery || r.extra.deliveryDate)) || ''); let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return new Date(+m[1], m[2] - 1, +m[3]); m = v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; }
+function dlvRender() {
+  const el = document.getElementById('delivery-calendar-body'); if (!el) return;
+  const rows = DLV_ROWS || [];
+  const esc = v => (typeof escHtml === 'function' ? escHtml(String(v == null ? '' : v)) : String(v == null ? '' : v));
+  const map = {};
+  rows.forEach(r => { const d = dlvDate(r); if (!d) return; const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); (map[k] = map[k] || []).push(r); });
+  const names = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const first = (new Date(DLV_Y, DLV_M, 1).getDay() + 6) % 7, dim = new Date(DLV_Y, DLV_M + 1, 0).getDate();
+  const todayK = new Date().toISOString().slice(0, 10);
+  let h = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><button class="btn btn-sm" onclick="dlvNav(-1)">&#8249;</button><b style="min-width:140px;text-align:center">${names[DLV_M]} ${DLV_Y}</b><button class="btn btn-sm" onclick="dlvNav(1)">&#8250;</button><button class="btn btn-sm" onclick="dlvNav(0)">Today</button><span style="color:var(--fg3);font-size:12px;margin-left:auto">${rows.length} trainings scheduled</span></div>`;
+  h += '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">' + ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<div style="font-size:11px;color:var(--fg3);padding:4px;text-transform:uppercase">${d}</div>`).join('');
+  for (let i = 0; i < first; i++) h += '<div></div>';
+  for (let d = 1; d <= dim; d++) {
+    const k = DLV_Y + '-' + String(DLV_M + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    const ev = map[k] || [];
+    h += `<div style="min-height:84px;padding:4px;border:1px solid ${k === todayK ? 'var(--accent)' : 'var(--border)'};border-radius:6px;background:var(--bg3);overflow:hidden"><div style="font-size:11px;color:var(--fg3)">${d}</div>` + ev.map(r => `<div title="${esc(r.training_title || '')}" onclick="openOrderById('${esc(r.id)}')" style="cursor:pointer;margin-top:3px;font-size:11px;line-height:1.25;padding:2px 4px;border-radius:4px;background:rgba(59,130,246,.18);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.customer_name)}</div>`).join('') + '</div>';
+  }
+  el.innerHTML = h + '</div>';
+}
 async function loadDelivery() {
   const el = document.getElementById('delivery-calendar-body');
   if (!el) return;
   el.innerHTML = '<div class="empty"><div class="empty-icon">⏳</div><p>Loading delivery schedule…</p></div>';
-  const now = new Date();
   try {
-    const data = await api(`/delivery/calendar?year=${now.getFullYear()}&month=${now.getMonth()+1}`);
-    const events = data.events || (Array.isArray(data) ? data : []);
-    if (!events.length) {
-      el.innerHTML = '<div class="empty"><div class="empty-icon">📅</div><p>No trainings scheduled this month</p></div>';
-      return;
-    }
-    // Simple list view grouped by week
-    el.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px">` +
-      events.map(e => `
-        <div style="display:flex;gap:12px;padding:14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);border-left:4px solid ${e.color||'var(--accent)'}">
-          <div style="text-align:center;min-width:52px">
-            <div style="font-size:11px;font-weight:700;color:var(--fg3);text-transform:uppercase">${new Date(e.start_date).toLocaleDateString('en',{weekday:'short'})}</div>
-            <div style="font-size:22px;font-weight:700;line-height:1">${new Date(e.start_date).getDate()}</div>
-            <div style="font-size:10px;color:var(--fg3)">${new Date(e.start_date).toLocaleDateString('en',{month:'short'})}</div>
-          </div>
-          <div style="flex:1;min-width:0">
-            <div style="font-weight:600;font-size:14px;margin-bottom:2px">${e.title || '—'}</div>
-            <div style="font-size:12px;color:var(--fg2)">👤 ${e.trainer_name || 'TBD'} · 📍 ${e.location || 'TBD'}</div>
-            ${e.end_date && e.end_date !== e.start_date ? `<div style="font-size:11px;color:var(--fg3);margin-top:2px">Until ${fmtDate(e.end_date)}</div>` : ''}
-          </div>
-          <div style="text-align:right;flex-shrink:0">
-            <span class="badge ${e.status==='confirmed'?'badge-green':e.status==='cancelled'?'badge-red':'badge-yellow'}">${e.status||'pending'}</span>
-          </div>
-        </div>`).join('') + '</div>';
-  } catch(e) {
+    const r = await api('/orders?limit=200');
+    const ol = Array.isArray(r) ? r : (r && (r.items || r.data)) || [];
+    let vu = '', vr = ''; try { vu = localStorage.getItem('npch_view_as') || ''; vr = localStorage.getItem('npch_view_role') || ''; } catch (e) {}
+    const seeAll = !vu && (vr || (window.wtAdminOnly && window.wtAdminOnly()));
+    const nm = a => window.wtIsMine({ assignee_name: a || '' });
+    DLV_ROWS = ol.filter(o => o.extra && !o.extra.archived && o.status && !/CANCEL|LOST/.test(o.status) && !(o.extra.approval && /requested|rejected/.test(o.extra.approval.status || '')) && dlvDate(o) && (seeAll || nm(o.extra.sales) || nm(o.extra.coordinator) || nm(o.extra.trainer)));
+    dlvRender();
+  } catch (e) {
     el.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><p>Error: ${e.message}</p></div>`;
   }
 }
