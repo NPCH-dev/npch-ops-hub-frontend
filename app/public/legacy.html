@@ -9125,7 +9125,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { const _c = MOCK[oIdx]; if(_c && _c.status === 'SALES_CONFIRMED' && targetStatus === 'HANDOVER_TO_COORDINATION'){
             window.plbEnsureCalc(_c); const _p = window.plbMarginOf(_c);
             if(_p === null){ showToast('Save the calculation first. The order cannot go to Coordination without it.'); return; }
-            if(!smIsApprover()){ window.plbRequestApproval(oIdx); return; }
+            if(!smIsApprover() || !window.apIsPublic(_c)){ if(_c.approval && _c.approval.status === 'requested'){ showToast('The order request is already with management. See Approvals.'); return; } window.plbRequestApproval(oIdx); return; }
             if(_p < 45){ showToast('Margin is below 45 %. Use Reject booking & assign to Sales, or approve it explicitly in the action box.'); return; }
           } }
           const _ap = smApprovalState(MOCK[oIdx]);
@@ -9408,13 +9408,17 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(pct === null) return wrap(btn(true, 'Save the calculation first') + `<div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">Save the calculation first. With a margin of at least 45 % the booking can go to Coordination.</div>`);
             const rq = o.orderRequest || null, note = t => `<div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">${t}</div>`;
             const rqInfo = r => `<div style="margin-top:8px;padding:8px 12px;border-radius:8px;background:rgba(245,158,11,.12);border:1px solid #f59e0b;font-size:12px"><strong>Order approval requested</strong> by ${plbEsc(r.by || 'sales')}${r.at ? ' · ' + plbEsc(String(r.at).slice(0,10)) : ''}<br>Handover date: <strong>${plbEsc(r.handoverDate || '-')}</strong>${r.comment ? '<br>Comment: ' + plbEsc(r.comment) : ''}</div>`;
-            if(!smIsApprover()){
-              if(rq && rq.status === 'requested') return wrap(btn(true, 'Waiting for management') .replace(plbEsc(label), 'Order approval requested') + rqInfo(rq) + note('Management decides. Coordination is chosen by people after the approval, not by Sales.'));
+            if(!smIsApprover() || !window.apIsPublic(o)){
+              if((rq && rq.status === 'requested') || (o.approval && o.approval.status === 'requested')){
+                const rr = rq || { by:(o.approval || {}).by, at:(o.approval || {}).at, handoverDate:o.handoverDate };
+                return wrap(smIsApprover()
+                  ? rqInfo(rr) + `<button class="sp02-advance-primary" style="width:100%;justify-content:center;display:flex;margin-top:10px" onclick="navigate('approvals')">Review in Approvals →</button>` + note('There you see customer, order and cost calculation, choose the coordinator and approve.')
+                  : btn(true, 'Waiting for management').replace(plbEsc(label), 'Order approval requested') + rqInfo(rr) + note('Management decides and chooses the coordinator.'));
+              }
               const back = rq && rq.status === 'sent_back' ? `<div style="margin-bottom:8px;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);font-size:12px">Sent back by management${rq.reason ? ': ' + plbEsc(rq.reason) : ''}. Fix it and request approval again.</div>` : '';
               const low = pct < 45 ? note('Margin is below 45 %. Management will decide on this request.') : '';
               return wrap(back + `<button class="sp02-advance-primary" style="width:100%;justify-content:center;display:flex;align-items:center;gap:8px;font-size:14px" onclick="plbRequestApproval(${oIdx})">Request order approval →</button>` + low + note('Enter the handover date and an optional comment. Management approves the order.'));
             }
-            if(rq && rq.status === 'requested' && pct >= 45) return wrap(rqInfo(rq) + `<div style="display:flex;gap:8px;margin-top:10px"><button class="sp02-advance-primary" style="flex:1;justify-content:center;display:flex" onclick="plbDecideRequest(${oIdx},true)">Approve order → Handover to Coordination</button><button class="btn btn-ghost" style="color:var(--red);border-color:var(--red)" onclick="plbDecideRequest(${oIdx},false)">Send back to Sales</button></div>`);
             if(pct < 45){
               const names = window.smNames(o.sales || '').map(n => `<option value="${plbEsc(n)}"${n === o.sales ? ' selected' : ''}>${plbEsc(n)}</option>`).join('');
               return wrap(`<div style="padding:12px 14px;border-radius:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35)"><div style="font-size:13px;font-weight:700;color:#fca5a5;margin-bottom:4px">Margin ${pct.toFixed(1)} % is below 45 %</div><div style="font-size:12px;color:var(--fg2);margin-bottom:10px">The booking cannot go to Coordination. It is cancelled and a new opportunity is created for the sales rep you choose.</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="plb-rej-${oIdx}" class="sp02-inline-input" style="min-width:200px">${names}</select><button class="sp02-advance-primary" style="background:#b91c1c" onclick="plbRejectToSales(${oIdx})">Reject booking &amp; assign to Sales</button></div></div>`);
@@ -9433,6 +9437,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               if(!d){ showToast('Please enter the handover date.'); return false; }
               o.orderRequest = { status:'requested', by:(window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || 'sales', at:new Date().toISOString(), handoverDate:d, comment:c };
               o.handoverDate = d;
+              o.approval = { status:'requested', by:o.orderRequest.by, at:o.orderRequest.at, messages: c ? [{ by:o.orderRequest.by, at:o.orderRequest.at, text:'Handover date ' + d + '. ' + c }] : [{ by:o.orderRequest.by, at:o.orderRequest.at, text:'Handover date ' + d }] };
               try { await window.plbPersistOrder(o); showToast('Order approval requested.', 'success'); } catch(e){ showToast('Could not save: ' + e.message); }
               window.plbRefreshActs(oIdx);
             } }
@@ -9505,6 +9510,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           renderStammdaten(oIdx);
         };
         window.orderApprovalDecide = async function(oIdx, decision){
+          { const _o0 = MOCK[oIdx]; if(decision === 'approved' && _o0 && _o0.status === 'SALES_CONFIRMED'){ navigate('approvals'); return; } }
           const o = MOCK[oIdx]; if(!o || !smIsApprover()) return;
           const u = window._currentUser || {};
           o.approval = Object.assign({}, o.approval, { status: decision, decidedBy: u.name || u.email || 'management', decidedAt: new Date().toISOString() });
@@ -20404,7 +20410,7 @@ async function decideOrderCandidate(id, decision, coordOverride) {
     if (decision === 'approved') {
       try { await api('/order-coordinators/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify({ coordinator_name: coordName }) }); } catch (ec) { console.warn('coordinator not saved', ec); }
       let jumped = false;
-      if (x.offerNumber || x.offerFile || x.offerFileId || pubNow) {
+      if (x.offerNumber || x.offerFile || x.offerFileId || x.orderRequest || pubNow) {
         try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); jumped = true; } catch (e1) {
           try { await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'SALES_CONFIRMED' }) }); await api('/orders/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'HANDOVER_TO_COORDINATION' }) }); jumped = true; } catch (e2) {}
         }
