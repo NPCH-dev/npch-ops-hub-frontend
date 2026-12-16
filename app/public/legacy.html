@@ -4023,6 +4023,9 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         // ── Ribbon ────────────────────────────────────────────────────────────
         function renderRibbon(oIdx){
           const currentSp = STATUS_SP_IDX[MOCK[oIdx].status] ?? 3;
+          // keep the page header chip (SP-0X · Status) in step with the order status
+          try { const _o = MOCK[oIdx], _m = STATUS_META[_o.status] || {phase:'?', label:_o.status, css:'sp04'}, _el = document.getElementById('od-det-stage');
+            if(_el && oIdx === currentOrderIdx) _el.innerHTML = `<span class="ob-stage ${_m.css}">${_m.phase} · ${_m.label}</span>`; } catch(_e){}
           document.getElementById('od-ribbon').innerHTML = PROCESS_STEPS.map((sp,i)=>{
             const done = sp.tasks.filter(t=>!!(getTask(oIdx,sp.id,t.id)?.done)).length;
             let cls = 'od-ribbon-step';
@@ -5705,8 +5708,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 const cond = b.show_if ? ` · if ${b.show_if.field} ${('eq' in b.show_if) ? '= ' + b.show_if.eq : '≠ ' + b.show_if.ne}` : '';
                 const label = b.label || b.text || b.description || (b.type === 'signoff' ? 'Sign-off' : b.type);
                 const blkHtml = `<div class="plb-blk${bs?' sel':''}" draggable="true" ondragstart="plb.dragBlock(${si},${bi})" ondragover="plb.over(event)" ondragleave="plb.leave(event)" ondrop="plb.dropOn(event,${si},${bi},${ecols > 1 ? Math.min(ecols, Math.max(1, +b.col || (bi % ecols) + 1)) : 0})" onclick="plb.select('block',${si},${bi})">
-                  <span>⠿</span><span>${PLB_ICON[b.type]||'?'}</span><span style="flex:1">${plbEsc(label)}</span><span class="plb-meta">${plbEsc(b.key||'')}${plbEsc(cond)}</span>
-                  ${['orderfield','text','textarea','date','number','chips','checkbox'].includes(b.type) ? `<button class="plb-ic" onclick="event.stopPropagation();plb.toggleReq(${si},${bi})" title="${b.required ? 'Mandatory: must be filled before the order can move on (click to make optional)' : 'Optional (click to make mandatory)'}" style="font-weight:700;${b.required ? 'color:#ef4444' : 'opacity:.55'}">${b.required ? '* mandatory' : '*'}</button>` : ''}
+                  <span>⠿</span><span>${PLB_ICON[b.type]||'?'}</span><span style="flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${plbEsc(label)}</span><span class="plb-meta" style="min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${plbEsc(b.key||'')}${plbEsc(cond)}</span>
+                  ${['orderfield','text','textarea','date','number','chips','checkbox'].includes(b.type) ? `<button class="plb-ic" onclick="event.stopPropagation();plb.toggleReq(${si},${bi})" title="${b.required ? 'Mandatory: must be filled before the order can move on (click to make optional)' : 'Optional (click to make mandatory)'}" style="font-weight:700;flex:0 0 auto;font-size:16px;line-height:1;${b.required ? 'color:#ef4444' : 'opacity:.55'}">*</button>` : ''}
                   <button class="plb-ic" onclick="event.stopPropagation();plb.delBlock(${si},${bi})" title="Delete">🗑</button></div>`;
                 if(ecols > 1){ const cc = Math.min(ecols, Math.max(1, +b.col || (bi % ecols) + 1)); const ph = '@@COL' + si + '_' + cc + '@@'; html = html.split(ph).join(blkHtml + ph); } else html += blkHtml;
               });
