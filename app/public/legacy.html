@@ -11430,7 +11430,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(window._costsTarget && _costsEl === window._costsTarget){ _costsEl.querySelectorAll('.cb-confirm-btn,.cb-confirmed-bar').forEach(e => { if(e.parentElement) e.parentElement.remove(); }); if(window.apCalcPreview) window.apCalcPreview(o.id); }
         }
 
-        window.renderCosts = renderCosts; window.MOCK = MOCK; window.plbRender = plbRender; window.renderRibbon = renderRibbon;
+        window.renderCosts = renderCosts; window.MOCK = MOCK; window.plbRender = plbRender; window.renderRibbon = renderRibbon; window.smApprovalBanner = smApprovalBanner;
         window.updateSC = function(oIdx, key, val){
           if(!MOCK[oIdx].simpleCosts) MOCK[oIdx].simpleCosts={};
           const sc = MOCK[oIdx].simpleCosts;
