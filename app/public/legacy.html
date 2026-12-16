@@ -5184,6 +5184,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         // First name of whoever is being looked at: the "View as" person, otherwise the logged-in user
         window.effFirstName = function(){
           let n = ''; try { n = (localStorage.getItem('npch_view_as') || '').trim(); } catch(e){}
+          if(!n){ let vr = ''; try { vr = localStorage.getItem('npch_view_role') || ''; } catch(e){}
+            if(vr){ const L = { admin:'Sysadmin', pre_sales:'Pre-Sales', hr:'Human Resources', mitarbeiter:'Employee' }; return L[vr] || vr.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '); } }
           if(!n){ try { const u = JSON.parse(localStorage.getItem('npch_user') || '{}'); n = (window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || u.full_name || u.username || ''; } catch(e){} }
           n = String(n).split('@')[0].trim(); const f = n.split(/[\s._-]+/)[0] || '';
           return f ? f.charAt(0).toUpperCase() + f.slice(1) : '';
@@ -14618,6 +14620,7 @@ async function loadUser() {
     // Store for settings page
     window._currentUser = user;
     window._permissions = user.permissions || null;
+    try { setTimeout(() => { const g = (window.effFirstName && window.effFirstName()) || ''; const h = new Date().getHours(); const gr = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; const ce = document.getElementById('cockpit-greeting'); if (ce && g) ce.textContent = gr + ', ' + g + ' 👋'; }, 0); } catch (e) {}
     setTimeout(() => { try { scApplyModules(); } catch (e) {} }, 1500);
     applyRealRole((user.role || '').split(',').map(r => r.trim()).filter(Boolean));
 
