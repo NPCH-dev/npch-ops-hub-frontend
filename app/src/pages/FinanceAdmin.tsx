@@ -199,11 +199,106 @@ const ENT_VIEWS: [string, string][] = [['overview', 'Dashboard'], ['tasks', 'Tas
 const rowsOf = <T extends unknown[]>(a: T[], ent: string) => a.filter(r => ent === 'all' || r[0] === ent)
 const curOf = (ent: string) => ent === 'all' ? 'EUR' : CO[ent].cur
 
-function ContractsView({ ent }: { ent: string }) {
+function SampleContracts({ ent }: { ent: string }) {
   const cr = rowsOf(CONTRACTS, ent)
   return <><div className={T.kpis}><div className={T.kpi}><b>{cr.length}</b><span>contracts</span></div><div className={T.kpi}><b className={T.tone.warn}>{cr.filter(x => x[7] === 'warn').length}</b><span>deadline within 90 days</span></div><div className={T.kpi}><b className={T.tone.bad}>{cr.filter(x => x[7] === 'bad').length}</b><span>notice date close</span></div></div>
     <Table head={['Company', 'Contract', 'Partner', 'Type', 'Per month', 'Ends', 'Notice', 'Status']} num={[4]} rows={cr.map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4] ? money(x[4], CO[x[0]].cur) : '-', x[5], x[6], <Pill s={x[7]} t={x[7] === 'ok' ? 'ok' : x[7] === 'warn' ? 'soon' : 'act now'} />])} /></>
 }
+type Contract = { id: string; company: string; title: string; partner?: string; category: string; start_date?: string; end_date?: string; notice_days?: number; notice_date?: string; value?: number; currency?: string; billing_cycle?: string; contact_name?: string; contact_email?: string; contact_phone?: string; owner?: string; drive_url?: string; status: string; notes?: string }
+const CCAT: [string, string][] = [['customer', 'Customer contracts'], ['supplier', 'Supplier contracts'], ['subscription', 'Subscriptions'], ['lease', 'Lease and rent'], ['other', 'Other']]
+const CYCLES = ['monthly', 'quarterly', 'yearly', 'once']
+const emptyC = (cur: string): Partial<Contract> => ({ title: '', partner: '', category: 'supplier', start_date: '', end_date: '', notice_days: 90, value: undefined, currency: cur, billing_cycle: 'monthly', contact_name: '', contact_email: '', contact_phone: '', owner: 'Merve Eser', drive_url: '', notes: '' })
+
+function useAssignees() {
+  const [names, setNames] = useState<string[]>(['Merve Eser'])
+  useEffect(() => { api<any>('/admin/assignees').then(r => { const n = apiRows<any>(r).map(x => x.name).filter(Boolean); if (n.length) setNames(n) }).catch(() => { /* keep fallback */ }) }, [])
+  return names
+}
+
+// One task for the topic of the current tab, assigned to an employee. Shows up in the company task list and the calendar.
+function ModuleTaskBar({ k, module, label }: { k: string; module: string; label: string }) {
+  const names = useAssignees()
+  const [t, setT] = useState(''); const [o, setO] = useState(''); const [d, setD] = useState(''); const [msg, setMsg] = useState('')
+  const add = () => {
+    if (!t.trim()) return
+    api('/admin-tasks', { method: 'POST', body: JSON.stringify({ title: t.trim(), company: k, module, assignee_name: o || names[0], due_date: d || null }) })
+      .then(() => { setT(''); setD(''); setMsg('Task added for ' + (o || names[0]) + '. You find it under Tasks.') }).catch(e => setMsg((e as Error).message))
+  }
+  return <div className={T.card + ' mb-3'}><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+    <input id={'mt-t-' + k + module} autoComplete="off" placeholder={'New task for ' + label + ', for example Create the contract entry'} value={t} onChange={e => setT(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add() }} className={T.inp} />
+    <select id={'mt-o-' + k + module} value={o || names[0]} onChange={e => setO(e.target.value)} className={T.inp}>{names.map(n => <option key={n} value={n}>{n}</option>)}</select>
+    <input id={'mt-d-' + k + module} type="date" value={d} onChange={e => setD(e.target.value)} className={T.inp} />
+    <button className={T.primary} onClick={add}>Add task</button></div>
+    {msg && <div className={T.muted + ' mt-1.5'}>{msg}</div>}</div>
+}
+
+function LiveContracts({ ent, rows, reload }: { ent: string; rows: Contract[]; reload: () => void }) {
+  const cur = CO[ent].cur; const names = useAssignees(); const today = todayIso()
+  const [q, setQ] = useState(''); const [cat, setCat] = useState(''); const [st, setSt] = useState('active')
+  const [sort, setSort] = useState<{ k: keyof Contract; asc: boolean }>({ k: 'end_date', asc: true })
+  const [form, setForm] = useState<(Partial<Contract> & { id?: string }) | null>(null); const [msg, setMsg] = useState('')
+  const soon = (c: Contract) => !!c.notice_date && c.status === 'active' && c.notice_date >= today && c.notice_date <= new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10)
+  const late = (c: Contract) => !!c.notice_date && c.status === 'active' && c.notice_date < today
+  const list = rows.filter(c => (!cat || c.category === cat) && (!st || c.status === st) && (!q || [c.title, c.partner, c.contact_name, c.owner].join(' ').toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => { const x = String(a[sort.k] ?? ''), y = String(b[sort.k] ?? ''); return (x === '' ? 1 : y === '' ? -1 : x.localeCompare(y, undefined, { numeric: true })) * (sort.asc ? 1 : -1) })
+  const save = () => {
+    if (!form?.title?.trim()) { setMsg('Title is required.'); return }
+    const body = { ...form, company: ent, value: form.value === undefined || (form.value as unknown) === '' ? null : Number(form.value), notice_days: form.notice_days === undefined ? null : Number(form.notice_days), start_date: form.start_date || null, end_date: form.end_date || null }
+    delete (body as any).notice_date
+    api(form.id ? '/contracts/' + form.id : '/contracts', { method: form.id ? 'PATCH' : 'POST', body: JSON.stringify(body) }).then(() => { setForm(null); setMsg(''); reload() }).catch(e => setMsg((e as Error).message))
+  }
+  const patch = (c: Contract, b: Partial<Contract>) => api('/contracts/' + c.id, { method: 'PATCH', body: JSON.stringify(b) }).then(reload).catch(e => setMsg((e as Error).message))
+  const th = (k: keyof Contract, l: string, right = false) => <th key={k} className={T.th + (right ? ' ' + T.n : '') + ' cursor-pointer select-none'} onClick={() => setSort(s => ({ k, asc: s.k === k ? !s.asc : true }))} aria-sort={sort.k === k ? (sort.asc ? 'ascending' : 'descending') : 'none'}>{l}{sort.k === k ? (sort.asc ? ' ▲' : ' ▼') : ''}</th>
+  const f = (k: keyof Contract, l: string, type = 'text') => <label className="grid gap-1"><span className={T.muted}>{l}</span><input id={'ct-' + ent + '-' + k} autoComplete="off" type={type} value={String((form as any)?.[k] ?? '')} onChange={e => setForm({ ...form, [k]: e.target.value })} className={T.inp} /></label>
+  return <>
+    <div className={T.kpis}>
+      <div className={T.kpi}><b>{rows.filter(c => c.status === 'active').length}</b><span>active contracts</span></div>
+      <div className={T.kpi}><b className={T.tone.warn}>{rows.filter(soon).length}</b><span>notice date within 90 days</span></div>
+      <div className={T.kpi}><b className={T.tone.bad}>{rows.filter(late).length}</b><span>notice date passed</span></div></div>
+    <div className={T.card}>
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <input id={'ct-q-' + ent} autoComplete="off" placeholder="Search contract, partner, contact" value={q} onChange={e => setQ(e.target.value)} className={T.inp + ' min-w-[220px] flex-1'} />
+        <select id={'ct-cat-' + ent} value={cat} onChange={e => setCat(e.target.value)} className={T.inp}><option value="">All categories</option>{CCAT.map(c => <option key={c[0]} value={c[0]}>{c[1]}</option>)}</select>
+        <select id={'ct-st-' + ent} value={st} onChange={e => setSt(e.target.value)} className={T.inp}><option value="active">Active</option><option value="ended">Ended</option><option value="archived">Archived</option><option value="">All</option></select>
+        <button className={T.primary} onClick={() => { setForm(emptyC(cur)); setMsg('') }}>Add contract</button></div>
+      {msg && !form && <div className={T.muted + ' mb-2'}>{msg}</div>}
+      {form && <div className="border border-f-line rounded-lg p-3 mb-3 bg-f-bg"><div className="font-semibold mb-2">{form.id ? 'Edit contract' : 'New contract'}</div>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {f('title', 'Contract')}{f('partner', 'Partner')}
+          <label className="grid gap-1"><span className={T.muted}>Category</span><select id={'ct-' + ent + '-category'} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} className={T.inp}>{CCAT.map(c => <option key={c[0]} value={c[0]}>{c[1]}</option>)}</select></label>
+          {f('start_date', 'Start', 'date')}{f('end_date', 'End', 'date')}{f('notice_days', 'Notice period in days', 'number')}
+          {f('value', 'Value per billing cycle', 'number')}{f('currency', 'Currency')}
+          <label className="grid gap-1"><span className={T.muted}>Billing cycle</span><select id={'ct-' + ent + '-billing_cycle'} value={form.billing_cycle} onChange={e => setForm({ ...form, billing_cycle: e.target.value })} className={T.inp}>{CYCLES.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+          {f('contact_name', 'Contact person')}{f('contact_email', 'Contact email', 'email')}{f('contact_phone', 'Contact phone')}
+          <label className="grid gap-1"><span className={T.muted}>Responsible</span><select id={'ct-' + ent + '-owner'} value={form.owner} onChange={e => setForm({ ...form, owner: e.target.value })} className={T.inp}>{names.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+          {f('drive_url', 'Document link (Drive folder Contracts of this company)', 'url')}</div>
+        <label className="grid gap-1 mt-2.5"><span className={T.muted}>Notes</span><textarea id={'ct-' + ent + '-notes'} rows={2} value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} className={T.inp + ' resize-y'} /></label>
+        <div className="flex flex-wrap items-center gap-2 mt-2.5"><button className={T.primary} onClick={save}>Save contract</button><button className={T.btnLg} onClick={() => { setForm(null); setMsg('') }}>Cancel</button>{msg && <span className="text-xs text-f-bad">{msg}</span>}</div></div>}
+      <div className="overflow-x-auto"><table className={T.table}><thead><tr>{th('title', 'Contract')}{th('partner', 'Partner')}{th('category', 'Category')}{th('value', 'Value', true)}{th('end_date', 'Ends')}{th('notice_date', 'Notice by')}{th('contact_name', 'Contact')}{th('owner', 'Responsible')}<th className={T.th}>Document</th><th className={T.th}></th></tr></thead>
+        <tbody>{list.map(c => <tr key={c.id}>
+          <td className={T.td}>{c.title}</td><td className={T.td}>{c.partner || '-'}</td>
+          <td className={T.td}><select aria-label={'Category of ' + c.title} id={'ct-row-cat-' + c.id} value={c.category} onChange={e => void patch(c, { category: e.target.value })} className={T.inp + ' !min-h-0 !py-0.5 text-xs'}>{CCAT.map(x => <option key={x[0]} value={x[0]}>{x[1]}</option>)}</select></td>
+          <td className={T.td + ' ' + T.n}>{c.value != null ? money(Number(c.value), c.currency || cur) + (c.billing_cycle ? ' / ' + c.billing_cycle : '') : '-'}</td>
+          <td className={T.td}>{c.end_date ? de(c.end_date) : 'open'}</td>
+          <td className={T.td}>{c.notice_date ? <Pill s={late(c) ? 'bad' : soon(c) ? 'warn' : 'ok'} t={de(c.notice_date)} /> : '-'}</td>
+          <td className={T.td}>{c.contact_name || '-'}{c.contact_email ? <div className={T.muted}>{c.contact_email}</div> : null}</td>
+          <td className={T.td}>{c.owner || '-'}</td>
+          <td className={T.td}>{c.drive_url ? <a className="underline text-f-accent" href={c.drive_url} target="_blank" rel="noreferrer">Open</a> : '-'}</td>
+          <td className={T.td}><button className={T.btn} onClick={() => { setForm({ ...c }); setMsg('') }}>Edit</button> <button className={T.btn} onClick={() => { if (c.status === 'active') void patch(c, { status: 'archived' }); else void patch(c, { status: 'active' }) }}>{c.status === 'active' ? 'Archive' : 'Restore'}</button></td></tr>)}
+          {!list.length && <tr><td className={T.td} colSpan={10}>No contracts for this filter. Add the first one with "Add contract".</td></tr>}</tbody></table></div></div>
+  </>
+}
+
+function ContractsView({ ent }: { ent: string }) {
+  const [rows, setRows] = useState<Contract[] | null>(null); const [n, setN] = useState(0)
+  useEffect(() => {
+    if (ent === 'all') return
+    api<any>('/contracts?company=' + encodeURIComponent(ent)).then(r => setRows(apiRows<Contract>(r))).catch(() => setRows(null))
+  }, [ent, n])
+  if (ent !== 'all' && rows) return <LiveContracts ent={ent} rows={rows} reload={() => setN(x => x + 1)} />
+  return <SampleContracts ent={ent} />
+}
+
 const InsuranceView = ({ ent }: { ent: string }) => <Table head={['Company', 'Cover', 'Insurer', 'Policy', 'Premium per year', 'Renews', 'Sum insured']} num={[4]} rows={rowsOf(INSURANCE, ent).map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4] ? money(x[4], CO[x[0]].cur) : '-', x[5], x[6]])} />
 const HrView = ({ ent }: { ent: string }) => <Table head={['Company', 'Employees', 'Payroll run', 'Gross payroll per month', 'Social security', 'Contracts']} num={[1, 3]} rows={rowsOf(HR, ent).map(x => [CO[x[0]].name, x[1], x[2], x[3], x[4], x[5]])} />
 function OpexView({ ent }: { ent: string }) {
@@ -387,6 +482,7 @@ function TasksView({ k, viewAs = '' }: { k: string; viewAs?: string }) {
   </>
 }
 
+const MODULE_LABELS: Record<string, string> = { contracts: 'contracts', insurance: 'insurance', hr: 'HR and payroll', opex: 'OPEX', pnl: 'profit and loss', liquidity: 'liquidity', payments: 'payments', payables: 'payables' }
 function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => void }) {
   const c = CO[k]
   const views = ENT_VIEWS
@@ -401,6 +497,7 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
   return <>
     <Head t={c.name} lead={'Legal entity ' + (legalLive || c.legal) + '. Everything on these tabs belongs to this company only.'} note={k === 'switzerland' ? 'live where available' : 'sample data'} />
     <div className={T.seg}>{views.map(([id, l]) => <button key={id} className={T.segBtn(v === id)} onClick={() => setV(id)}>{l}</button>)}</div>
+    {v in MODULE_LABELS && <ModuleTaskBar key={k + v} k={k} module={v} label={MODULE_LABELS[v]} />}
     {v === 'overview' && <SwissAdminHub entity={k} currency={c.cur} view="inbox" hideTabs viewAs={viewAs} />}
     {v === 'tasks' && <TasksView k={k} viewAs={viewAs} />}
     {v === 'setup' && <Setup k={k} />}
