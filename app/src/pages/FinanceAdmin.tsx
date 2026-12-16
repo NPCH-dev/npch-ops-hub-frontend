@@ -416,12 +416,61 @@ function Entity({ k, v, setV }: { k: string; v: string; setV: (v: string) => voi
   </>
 }
 
+type Kpi = { ok: boolean; drafts: number; inWork: number; done: number; acts: number; overdue: number; open: number; late: number }
+// Live key figures per company for the "All companies" board. A company that has no backend data yet shows a dash.
+function GroupKpis({ go }: { go: (k: string) => void }) {
+  const [data, setData] = useState<Record<string, Kpi>>({})
+  useEffect(() => {
+    const today = todayIso()
+    KEYS.forEach(k => {
+      const q = '?company=' + k
+      Promise.all([api<any>('/ch/mails' + q), api<any>('/ch/actions' + q), api<any>('/ch/payables' + q)]).then(([m, a, p]) => {
+        const mails = apiRows<any>(m), acts = apiRows<any>(a), pays = apiRows<any>(p)
+        const openActs = acts.filter(x => !x.done)
+        const unpaid = pays.filter(x => x.status !== 'paid')
+        const gross = (x: any) => (Number(x.net) || 0) * (1 + (Number(x.vatR) || 0) / 100)
+        const empty = !mails.length && !acts.length && !pays.length
+        setData(d => ({ ...d, [k]: {
+          ok: !empty,
+          drafts: mails.filter(x => x.review_state === 'draft').length,
+          inWork: mails.filter(x => (x.review_state || 'assigned') === 'assigned').length,
+          done: mails.filter(x => x.review_state === 'done' || x.review_state === 'archived').length,
+          acts: openActs.length,
+          overdue: openActs.filter(x => x.due && x.due < today).length,
+          open: Math.round(unpaid.reduce((n, x) => n + gross(x), 0)),
+          late: Math.round(unpaid.filter(x => x.due && x.due < today).reduce((n, x) => n + gross(x), 0)),
+        } }))
+      }).catch(() => setData(d => ({ ...d, [k]: { ok: false, drafts: 0, inWork: 0, done: 0, acts: 0, overdue: 0, open: 0, late: 0 } })))
+    })
+  }, [])
+  const rows = KEYS.map(k => ({ k, d: data[k] }))
+  const sum = (f: (d: Kpi) => number) => rows.reduce((n, r) => n + (r.d?.ok ? f(r.d) : 0), 0)
+  const dash = (r: { d?: Kpi }, v: number | string) => r.d?.ok ? v : '–'
+  return <>
+    <div className={T.kpis}>
+      <div className={T.kpi}><b className={sum(d => d.drafts) ? T.tone.warn : ''}>{sum(d => d.drafts)}</b><span>post waiting for release</span></div>
+      <div className={T.kpi}><b>{sum(d => d.inWork)}</b><span>mails in work</span></div>
+      <div className={T.kpi}><b>{sum(d => d.acts)}</b><span>open action items</span></div>
+      <div className={T.kpi}><b className={sum(d => d.overdue) ? T.tone.bad : ''}>{sum(d => d.overdue)}</b><span>overdue action items</span></div>
+    </div>
+    <div className={T.card + ' mt-3'}><h3 className={T.h3}>By company<small className={T.small}>live from the backend. Click a company to open it. Amounts are incl. VAT, in each company's currency, not converted.</small></h3>
+      <div className="overflow-x-auto"><table className={T.table}><thead><tr>{['Company', 'Post to release', 'Mails in work', 'Done', 'Open action items', 'Overdue', 'Open payables', 'Overdue payables'].map((h, i) => <th key={h} className={T.th + (i ? ' ' + T.n : '')}>{h}</th>)}</tr></thead>
+        <tbody>{rows.map(r => <tr key={r.k}>
+          <td className={T.td}><button className={T.btn} onClick={() => go(r.k)}>{CO[r.k].name}</button></td>
+          <td className={T.td + ' ' + T.n}>{dash(r, r.d?.drafts ?? 0)}</td><td className={T.td + ' ' + T.n}>{dash(r, r.d?.inWork ?? 0)}</td><td className={T.td + ' ' + T.n}>{dash(r, r.d?.done ?? 0)}</td>
+          <td className={T.td + ' ' + T.n}>{dash(r, r.d?.acts ?? 0)}</td><td className={T.td + ' ' + T.n + (r.d?.overdue ? ' ' + T.tone.bad : '')}>{dash(r, r.d?.overdue ?? 0)}</td>
+          <td className={T.td + ' ' + T.n}>{dash(r, money(r.d?.open ?? 0, CO[r.k].cur))}</td><td className={T.td + ' ' + T.n + (r.d?.late ? ' ' + T.tone.bad : '')}>{dash(r, money(r.d?.late ?? 0, CO[r.k].cur))}</td></tr>)}</tbody></table></div>
+      <div className={T.muted + ' mt-2'}>A dash means the company has no live data in the backend yet.</div></div>
+  </>
+}
+
 function Group({ v, setV }: { v: string; setV: (v: string) => void }) {
+  const nav = useNavigate()
   const views: [string, string][] = [['overview', 'Dashboard'], ['liquidity', 'Liquidity planning'], ['pnl', 'Profit & Loss'], ['contracts', 'Contracts'], ['insurance', 'Insurance'], ['hr', 'HR & payroll'], ['opex', 'OPEX']]
   return <>
     <Head t="Group view" lead="All legal entities side by side. Operations run as one team, the books are kept per legal entity. Amounts stay in each entity's own currency." />
     <div className={T.seg}>{views.map(([id, l]) => <button key={id} className={T.segBtn(v === id)} onClick={() => setV(id)}>{l}</button>)}</div>
-    {v === 'overview' && <Table head={['Legal entity', 'Currency', 'Open payables', 'Employees', 'Contracts', 'Policies']} num={[2, 3, 4, 5]} rows={KEYS.map(k => [CO[k].name, CO[k].cur, money((PAY[k] || []).reduce((a, x) => a + x[2], 0), CO[k].cur), HR.find(h => h[0] === k)?.[1] ?? 0, CONTRACTS.filter(x => x[0] === k).length, INSURANCE.filter(x => x[0] === k).length])} />}
+    {v === 'overview' && <GroupKpis go={k => nav('/finance-admin/' + k + '/overview')} />}
     {v === 'liquidity' && <LiquidityView ent="all" />}
     {v === 'pnl' && <PnlView ent="all" />}
     {v === 'contracts' && <ContractsView ent="all" />}
