@@ -5308,11 +5308,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           secs = `<div class="plb-grid">${secs}</div>`;
           const _cur = STATUS_SEQUENCE.indexOf((MOCK[oIdx] || {}).status), _me = STATUS_SEQUENCE.indexOf(status);
           const _past = _cur >= 0 && _me >= 0 && _cur > _me;
-          const acts = (layout.actions || []).map(a => `
-            <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
-              <button class="sp02-advance-primary" ${_past ? 'disabled title="This status was already passed"' : ''} style="width:100%;justify-content:center;display:flex;align-items:center;gap:8px;font-size:14px;${_past ? 'opacity:.45;cursor:not-allowed' : ''}" onclick="plbAdvance(${oIdx},'${seq}','${status}')">${plbEsc(a.label||'Push to Next Gate →')}</button>
-              ${a.hint?`<div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">${plbEsc(a.hint)}</div>`:''}
-            </div>`).join('');
+          const acts = (layout.actions || []).map(a => window.plbActionHtml(a, oIdx, seq, status, _past)).join('');
           return `<div class="plb-host" data-oidx="${oIdx}" data-seq="${seq}" data-status="${status}">${secs}${acts}</div>`;
         }
         // Starting layout built from the hand-built step view (fields, tasks, advance action)
@@ -9330,12 +9326,42 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(r && r.quoteNet > 0){ const ok = r.marginPct >= 45; el.innerHTML = `<span style="font-weight:600;color:${ok ? '#22c55e' : '#ef4444'}">Margin ${Number(r.margin).toLocaleString('de-DE',{maximumFractionDigits:0})} (${r.marginPct.toFixed(1)} %)</span> · ${ok ? 'meets the 45 % rule' : 'below 45 %'}`; }
           else el.textContent = o && o.calc ? 'Saved margin ' + Number(o.calc.marginPct || 0).toFixed(1) + ' %' : 'Enter the contract value to calculate.';
         };
+        window.plbMarginOf = function(o){ const c = o && o.calc; if(c && c.quoteNet > 0 && typeof c.marginPct === 'number') return c.marginPct; return null; };
+        window.plbActionHtml = function(a, oIdx, seq, status, past){
+          const o = MOCK[oIdx] || {}; const label = a.label || 'Push to Next Gate →';
+          const wrap = inner => `<div class="plb-act" data-oidx="${oIdx}" data-seq="${plbEsc(seq)}" data-status="${plbEsc(status)}" data-label="${plbEsc(label)}" data-hint="${plbEsc(a.hint || '')}" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">${inner}</div>`;
+          const hint = a.hint ? `<div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">${plbEsc(a.hint)}</div>` : '';
+          const btn = (dis, title, extra) => `<button class="sp02-advance-primary" ${dis ? 'disabled title="' + plbEsc(title) + '"' : ''} style="width:100%;justify-content:center;display:flex;align-items:center;gap:8px;font-size:14px;${dis ? 'opacity:.45;cursor:not-allowed' : ''}" onclick="plbAdvance(${oIdx},'${seq}','${status}')">${plbEsc(label)}</button>`;
+          if(status === 'SALES_CONFIRMED' && !past){
+            const pct = window.plbMarginOf(o);
+            if(pct === null) return wrap(btn(true, 'Save the calculation first') + `<div style="margin-top:8px;font-size:11px;color:var(--fg3);text-align:center">Save the calculation first. With a margin of at least 45 % the booking can go to Coordination.</div>`);
+            if(pct < 45){
+              const names = window.smNames(o.sales || '').map(n => `<option value="${plbEsc(n)}"${n === o.sales ? ' selected' : ''}>${plbEsc(n)}</option>`).join('');
+              return wrap(`<div style="padding:12px 14px;border-radius:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35)"><div style="font-size:13px;font-weight:700;color:#fca5a5;margin-bottom:4px">Margin ${pct.toFixed(1)} % is below 45 %</div><div style="font-size:12px;color:var(--fg2);margin-bottom:10px">The booking cannot go to Coordination. It goes back to a sales rep, who takes it over as an opportunity.</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="plb-rej-${oIdx}" class="sp02-inline-input" style="min-width:200px">${names}</select><button class="sp02-advance-primary" style="background:#b91c1c" onclick="plbRejectToSales(${oIdx})">Reject booking &amp; assign to Sales</button></div></div>`);
+            }
+          }
+          return wrap(btn(past, 'This status was already passed') + hint);
+        };
+        window.plbRefreshActs = function(oIdx){
+          document.querySelectorAll('.plb-act[data-oidx="' + oIdx + '"]').forEach(el => { const d = el.dataset; const tmp = document.createElement('div'); tmp.innerHTML = window.plbActionHtml({ label: d.label, hint: d.hint }, +d.oidx, d.seq, d.status, false); const n = tmp.firstElementChild; if(n) el.replaceWith(n); });
+        };
+        window.plbRejectToSales = async function(oIdx){
+          const o = MOCK[oIdx]; if(!o || !o.id) return; const sel = document.getElementById('plb-rej-' + oIdx); const who = sel && sel.value; if(!who){ showToast('Choose a sales rep first.'); return; }
+          const u = window._currentUser || {};
+          o.sales = who; o.salesOwner = who;
+          o.approval = { status:'sales_pending', by:'Margin rule', at: new Date().toISOString(), reason:'Margin below 45 %: rejected by ' + (u.name || u.email || 'management') + ', assigned to ' + who, messages: ((o.approval || {}).messages || []) };
+          const snap = {}; Object.keys(o).forEach(k => { if(k !== 'id' && k.charAt(0) !== '_' && typeof o[k] !== 'function') snap[k] = o[k]; });
+          try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ extra: snap }) }); } catch(e){ showToast('Could not save: ' + e.message); return; }
+          try { await api('/orders/' + o.id, { method:'PATCH', body: JSON.stringify({ status:'BOOKING_RECEIVED' }) }); o.status = 'BOOKING_RECEIVED'; } catch(e){ showToast('Assigned to ' + who + ', but the status could not be reset: ' + e.message); }
+          showToast('Booking rejected and assigned to ' + who);
+          try { renderStammdaten(oIdx); } catch(e){}
+        };
         window.plbCalcSave = function(oIdx, cid){
           const o = MOCK[oIdx], r = o && o._costResult; if(!o || !r || !(r.quoteNet > 0)){ showToast('Enter the contract value first.'); return; }
           const u = window._currentUser || {};
           const calc = { manual: true, quoteNet: r.quoteNet, costTotal: r.costTotal, margin: r.margin, marginPct: r.marginPct, items: [{ name: 'Direct costs', total: r.costTotal }], meta: { courseName: o.training || '', locationType: o.location || '', days: o.days || '' }, at: new Date().toISOString(), by: u.name || u.email || 'sales' };
           window.smFieldChange(oIdx, 'calc', calc);
-          showToast('Calculation saved. Margin ' + r.marginPct.toFixed(1) + ' %'); window.plbCalcResult(oIdx, cid);
+          showToast('Calculation saved. Margin ' + r.marginPct.toFixed(1) + ' %'); window.plbCalcResult(oIdx, cid); setTimeout(() => window.plbRefreshActs(oIdx), 700);
         };
         window.orderSalesComplete = async function(oIdx){
           const o = MOCK[oIdx]; if(!o || !o.id) return;
