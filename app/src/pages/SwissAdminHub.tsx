@@ -208,6 +208,17 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
   const confirmRead = (m: Mail) => { const k = m.message_id || m.id; setRev(r => ({ ...r, [k]: { read: true, dec: r[k]?.dec || '' } })); live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/confirm-read', { method: 'POST' }); qc.invalidateQueries({ queryKey: ['ch-review', entity] }) }) }
   const archive = (m: Mail) => { const k = m.message_id || m.id; live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/archive', { method: 'POST', body: JSON.stringify({ note: '' }) }); setMails(l => l.filter(x => x.id !== m.id)); setSel(''); qc.invalidateQueries({ queryKey: ['ch-mails', entity] }) }) }
   const [assignee, setAssignee] = useState('Merve Eser')
+  // Only people in office management can be assigned: the role list from the backend, else the office manager set in the company configuration
+  const [assignees, setAssignees] = useState<string[]>(['Merve Eser'])
+  useEffect(() => {
+    if (sample) return
+    let off = false
+    api<any>('/admin/assignees').then(r => { const n = Array.isArray(r) ? r.map((x: { name: string }) => x.name).filter(Boolean) : []; if (n.length) return n; throw new Error('empty') })
+      .catch(() => api<any>('/admin/companies/' + encodeURIComponent(entity) + '/settings').then(r => String(r?.office_manager || '').split(',').map(x => x.trim()).filter(Boolean)))
+      .then(n => { if (!off && n && n.length) { setAssignees(n); setAssignee(c => (n.includes(c) ? c : n[0])) } })
+      .catch(() => { /* keep the default */ })
+    return () => { off = true }
+  }, [entity, sample])
   const drafts = mails.filter(m => m.review_state === 'draft')
   const keyOf = (m: Mail) => m.message_id || m.id
   const releaseOne = (m: Mail) => live(async () => { await api('/ch/mails/' + encodeURIComponent(keyOf(m)) + '/release', { method: 'POST', body: JSON.stringify({ assignee_name: assignee }) }); setMails(l => l.map(x => x.id === m.id ? { ...x, review_state: 'assigned', assigned_to: assignee } : x)); qc.invalidateQueries({ queryKey: ['ch-actions', entity] }) })
@@ -268,8 +279,7 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
       <div className={X.toolbar}>
         {!hideTabs && <h2>Swiss Admin Hub</h2>}
         <button className={X.btn} disabled={scanning} onClick={scan}>{scanning ? 'Reading…' : 'Scan now'}</button>
-        {!sample && drafts.length > 0 && <span className={X.row + ' ml-3'}><input className={X.inp} autoComplete="off" id="assignee-bulk" list="sah-assignees" value={assignee} onChange={e => setAssignee(e.target.value)} aria-label="Assign to"  /><button className={X.btnOn} onClick={releaseAll}>Release all {drafts.length} drafts</button></span>}
-        <datalist id="sah-assignees"><option value="Merve Eser" /><option value="Christian" /></datalist>
+        {!sample && drafts.length > 0 && <span className={X.row + ' ml-3'}><select className={X.inp} id="assignee-bulk" value={assignee} onChange={e => setAssignee(e.target.value)} aria-label="Assign to">{assignees.map(n => <option key={n} value={n}>{n}</option>)}</select><button className={X.btnOn} onClick={releaseAll}>Release all {drafts.length} drafts</button></span>}
       </div>
       {sample && <div className={X.note}>{live0 ? 'Sample data. The backend endpoints under /ch are not available yet, so changes are not saved.' : 'Sample data. No mailbox is connected for this company yet, so changes are not saved.'}</div>}
       {err && <div className="text-bad">{err}</div>}
@@ -294,7 +304,7 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
           {cur ? <>
             <h3 className={X.h3}>{cur.subject}</h3>
             {!sample && cur.review_state === 'draft' && <div className={X.review(false)}><div className="flex items-center gap-2 text-[13px]"><Chip k="warn">Draft</Chip> <b>Only you can see this mail and its action items.</b></div>
-              <div className={X.row}><input className={X.inp} autoComplete="off" id="assignee-one" list="sah-assignees" value={assignee} onChange={e => setAssignee(e.target.value)} aria-label="Assign to"  />
+              <div className={X.row}><select className={X.inp} id="assignee-one" value={assignee} onChange={e => setAssignee(e.target.value)} aria-label="Assign to">{assignees.map(n => <option key={n} value={n}>{n}</option>)}</select>
                 <button className={X.btnOn} onClick={() => releaseOne(cur)}>Release and assign</button>
                 <button className={X.btn} onClick={() => rejectOne(cur)}>Reject</button></div></div>}
             {cur.review_state && cur.review_state !== 'draft' && cur.assigned_to && <div className={X.ms}>Assigned to {cur.assigned_to}</div>}
