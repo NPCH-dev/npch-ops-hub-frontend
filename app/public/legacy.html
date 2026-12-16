@@ -5154,7 +5154,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         window.wtAdminOnly = function(){
           let vu = '', vr = ''; try { vu = localStorage.getItem('npch_view_as') || ''; vr = localStorage.getItem('npch_view_role') || ''; } catch(e){}
           if(vu || vr) return false;
-          try { return localStorage.getItem('npch_admin_mode') === '1' || document.body.classList.contains('admin-mode'); } catch(e){ return false; }
+          try { if(localStorage.getItem('npch_admin_mode') === '1' || document.body.classList.contains('admin-mode')) return true; } catch(e){}
+          return String((window._currentUser && window._currentUser.role) || '').split(',').map(r => r.trim().toLowerCase()).includes('admin');
         };
         function wtCoordHtml(oIdx){
           const id = wtOrder(oIdx); if(!id) return '';
@@ -5450,7 +5451,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(lay){
               const html = plbRender(lay, oIdx, o.seq, '_header') + gear;
               body.querySelectorAll('.plb-hdr-old').forEach(n => { n.style.display = 'none'; });
-              if(opsEl && !opsDone){ opsEl.innerHTML = `<div style="font-size:11px;color:var(--fg3);margin-bottom:6px">${stage} · current process stage</div>` + html; h.innerHTML = ''; opsDone = true; }
+              if(opsEl && !opsDone){ opsEl.innerHTML = CUST_CSS + `<div class="cu"><div class="cu-card"><div class="cu-h">${ci('chip')}Process master data <span class="cu-count">${stage}</span><span class="cu-sp"></span><span style="font-weight:400;color:var(--fg3)">current process stage</span></div>` + html + `</div></div>`; h.innerHTML = ''; opsDone = true; }
               else h.innerHTML = opsEl ? '' : html;
             } else {
               if(opsEl && !opsDone){ opsEl.innerHTML = `<div style="color:var(--fg3);font-size:12px;padding:8px 0">No operations data configured for ${stage} yet.</div>` + gear; opsDone = true; }
@@ -9322,24 +9323,28 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ${(()=>{ const bc=o.bookingContact||{}; const ph=bc.phone||o.enqPhone||o.contactPhone||''; return ph ? f('Contact Phone', ph, 'tel:'+ph.replace(/[^+\d]/g,'')) : f('Contact Phone','—'); })()}
             ${o.xeroLink    ? f('Xero Customer',  '🔗 Open', o.xeroLink)    : f('Xero Customer',  '—')}
           </div>`;
-          const ordHtml = `<div class="od-sm-grid">
-            ${fe('Trainer', o.trainer||'—', 'trainer')}
+          const ordCard = (ic, title, items) => `<div class="cu-card"><div class="cu-h">${ci(ic)}${title}</div><div class="od-sm-grid">${items}</div></div>`;
+          const ordHtml = CUST_CSS + `<div class="cu">`
+            + ordCard('list', 'Order', `
             ${(window.wtAdminOnly && window.wtAdminOnly()) ? `<div class="od-sm-field"><div class="od-sm-label">Sales Owner</div><div class="od-sm-value">${window.smPickHtml(oIdx,'sales',o.sales)}</div></div><div class="od-sm-field"><div class="od-sm-label">Coordinator (Delivery Owner)</div><div class="od-sm-value">${window.smPickHtml(oIdx,'coordinator',o.coordinator)}</div></div>` : f('Sales Owner', o.sales) + f('Coordinator (Delivery Owner)', o.coordinator)}
             ${fe('Order Date', o.orderDate, 'orderDate', 'date')}
-            ${reqDateField}
-            ${fe('Confirmed Del.', o.confirmedDelivery||'—', 'confirmedDelivery', 'date')}
             ${fe('Value ('+currency+')', o.amountNum ? currency+' '+fmtAmt(o.amountNum) : '—', 'amountNum', 'number')}
-            ${fe('Participants', o.participants, 'participants', 'number')}
-            ${fe('Max Participants', o.maxParticipants||'—', 'maxParticipants', 'number')}
-            ${f('Add. Participant Price', o.addPaxPrice ? currency+' '+fmtAmt(o.addPaxPrice) : '—')}
             ${fe('Payment Terms', o.paymentTerms, 'paymentTerms')}
             ${fe('Payment Status', o.paymentStatus||'—', 'paymentStatus')}
-            ${f('Prepayment', o.prepayment ? '✅ Yes' : 'No')}
+            ${f('Prepayment', o.prepayment ? '✅ Yes' : 'No')}`)
+            + ordCard('cal', 'Training', `
+            ${fe('Trainer', o.trainer||'—', 'trainer')}
+            ${reqDateField}
+            ${fe('Confirmed Del.', o.confirmedDelivery||'—', 'confirmedDelivery', 'date')}
+            ${fe('Participants', o.participants, 'participants', 'number')}
+            ${fe('Max Participants', o.maxParticipants||'—', 'maxParticipants', 'number')}
+            ${f('Add. Participant Price', o.addPaxPrice ? currency+' '+fmtAmt(o.addPaxPrice) : '—')}`)
+            + ordCard('arrow', 'Links and references', `
             ${o.offerLink   ? f('Offer / Quote',   '🔗 Open', o.offerLink)   : f('Offer / Quote',  '—')}
             ${o.bookingLink ? f('HubSpot Booking', '🔗 Open', o.bookingLink) : f('HubSpot Booking','—')}
             ${o.enquiryLink ? f('Enquiry',         '🔗 Open', o.enquiryLink) : f('Enquiry',        '—')}
-            ${o.link        ? f('NP Backend',      '🔗 Open', o.link)        : f('NP Backend',     '—')}
-          </div>`;
+            ${o.link        ? f('NP Backend',      '🔗 Open', o.link)        : f('NP Backend',     '—')}`)
+            + `</div>`;
           el.innerHTML = smApprovalBanner(oIdx, o) + smTabsHtml(custHtml, ordHtml + smOfferHtml(oIdx, o), oIdx) + plbZoneGear('zone'); smApplyTab();
           try { window.plbApplyStageHeaders && window.plbApplyStageHeaders(oIdx); } catch(e){}
         }
@@ -9672,14 +9677,14 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const sj = o.subject || {};
           const code = sj.courseCode || (o.calc && o.calc.meta && o.calc.meta.courseCode) || '';
           const url = code ? 'https://www.nobleprog.de/cc/' + encodeURIComponent(code) : '';
-          const head = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:12px">
+          const head = `<div class="cu-card"><div class="cu-h">${ci('list')}Course</div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px">
             <span class="od-sm-label" style="margin:0">Course code</span>
-            <input class="od-sm-date-inp" style="width:200px" value="${escHtml(code)}" placeholder="e.g. n8nbizagents" onchange="subjSet(${oIdx},'courseCode',this.value)">
+            <input class="cu-in" style="width:220px" value="${escHtml(code)}" placeholder="e.g. n8nbizagents" onchange="subjSet(${oIdx},'courseCode',this.value)">
             ${url ? `<a class="od-sm-link" href="${url}" target="_blank" rel="noopener">Open course on website</a>` : '<span style="color:var(--fg3)">The code is filled by the calculation import.</span>'}
-          </div>`;
-          const boxes = SUBJ_FIELDS.map(f => `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${f[1]}</div>
-            <textarea class="od-sm-date-inp" style="width:100%;min-height:62px;resize:vertical;font-family:inherit" placeholder="${escHtml(f[2])}" onchange="subjSet(${oIdx},'${f[0]}',this.value)">${escHtml(sj[f[0]] || '')}</textarea></div>`).join('');
-          return head + `<div class="od-sm-grid">${boxes}</div>`;
+          </div></div>`;
+          const boxes = SUBJ_FIELDS.map(f => `<div class="cu-card"><div class="cu-h">${ci('arrow')}${f[1]}</div>
+            <textarea class="cu-in" style="width:100%;box-sizing:border-box;min-height:70px;resize:vertical;font-family:inherit" placeholder="${escHtml(f[2])}" onchange="subjSet(${oIdx},'${f[0]}',this.value)">${escHtml(sj[f[0]] || '')}</textarea></div>`).join('');
+          return CUST_CSS + `<div class="cu">${head}${boxes}</div>`;
         }
         window.subjSet = function(oIdx, key, val){
           const o = MOCK[oIdx]; if(!o) return;
