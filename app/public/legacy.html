@@ -19353,8 +19353,8 @@ async function loadApprovals() {
     try { const ol = await api('/orders?limit=200'); allOrders = ol || []; cands = (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived); } catch {}
     let bkLinks = {}; try { const bi = await api('/booking-imports?limit=200'); (Array.isArray(bi) ? bi : (bi.items || [])).forEach(b => { if (b.backend_link) { if (b.booking_ref) bkLinks[b.booking_ref] = b.backend_link; if (b.message_id) bkLinks[b.message_id] = b.backend_link; } }); } catch {}
     const nIcon = '<svg width="14" height="14" viewBox="0 0 64 64" style="vertical-align:-2px;margin-right:4px"><text x="32" y="52" text-anchor="middle" font-size="60" font-style="italic" font-weight="700" font-family="Arial,sans-serif" fill="#1f6fd0">N</text></svg>';
-    let coordList = '';
-    if (cands.length) { try { const us = await api('/users'); const arr = Array.isArray(us) ? us : (us.items || us.users || []); coordList = '<datalist id="ap-coords">' + arr.map(u => `<option value="${escHtml(u.full_name || u.name || u.email || '')}"></option>`).join('') + '</datalist>'; } catch {} }
+    let coordNames = []; if (cands.length) coordNames = await window.apCoordNames();
+    const coordList = '';
     const candHtml = coordList + cands.map(r => {
       const x = r.extra, ap = x.approval || {}, msgs = ap.messages || [];
       const fld = (label, key, val, type) => `<div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">${label}</label><input id="ap-${key}-${r.id}" type="${type || 'text'}" value="${escHtml(val == null ? '' : val)}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px"></div>`;
@@ -19400,7 +19400,7 @@ async function loadApprovals() {
                 <option value="down"${model==='down'?' selected':''}>Down payment (partial)</option></select></div>
             ${fld('Down payment (%)', 'down', x.downPaymentPct, 'number')}
             ${fld('Sales owner', 'sales', x.sales)}
-            <div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">Coordinator <span style="color:#ef4444">*</span></label><input id="ap-coord-${r.id}" list="ap-coords" autocomplete="off" placeholder="Who coordinates this order?" value="${escHtml(x.coordinator || (/bundesheer/i.test(r.customer_name || '') ? 'Sarah' : ''))}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px"></div>
+            <div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">Coordinator <span style="color:#ef4444">*</span></label><select id="ap-coord-${r.id}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px"><option value="">— choose coordinator (Coordination) —</option>${coordNames.map(n => `<option value="${escHtml(n)}"${n === (x.coordinator || '') ? ' selected' : ''}>${escHtml(n)}</option>`).join('')}</select></div>
           </div>
           <div style="margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="apSaveFields('${r.id}')">💾 Save changes</button></div>
           <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
@@ -19475,9 +19475,15 @@ window.apSend = async function(id) {
     loadApprovals();
   } catch (e) { showToast('Error: ' + e.message); }
 };
+window.apCoordNames = async function(){
+  let all = []; try { const r = await api('/users'); all = (Array.isArray(r) ? r : (r.items || r.users || [])).filter(u => u.is_active !== false); } catch(e){}
+  const nm = u => u.full_name || u.name || u.email;
+  let co = all.filter(u => (u.roles || []).some(r => String(r.name || r).toLowerCase() === 'coordination')).map(nm).filter(Boolean);
+  if(!co.length) co = all.map(nm).filter(Boolean);
+  return co.length ? co : ['Sarah Lewin'];
+};
 window.apChooseCoordinator = async function(id){
-  let names = []; try { const r = await api('/users'); const arr = Array.isArray(r) ? r : (r.items || r.users || []); names = arr.filter(u => u.is_active !== false).map(u => u.full_name || u.name || u.email).filter(Boolean); } catch(e){}
-  if(!names.length) names = ['Sarah','Merve','Christian Hanke','Daniel Kablaoui'];
+  const names = await window.apCoordNames();
   let o = {}; try { o = await apGetOrder(id) || {}; } catch(e){}
   const old = document.getElementById('ap-coord-modal'); if(old) old.remove();
   const m = document.createElement('div'); m.id = 'ap-coord-modal';
