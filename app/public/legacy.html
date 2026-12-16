@@ -5230,7 +5230,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           let txt = '', url = '';
           const rt = t.result_type;
           if(rt === 'email') txt = [g('to') && ('To: ' + g('to')), g('subject') && ('Subject: ' + g('subject'))].filter(Boolean).join(' · ');
-          else if(rt === 'document'){ url = g('drive_url') || ''; txt = url ? '' : (g('result') || ''); }
+          else if(rt === 'document'){ if(t.result_url && String(t.result_url).indexOf('field-file:') === 0){ url = t.result_url; txt = t.result_text || ''; } else { url = g('drive_url') || ''; txt = url ? '' : (g('result') || ''); } }
           else if(rt === 'event') txt = [g('participants'), g('when')].filter(Boolean).join(' · ');
           else if(rt === 'inform') txt = [g('person') && ('Informed: ' + g('person')), g('message')].filter(Boolean).join(' · ');
           else if(rt === 'approval') txt = g('decision') === 'yes' ? 'Approved' : g('decision') === 'no' ? 'Rejected' : '';
@@ -5274,6 +5274,36 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(vu || vr) return false;
           const r = String((window._currentUser && window._currentUser.role) || '').toLowerCase(); return r === 'management' || r === 'admin';
         };
+        window.wtUpload = function(taskId, oIdx){
+          const o = MOCK[oIdx]; if(!o || !o.id) return;
+          const inp = document.createElement('input'); inp.type = 'file';
+          inp.onchange = async () => {
+            const file = inp.files && inp.files[0]; if(!file) return;
+            if(file.size > 25*1024*1024){ showToast('File is larger than 25 MB'); return; }
+            const t = (wtState(o.id).tasks.find(x => x.id === taskId)) || {};
+            const fd = new FormData(); fd.append('file', file); fd.append('field_key', 'task_' + (t.template_key || taskId));
+            try {
+              const r = await api('/orders/' + encodeURIComponent(o.id) + '/field-files', { method:'POST', body: fd });
+              try { o.files = (o.files || []).concat([{ id: r.id, name: r.filename || file.name, size: file.size }]); smFieldChange(oIdx, 'files', o.files); } catch(_){}
+              await wtPatch(taskId, { result_text: r.filename || file.name, result_url: 'field-file:' + r.id }, oIdx);
+              showToast('File attached: ' + (r.filename || file.name), 'success');
+            } catch(e){ showToast('Upload failed: ' + ((e && e.message) || e)); }
+          };
+          inp.click();
+        };
+        window.wtDownload = async function(oIdx, fid, name){
+          const o = MOCK[oIdx]; if(!o || !o.id) return;
+          try {
+            const res = await api('/orders/' + encodeURIComponent(o.id) + '/field-files/' + encodeURIComponent(fid), { raw:true });
+            const b = await res.blob(); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = name || 'document'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+          } catch(e){ showToast('Download failed: ' + ((e && e.message) || e)); }
+        };
+        function wtFileHtml(t, oIdx){
+          const u = String(t.result_url || '');
+          if(u.indexOf('field-file:') !== 0) return '';
+          const fid = u.slice(11), nm = t.result_text || 'document';
+          return `<a href="#" style="color:var(--accent,#60a5fa)" onclick="event.preventDefault();wtDownload(${oIdx},'${fid}','${String(nm).replace(/'/g,"\\'")}')">📎 ${plbEsc(nm)}</a>`;
+        }
         function wtCoordHtml(oIdx){
           const id = wtOrder(oIdx); if(!id) return '';
           const st = wtState(id);
@@ -5296,7 +5326,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ${fld('Assignee', `<input ${inp} style="width:170px;height:30px;box-sizing:border-box" value="${plbEsc(t.assignee_name || '')}" ${done ? 'disabled' : ''} onchange="wtPatch('${t.id}',{assignee_name:this.value},${oIdx})">`)}
             ${fld('Due date', `<input type="date" ${inp} style="width:150px;height:30px;box-sizing:border-box" value="${due}" ${(done || blocked) ? 'disabled' : ''} onchange="wtPatch('${t.id}',{due_date:this.value},${oIdx})">`)}
             <span style="flex:1"></span>
-            ${done ? `<span style="color:var(--fg3);height:30px;display:inline-flex;align-items:center">${plbEsc(t.result_url ? 'Result: ' + t.result_url : (t.result_text || ''))}</span>` : `<button class="btn btn-primary btn-sm" style="height:30px" ${blocked ? 'disabled' : ''} onclick="wtDone('${t.id}','${q(seq)}','${q(status)}','${q(b.key)}',${oIdx})">Complete task</button>`}</div>`;
+            ${(t.result_type === 'document' && !blocked) ? `<span style="height:30px;display:inline-flex;align-items:center;gap:8px">${wtFileHtml(t, oIdx)}${done ? '' : `<button class="btn btn-sm" style="height:30px" onclick="wtUpload('${t.id}',${oIdx})">${t.result_url && String(t.result_url).indexOf('field-file:') === 0 ? 'Replace file' : 'Upload file'}</button>`}</span>` : ''}
+            ${done ? `<span style="color:var(--fg3);height:30px;display:inline-flex;align-items:center">${String(t.result_url || '').indexOf('field-file:') === 0 ? '' : plbEsc(t.result_url ? 'Result: ' + t.result_url : (t.result_text || ''))}</span>` : `<button class="btn btn-primary btn-sm" style="height:30px" ${blocked ? 'disabled' : ''} onclick="wtDone('${t.id}','${q(seq)}','${q(status)}','${q(b.key)}',${oIdx})">Complete task</button>`}</div>`;
         }
         // Open order tasks for Today and Cockpit
         // First name of whoever is being looked at: the "View as" person, otherwise the logged-in user
@@ -20230,7 +20261,7 @@ async function loadApprovals() {
         ${contentTxt ? `<div style="margin-top:10px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Content</div><div style="font-size:12px;margin-top:2px;white-space:pre-wrap">${escHtml(String(contentTxt).slice(0, 600))}</div></div>` : ''}
         <div style="margin-top:10px">${window.discoveryHtml ? window.discoveryHtml(x) : ''}</div>
         <div style="margin-top:10px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Delivery summary</div><div style="font-size:12px;margin-top:2px;color:var(--fg2)">${escHtml(deliverySummary)}</div></div>
-        <div style="margin-top:6px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Calculation and margin</div>${window.calcSummaryHtml ? window.calcSummaryHtml(x.calc) : ''}</div>
+        <div style="margin-top:6px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Calculation and margin</div>${window.calcSummaryHtml ? window.calcSummaryHtml(x.calc && !((x.calc.meta || {}).taxRate) ? Object.assign({}, x.calc, { meta: Object.assign({}, x.calc.meta || {}, { taxRate: x.taxRate || (x.region === 'CH' ? 8.1 : 19) }) }) : x.calc) : ''}</div>
         <div style="margin-top:10px;font-size:12px;color:var(--fg2)">${prev.length ? 'Existing customer: ' + prev.length + ' earlier order' + (prev.length > 1 ? 's' : '') + ' (latest: ' + escHtml(String(prev[0].training_title || '—')) + ')' : 'New customer: no earlier orders in the system'}</div>
       </div>`;
       return `
