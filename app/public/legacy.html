@@ -5458,7 +5458,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                   if(ttl && row){ const cnt = row.querySelector('.cu-count'); const sp = document.createElement('span'); sp.style.cssText = 'margin-left:8px;font-weight:600'; sp.textContent = '· ' + ttl.textContent.trim(); row.insertBefore(sp, cnt); ttl.remove(); }
                   opsEl.querySelectorAll('.plb-card').forEach(c => { c.style.border = 'none'; c.style.background = 'transparent'; c.style.padding = '0'; });
                   if(!(window.wtAdminOnly && window.wtAdminOnly())){
-                    opsEl.querySelectorAll('input,select,textarea').forEach(e => { e.disabled = true; });
+                    opsEl.querySelectorAll('input,select,textarea').forEach(e => {
+                      e.disabled = true; e.readOnly = true; e.tabIndex = -1;
+                      if(e.tagName === 'INPUT' && e.type === 'date' && !e.value){ try { e.type = 'text'; e.value = '—'; } catch(_){} }
+                      e.style.cssText += ';background:transparent!important;border-color:transparent!important;box-shadow:none!important;opacity:1;color:var(--fg)!important;-webkit-text-fill-color:var(--fg);cursor:default;appearance:none;-webkit-appearance:none;padding-left:0';
+                    });
                     opsEl.querySelectorAll('.plb-chip').forEach(e => { e.style.pointerEvents = 'none'; });
                     const note = document.createElement('div'); note.style.cssText = 'font-size:11px;color:var(--fg3);margin-top:6px'; note.textContent = 'Filled from the process steps. Only the admin can edit these fields.'; opsEl.querySelector('.cu').appendChild(note);
                   }
