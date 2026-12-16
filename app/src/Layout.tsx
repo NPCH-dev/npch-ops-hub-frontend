@@ -60,7 +60,7 @@ export default function Layout() {
   return (
     <div>
       <Header
-        greeting={'Hello, ' + (user?.full_name || '').split(' ')[0]} isAdmin={isAdmin} adminOn={adminOn} initials={initials} name={user?.full_name || ''} email={user?.email || ''}
+        greeting={'Hello, ' + (getViewAs().user ? getViewAs().user.split(/[\s@]/)[0] : (user?.full_name || '').split(' ')[0])} isAdmin={isAdmin} adminOn={adminOn} initials={initials} name={user?.full_name || ''} email={user?.email || ''}
         onMenu={() => (isDesktop() ? setCollapsed(v => !v) : setMobileOpen(v => !v))}
         onAdmin={() => setAdminOn(v => { localStorage.setItem('npch_admin_mode', v ? '0' : '1'); return !v })}
         onTheme={() => { const n = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', n); localStorage.setItem('npch-theme', n) }}

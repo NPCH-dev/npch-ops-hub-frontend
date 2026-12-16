@@ -5181,6 +5181,13 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ${done ? `<span style="color:var(--fg3);height:30px;display:inline-flex;align-items:center">${plbEsc(t.result_url ? 'Result: ' + t.result_url : (t.result_text || ''))}</span>` : `<button class="btn btn-primary btn-sm" style="height:30px" ${blocked ? 'disabled' : ''} onclick="wtDone('${t.id}','${q(seq)}','${q(status)}','${q(b.key)}',${oIdx})">Complete task</button>`}</div>`;
         }
         // Open order tasks for Today and Cockpit
+        // First name of whoever is being looked at: the "View as" person, otherwise the logged-in user
+        window.effFirstName = function(){
+          let n = ''; try { n = (localStorage.getItem('npch_view_as') || '').trim(); } catch(e){}
+          if(!n){ try { const u = JSON.parse(localStorage.getItem('npch_user') || '{}'); n = (window._currentUser && (window._currentUser.full_name || window._currentUser.email)) || u.full_name || u.username || ''; } catch(e){} }
+          n = String(n).split('@')[0].trim(); const f = n.split(/[\s._-]+/)[0] || '';
+          return f ? f.charAt(0).toUpperCase() + f.slice(1) : '';
+        };
         window.wtMeName = function(){
           let n = ''; try { n = (localStorage.getItem('npch_view_as') || '').trim(); if(!n){ const u = JSON.parse(localStorage.getItem('npch_user') || '{}'); n = (u.full_name || u.username || '').trim(); } } catch(e){}
           return n.toLowerCase();
@@ -14631,7 +14638,7 @@ async function loadUser() {
     if (hdrAv) hdrAv.textContent = initials;
 
     // Topbar greeting
-    const firstName = (user.full_name || user.email || '').split(' ')[0];
+    const firstName = (window.effFirstName && window.effFirstName()) || (user.full_name || user.email || '').split(' ')[0];
     const hdrGreet = document.getElementById('hdr-greeting');
     if (hdrGreet && firstName) {
       const h = new Date().getHours();
@@ -14769,7 +14776,7 @@ async function loadDashboard() {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const dateStr = now.toLocaleDateString('en-DE', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
   const userEl = document.getElementById('user-name');
-  const firstName = (userEl?.textContent || 'there').split(' ')[0];
+  const firstName = (window.effFirstName && window.effFirstName()) || (userEl?.textContent || 'there').split(' ')[0];
   const greetEl = document.getElementById('mb-greeting');
   if (greetEl) greetEl.textContent = `${greeting}, ${firstName} — ${dateStr}`;
 
@@ -16636,8 +16643,8 @@ function loadCockpit() {
   const h = new Date().getHours();
   const greeting = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const greetEl = document.getElementById('cockpit-greeting');
-  const userName = (() => { try { const u = JSON.parse(localStorage.getItem('npch_user')||'{}'); return u.full_name || u.username || ''; } catch { return ''; } })();
-  if (greetEl) greetEl.textContent = greeting + (userName ? ', ' + userName.split(' ')[0] : '') + ' 👋';
+  const userName = window.effFirstName ? window.effFirstName() : '';
+  if (greetEl) greetEl.textContent = greeting + (userName ? ', ' + userName : '') + ' 👋';
   const dateEl = document.getElementById('cockpit-date');
   if (dateEl) dateEl.textContent = new Date().toLocaleDateString('en-DE', {weekday:'long',day:'numeric',month:'long',year:'numeric'});
 
