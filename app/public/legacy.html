@@ -10389,7 +10389,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const n = _pendingDeleteIdxs.length;
           document.getElementById('confirm-title-text').textContent = `Delete ${n} Order${n>1?'s':''}`;
           document.getElementById('confirm-msg-text').textContent   =
-            `Are you sure you want to permanently delete ${n} selected order${n>1?'s':''}? This action cannot be undone.`;
+            `Remove ${n} selected order${n>1?'s':''} from the orderbook? They are archived, not erased: admins can still see them under Show archived.`;
           document.getElementById('confirm-dialog').classList.add('open');
         };
 
