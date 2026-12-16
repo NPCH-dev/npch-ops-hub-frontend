@@ -5451,7 +5451,19 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(lay){
               const html = plbRender(lay, oIdx, o.seq, '_header') + gear;
               body.querySelectorAll('.plb-hdr-old').forEach(n => { n.style.display = 'none'; });
-              if(opsEl && !opsDone){ opsEl.innerHTML = CUST_CSS + PLB_CARD_CSS + `<div class="cu"><div class="cu-h" style="margin:0">${ci('chip')}${stage}<span class="cu-count">current process stage</span></div>` + html + `</div>`; h.innerHTML = ''; opsDone = true; }
+              if(opsEl && !opsDone){ opsEl.innerHTML = CUST_CSS + PLB_CARD_CSS + `<div class="cu"><div class="cu-h" style="margin:0">${ci('chip')}${stage}<span class="cu-count">current process stage</span></div>` + html + `</div>`; h.innerHTML = ''; opsDone = true;
+                // The section title moves into the stage header row, the fields are read-only unless the admin mode is on
+                try {
+                  const ttl = opsEl.querySelector('.plb-form-title'), row = opsEl.querySelector('.cu-h');
+                  if(ttl && row){ const cnt = row.querySelector('.cu-count'); const sp = document.createElement('span'); sp.style.cssText = 'margin-left:8px;font-weight:600'; sp.textContent = '· ' + ttl.textContent.trim(); row.insertBefore(sp, cnt); ttl.remove(); }
+                  opsEl.querySelectorAll('.plb-card').forEach(c => { c.style.border = 'none'; c.style.background = 'transparent'; c.style.padding = '0'; });
+                  if(!(window.wtAdminOnly && window.wtAdminOnly())){
+                    opsEl.querySelectorAll('input,select,textarea').forEach(e => { e.disabled = true; });
+                    opsEl.querySelectorAll('.plb-chip').forEach(e => { e.style.pointerEvents = 'none'; });
+                    const note = document.createElement('div'); note.style.cssText = 'font-size:11px;color:var(--fg3);margin-top:6px'; note.textContent = 'Filled from the process steps. Only the admin can edit these fields.'; opsEl.querySelector('.cu').appendChild(note);
+                  }
+                } catch(_){}
+              }
               else h.innerHTML = opsEl ? '' : html;
             } else {
               if(opsEl && !opsDone){ opsEl.innerHTML = `<div style="color:var(--fg3);font-size:12px;padding:8px 0">No operations data configured for ${stage} yet.</div>` + gear; opsDone = true; }
