@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './lib/api'
+import { useAuth } from './auth'
 import { getViewAs, isViewing, setViewAs } from './lib/viewAs'
 
 type Opt = { name: string; roles?: string[] }
@@ -9,6 +10,7 @@ const ROLES = ['office_management', 'finance', 'hr', 'sales', 'coordination', 'r
 export default function ViewAsSelect() {
   const [users, setUsers] = useState<Opt[]>([])
   const cur = getViewAs()
+  const { user: me } = useAuth()
   useEffect(() => {
     api<any>('/admin/view-as-options').then(r => {
       if (!Array.isArray(r)) return
@@ -17,7 +19,8 @@ export default function ViewAsSelect() {
   }, [])
   const value = cur.user ? 'u:' + cur.user : cur.role ? 'r:' + cur.role : ''
   const pick = (v: string) => {
-    if (v.startsWith('u:')) { const n = v.slice(2); setViewAs({ user: n, roles: users.find(u => u.name === n)?.roles || [] }) }
+    if (v.startsWith('u:') && v.slice(2) === (me?.full_name || '')) setViewAs({})
+    else if (v.startsWith('u:')) { const n = v.slice(2); setViewAs({ user: n, roles: users.find(u => u.name === n)?.roles || [] }) }
     else if (v.startsWith('r:')) setViewAs({ role: v.slice(2), roles: [v.slice(2)] })
     else setViewAs({})
     location.reload()
@@ -32,7 +35,7 @@ export default function ViewAsSelect() {
         <optgroup label="Roles">{ROLES.map(r => <option key={r} value={'r:' + r}>{r}</option>)}</optgroup>
         <optgroup label="Users">
           {cur.user && !users.some(u => u.name === cur.user) && <option value={'u:' + cur.user}>{cur.user}</option>}
-          {users.map(u => <option key={u.name} value={'u:' + u.name}>{u.name}{u.roles && u.roles.length ? ' (' + u.roles.join(', ') + ')' : ''}</option>)}
+          {users.filter(u => u.name !== (me?.full_name || '')).map(u => <option key={u.name} value={'u:' + u.name}>{u.name}{u.roles && u.roles.length ? ' (' + u.roles.join(', ') + ')' : ''}</option>)}
         </optgroup>
       </select>
     </label>

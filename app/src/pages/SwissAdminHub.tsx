@@ -228,7 +228,7 @@ export default function SwissAdminHub({ entity = 'switzerland', currency = 'CHF'
   const decide = (m: Mail, d: 'accepted' | 'none') => { const k = m.message_id || m.id; setRev(r => ({ ...r, [k]: { read: true, dec: d } })); live(async () => { await api('/ch/mails/' + encodeURIComponent(k) + '/decide-actions', { method: 'POST', body: JSON.stringify({ decision: d }) }); qc.invalidateQueries({ queryKey: ['ch-review', entity] }); qc.invalidateQueries({ queryKey: ['ch-actions', entity] }) }) }
 
   useEffect(() => { if (mailsQ.data) { setMails(mailsQ.data.data); setSel(s => s || mailsQ.data!.data[0]?.id || '') } }, [mailsQ.data])
-  useEffect(() => { if (actsQ.data) setActs(actsQ.data.data) }, [actsQ.data])
+  useEffect(() => { if (actsQ.data) setActs(viewAs ? actsQ.data.data.filter(a => a.owner === viewAs) : actsQ.data.data) }, [actsQ.data, viewAs])
   useEffect(() => { if (payQ.data) setPays(payQ.data.data) }, [payQ.data])
 
   const live = async (fn: () => Promise<unknown>) => { if (sample) return; try { await fn(); setErr('') } catch (e) { setErr((e as Error).message); qc.invalidateQueries() } }

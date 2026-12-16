@@ -72,7 +72,12 @@ export default function Layout() {
         {!collapsed && <div className={handle} onPointerDown={e => startDrag(e, 'sidebar')} />}
         <main id="main" className="min-w-0 flex-1 overflow-y-auto has-[iframe]:overflow-hidden">
           <div id="content" className="p-3 pb-8 md:px-4 lg:px-6 lg:pb-12 lg:pt-7 has-[iframe]:h-full has-[iframe]:max-w-none has-[iframe]:!p-0">
-            <Outlet />
+            {onlyPages && page && !onlyPages.includes(page) ? (
+              <div className="mx-auto mt-16 max-w-md rounded-lg border border-line bg-surface p-6 text-center">
+                <div className="text-base font-semibold">No access</div>
+                <p className="mt-2 text-sm text-fg3">This page is locked for the selected user or role. Switch View as back to Me to see it.</p>
+              </div>
+            ) : <Outlet />}
           </div>
         </main>
         {ai && <div className={handle.replace('md:block', 'lg:block')} onPointerDown={e => startDrag(e, 'ai')} />}
