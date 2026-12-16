@@ -5069,6 +5069,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const fmt = b.format || 'text';
             let out;
             if(fmt === 'date_input') return `<div class="od-sm-field"><div class="od-sm-label">${plbEsc(b.label)}</div><div class="od-sm-value"><input type="date" class="od-sm-date-inp" value="${plbEsc(raw||'')}" onchange="smFieldChange(${oIdx},'${q(src[0])}',this.value)"></div></div>`;
+            if(fmt === 'cards' && b.editable){
+              const curB = (typeof o[src[0]] === 'boolean') ? String(o[src[0]]) : String(raw == null ? '' : raw);
+              const cid = 'plb-cards-' + Math.random().toString(36).slice(2,7);
+              return `<div class="od-sm-field" style="grid-column:1/-1"><div class="od-sm-label">${plbEsc(b.label)}</div><div id="${cid}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:6px">${(b.options || []).map(op => { const on = String(op.value) === curB; return `<button type="button" data-v="${plbEsc(op.value)}" onclick="(function(el){var w=document.getElementById('${cid}');w.querySelectorAll('button').forEach(function(x){x.style.borderColor='var(--border)';x.style.background='var(--bg2)'});el.style.borderColor='var(--accent)';el.style.background='var(--accent-bg,rgba(59,130,246,.12))';var v=el.getAttribute('data-v');smFieldChange(${oIdx},'${q(src[0])}',v==='true'?true:v==='false'?false:v)})(this)" style="text-align:left;cursor:pointer;padding:14px 14px 12px;border-radius:12px;border:2px solid ${on ? 'var(--accent)' : 'var(--border)'};background:${on ? 'var(--accent-bg,rgba(59,130,246,.12))' : 'var(--bg2)'};color:var(--fg);font:inherit"><div style="font-size:28px;line-height:1;margin-bottom:8px">${op.icon || ''}</div><div style="font-size:13px;font-weight:700">${plbEsc(op.label)}</div>${op.desc ? `<div style="font-size:11px;color:var(--fg3);margin-top:3px">${plbEsc(op.desc)}</div>` : ''}</button>`; }).join('')}</div></div>`;
+            }
             if(fmt === 'select' && b.editable){
               const cur = (raw === true) ? 'true' : (raw === false ? 'false' : String(raw == null ? '' : raw));
               const curB = (typeof (o[src[0]]) === 'boolean') ? String(o[src[0]]) : cur;
