@@ -245,9 +245,37 @@ function loadTasks(k: string): Task[] { try { const r = localStorage.getItem(TKE
 const B2F: Record<string, Task['status']> = { draft: 'draft', open: 'assigned', assigned: 'assigned', in_progress: 'active', active: 'active', done: 'done' }
 // legacy backend values until the backend status model (draft/assigned/active/done) is deployed; it accepts both
 const F2B: Record<Task['status'], string> = { draft: 'draft', assigned: 'open', active: 'in_progress', done: 'done' }
+function TaskCalendar({ tasks }: { tasks: Task[] }) {
+  const [m, setM] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
+  const first = new Date(m.getFullYear(), m.getMonth(), 1)
+  const offset = (first.getDay() + 6) % 7
+  const days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate()
+  const cells: (number | null)[] = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)]
+  while (cells.length % 7) cells.push(null)
+  const iso = (d: number) => m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0')
+  const today = todayIso()
+  const noDue = tasks.filter(x => !x.due && x.status !== 'done')
+  const tone = (x: Task) => x.status === 'done' ? 'bg-emerald-500/15 text-emerald-300 line-through' : x.due < today ? 'bg-red-500/20 text-red-300' : x.status === 'active' ? 'bg-sky-500/20 text-sky-200' : 'bg-amber-500/15 text-amber-200'
+  return <div>
+    <div className="flex items-center gap-2 mb-2">
+      <button className={T.btn} aria-label="Previous month" onClick={() => setM(new Date(m.getFullYear(), m.getMonth() - 1, 1))}>←</button>
+      <b className="min-w-[150px] text-center">{m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b>
+      <button className={T.btn} aria-label="Next month" onClick={() => setM(new Date(m.getFullYear(), m.getMonth() + 1, 1))}>→</button>
+      <button className={T.btn} onClick={() => { const d = new Date(); setM(new Date(d.getFullYear(), d.getMonth(), 1)) }}>Today</button></div>
+    <div className="overflow-x-auto"><div className="grid min-w-[700px] grid-cols-7 gap-px bg-f-line border border-f-line rounded-lg overflow-hidden">
+      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => <div key={w} className="bg-f-bg p-1.5 text-xs font-semibold text-f-muted">{w}</div>)}
+      {cells.map((d, i) => <div key={i} className={'bg-f-surface min-h-[92px] p-1.5 min-w-0 ' + (d && iso(d) === today ? 'ring-1 ring-inset ring-sky-400' : '')}>
+        {d && <div className="text-xs text-f-muted mb-1">{d}</div>}
+        {d && tasks.filter(x => x.due === iso(d)).map(x => <div key={x.id} title={x.t + ' · ' + x.owner} className={'mb-1 rounded px-1.5 py-0.5 text-xs break-words ' + tone(x)}>{x.t}</div>)}
+      </div>)}
+    </div></div>
+    {noDue.length > 0 && <div className={T.muted + ' mt-2'}>No due date: {noDue.map(x => x.t).join(' · ')}</div>}
+  </div>
+}
+
 function TasksView({ k, viewAs = '' }: { k: string; viewAs?: string }) {
   const post = postFor(k); const [tasks, setTasks] = useState<Task[]>(() => loadTasks(k))
-  const [live, setLive] = useState(false); const [note, setNote] = useState('')
+  const [live, setLive] = useState(false); const [note, setNote] = useState(''); const [vw, setVw] = useState<'board' | 'calendar'>('board')
   const OKEY = 'npch_task_order_' + k
   const [order, setOrder] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(OKEY) || '[]') } catch { return [] } })
   const [drag, setDrag] = useState('')
@@ -334,7 +362,9 @@ function TasksView({ k, viewAs = '' }: { k: string; viewAs?: string }) {
           <select id={'nt-a-' + k} value={nt.ai} onChange={e => setNt({ ...nt, ai: e.target.value })} className={T.inp}><option value="">No action item</option>{aiOpts.map(o => <option key={o[0]} value={o[0]}>{o[1]}</option>)}</select>
           <button className={T.primary} onClick={add}>Add task</button>
           <datalist id="fad-owners"><option value="Merve Eser" /><option value="Christian" /><option value="Finance" /><option value="Admin assistant" /><option value="HR" /></datalist></div>
-        <div className={T.grid + ' grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]'}>
+        <div className="flex gap-2 mb-3"><button className={vw === 'board' ? T.primarySm : T.btn} onClick={() => setVw('board')}>Board</button><button className={vw === 'calendar' ? T.primarySm : T.btn} onClick={() => setVw('calendar')}>Calendar</button></div>
+        {vw === 'calendar' && <TaskCalendar tasks={tasks} />}
+        {vw === 'board' && <div className={T.grid + ' grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]'}>
           {cols.map(c => <div key={c[0]} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); drop(c[0]) }} className="bg-f-bg border border-f-line rounded-lg p-2.5 min-w-0 min-h-[120px]">
             <div className="font-semibold mb-2">{c[1]} <span className="text-f-muted font-normal">{tasks.filter(x => x.status === c[0]).length}</span></div>
             {colTasks(c[0]).map((x, i, arr) => <Fragment key={x.id}>
@@ -351,7 +381,7 @@ function TasksView({ k, viewAs = '' }: { k: string; viewAs?: string }) {
                 {(x.status === 'assigned' || x.status === 'active') && <button className={T.btn} onClick={() => move(x.id, x.status === 'assigned' ? 'active' : 'done')}>{x.status === 'assigned' ? 'Start' : 'Done'}</button>}
                 {x.manual && !live && <button className={T.btn} onClick={() => save(tasks.filter(y => y.id !== x.id))}>Delete</button>}</div></div></Fragment>)}
           </div>)}
-        </div>
+        </div>}
       </div>
     </div>
   </>
