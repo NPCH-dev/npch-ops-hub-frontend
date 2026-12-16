@@ -8412,6 +8412,52 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!r.ok) throw new Error('Mail service error ' + r.status);
           return r.json();
         }
+        window.actSuggestExtract = function(text){
+          const t = String(text || '').replace(/\r/g, ''); const out = [];
+          const add = (k, l, v) => { v = String(v || '').trim(); if(v && !out.some(x => x.field_key === k && x.value === v)) out.push({ field_key:k, label:l, value:v }); };
+          let m = t.match(/(\d{1,3})\s*(?:teilnehmer|teilnehmende|personen|participants|delegates|pax)\b/i); if(m && +m[1] > 0 && +m[1] < 500) add('participants', 'Participants', m[1]);
+          m = t.match(/(?:bestellnummer|bestell-nr\.?|po[\s-]?(?:nummer|number|no\.?|nr\.?)|purchase order(?: number)?)\s*[:#]?\s*([A-Z0-9][A-Z0-9\/_-]{4,24})/i); if(m) add('poNumber', 'PO number', m[1]);
+          m = t.match(/(?:termin|schulungstermin|durchf\u00fchrung|ab dem|am|start|beginn|delivery date)\D{0,15}(\d{1,2})\.(\d{1,2})\.(20\d{2})/i); if(m) add('delivery', 'Delivery date', m[3] + '-' + String(m[2]).padStart(2,'0') + '-' + String(m[1]).padStart(2,'0'));
+          m = t.match(/(?:tel(?:efon)?|mobil|phone|handy)\.?\s*[:.]?\s*(\+?[0-9][0-9 ()\/-]{7,18}[0-9])/i); if(m) add('contactPhone', 'Contact phone', m[1]);
+          return out;
+        };
+        window.actSuggestFromMails = async function(oIdx){
+          const o = MOCK[oIdx]; if(!o || !o.id) return;
+          const st = window._actMails[o.seq] = window._actMails[o.seq] || { list: [] };
+          if(st.suggesting) return; st.suggesting = true; st.err = ''; renderActivities(oIdx);
+          try {
+            const own = /nobleprog/i;
+            const mails = (st.list || []).filter(m => !own.test(String(m.from || ''))).sort((a, b) => b.date - a.date).slice(0, 6);
+            if(!mails.length){ showToast('No customer mails found for this order'); }
+            const mailsOut = [], suggOut = [];
+            for(const m of mails){
+              let body = ''; try { const d = await actMailCall({ mode:'body', mid:m.id }); body = d.body || ''; } catch(e){ continue; }
+              mailsOut.push({ message_id:m.id, thread_id:m.threadId || null, from_addr:m.from || null, subject:m.subject || null, snippet:(m.snippet || body).slice(0, 300), body_text:body, received_at: m.date ? new Date(m.date).toISOString() : null });
+              actSuggestExtract(body).forEach(x => suggOut.push(Object.assign({ message_id:m.id }, x)));
+            }
+            if(mailsOut.length) await api('/orders/' + encodeURIComponent(o.id) + '/mails/upsert', { method:'POST', body: JSON.stringify({ found_at_status:o.status, mails:mailsOut, suggestions:suggOut }) });
+            await actLoadSuggestions(oIdx);
+            const n = (st.suggestions || []).filter(x => x.status === 'pending').length;
+            showToast(n ? n + ' suggestion' + (n > 1 ? 's' : '') + ' to check' : 'No new suggestions found in the mails');
+          } catch(e){ st.err = (e && e.message) || 'Could not read the mails'; }
+          st.suggesting = false; if(currentOrderIdx === oIdx) renderActivities(oIdx);
+        };
+        window.actLoadSuggestions = async function(oIdx){
+          const o = MOCK[oIdx]; if(!o || !o.id) return;
+          const st = window._actMails[o.seq] = window._actMails[o.seq] || { list: [] };
+          try { st.suggestions = await api('/orders/' + encodeURIComponent(o.id) + '/mail-suggestions'); } catch(e){ st.suggestions = []; }
+          st.sugLoaded = true;
+        };
+        window.actSuggestDecide = async function(oIdx, sid, decision){
+          const o = MOCK[oIdx]; if(!o) return;
+          const st = window._actMails[o.seq] || {}; const x = (st.suggestions || []).find(y => y.id === sid); if(!x) return;
+          try {
+            if(decision === 'accepted'){ const v = (x.field_key === 'participants') ? (parseInt(x.value) || x.value) : x.value; o[x.field_key] = v; smFieldChange(oIdx, x.field_key, v); }
+            await api('/order-mail-suggestions/' + encodeURIComponent(sid) + '/decide', { method:'POST', body: JSON.stringify({ decision }) });
+            x.status = decision; showToast(decision === 'accepted' ? 'Applied: ' + (x.label || x.field_key) : 'Suggestion rejected');
+            renderActivities(oIdx); try { renderStammdaten(oIdx); } catch(_){}
+          } catch(e){ showToast('Could not save: ' + ((e && e.message) || e)); }
+        };
         window.actLoadMails = async function(oIdx, opts){
           const o = MOCK[oIdx]; if(!o) return;
           const st = window._actMails[o.seq] = Object.assign(window._actMails[o.seq] || { list: [], company: false }, opts || {});
@@ -8473,6 +8519,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           if(!ACTIVITIES_STORE[o.seq]) ACTIVITIES_STORE[o.seq] = initMockActivities(o.seq);
           const st = window._actMails[o.seq] = window._actMails[o.seq] || { list: [], company: false };
           if(!st.loaded && !st.loading && !st.err && actMailTerms(o, false).length) setTimeout(() => actLoadMails(oIdx), 0);
+          if(!st.sugLoaded && o.id){ st.sugLoaded = true; actLoadSuggestions(oIdx).then(() => { if(currentOrderIdx === oIdx) renderActivities(oIdx); }); }
 
           const filterMap = { all:null, notes:'note', emails:'email', calls:'call', tasks:'task', meetings:'meeting' };
           const ftype = filterMap[_actFilter] || null;
@@ -8493,6 +8540,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const groups = {};
           list.forEach(e => { const mk = fmtMonthGroup(e.ts); (groups[mk] = groups[mk] || []).push(e); });
 
+          const sugg = (st.suggestions || []).filter(x => x.status === 'pending');
+          const suggHtml = sugg.length ? `<div style="margin:6px 0 10px;padding:8px 12px;border:1px solid #f59e0b;border-radius:8px;background:rgba(245,158,11,.08);font-size:12px"><div style="font-weight:700;margin-bottom:4px">Suggested from mails — please check</div>${sugg.map(x => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 0"><span style="min-width:120px;color:var(--fg3)">${smEsc(x.label || x.field_key)}</span><b>${smEsc(x.value)}</b><span style="color:var(--fg3);font-size:11px;flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${smEsc(x.mail_subject || '')}</span><button class="od-act-compose-btn" onclick="actSuggestDecide(${oIdx},'${x.id}','accepted')">Apply</button><button class="od-act-compose-btn" onclick="actSuggestDecide(${oIdx},'${x.id}','rejected')">Reject</button></div>`).join('')}</div>` : '';
           const feedHtml = Object.entries(groups).reverse().map(([month, entries]) => `
             <div class="od-act-month">${month}</div>
             ${entries.reverse().map(e => e._thread ? renderThreadEntry(e._thread, oIdx, linked, st) : renderActEntry(e, o.seq)).join('')}
@@ -8504,6 +8553,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               <span>✉️ ${em ? 'Mails with <b>'+smEsc(em)+'</b>' : 'No contact email yet'}</span>
               <label style="display:flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" ${st.company?'checked':''} onchange="actMailToggleCompany(${oIdx}, this.checked)"> whole company domain</label>
               ${st.loading ? '<span>loading…</span>' : ''}
+              <button class="od-act-compose-btn" onclick="actSuggestFromMails(${oIdx})" ${st.suggesting ? 'disabled' : ''}>${st.suggesting ? 'Reading mails…' : '✨ Suggest fields from mails'}</button>
               ${st.err ? '<span style="color:#ef4444">'+smEsc(st.err)+'</span>' : ''}
               ${hiddenCount ? `<a href="javascript:void(0)" onclick="actMailShowHidden(${oIdx})" style="color:var(--accent)">${st.showHidden?'hide':'show'} ${hiddenCount} removed</a>` : ''}
               <span style="flex:1"></span>
@@ -8522,7 +8572,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
                 `).join('')}
               </div>
               ${mailBar}
-              <div class="od-act-feed" id="od-act-feed">${feedHtml}</div>
+              <div class="od-act-feed" id="od-act-feed">${suggHtml}${feedHtml}</div>
               <div class="od-act-compose">
                 <div class="od-act-compose-btns">
                   ${['note','call','task','meeting'].map(t=>{
