@@ -5396,6 +5396,19 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               if(t === 'info') h += F('Text', `<textarea rows="3" oninput="plb.set('text',this.value)">${plbEsc(o.text)}</textarea>`) + F('Tone', `<select onchange="plb.set('tone',this.value)"><option value="">neutral</option><option value="warning" ${o.tone==='warning'?'selected':''}>warning</option></select>`);
               if(t === 'chips') h += F('Options (one per line: value|label|icon)', `<textarea rows="4" oninput="plb.setOptions(this.value)">${plbEsc((o.options||[]).map(x=>[x.value,x.label,x.icon||''].join('|')).join('\n'))}</textarea>`) + F('Default value', inp('default', o.default));
               if(t === 'signoff') h += F('Description', `<textarea rows="3" oninput="plb.set('description',this.value)">${plbEsc(o.description)}</textarea>`) + F('Parties (key|label|checkbox text|role)', `<textarea rows="4" oninput="plb.setParties(this.value)">${plbEsc((o.parties||[]).map(x=>[x.key,x.label,x.checkbox_label||'',x.role||''].join('|')).join('\n'))}</textarea>`) + F('Done text', inp('done_text', o.done_text));
+              if(t === 'checkbox'){
+                const sel = (f, opts, cur) => `<select onchange="plb.set('${f}',this.value)">${opts.map(x=>`<option value="${plbEsc(x[0])}" ${String(cur||'')===String(x[0])?'selected':''}>${plbEsc(x[1])}</option>`).join('')}</select>`;
+                const others = []; (PLB.layout.sections||[]).forEach(sec => (sec.blocks||[]).forEach(bl => { if(bl.type==='checkbox' && bl.key && bl.key!==o.key) others.push([bl.key, (bl.label||bl.key).slice(0,60)]); }));
+                h += `<div class="plb-pal-grp" style="margin-top:16px">Standard task (created when the status starts)</div>` +
+                  `<label class="ffb-p-chk"><input type="checkbox" ${o.task_std?'checked':''} onchange="plb.set('task_std',this.checked);plb.renderProps()"> Create this task automatically</label>`;
+                if(o.task_std){
+                  h += F('Default assignee role', sel('task_role', [['coordination','Coordination (order coordinator)'],['sales','Sales'],['finance','Finance'],['recruitment','Recruitment'],['management','Management']], o.task_role || 'coordination')) +
+                    F('SLA (working days after the step starts)', `<input type="number" min="0" step="1" value="${plbEsc(o.task_days!=null?o.task_days:2)}" oninput="plb.set('task_days',+this.value)">`) +
+                    F('Starts only after (task)', sel('task_depends', [['','Nothing, starts at once']].concat(others), o.task_depends)) +
+                    F('Result type', sel('task_result', [['comment','Comment'],['document','Document'],['email','E-mail'],['calendar','Calendar entry'],['none','No result needed']], o.task_result || 'comment')) +
+                    `<div style="font-size:11px;color:var(--fg3);margin-top:6px">Every task has an assignee and a deadline. The first tasks go to the order coordinator right away. A task with a dependency starts its SLA clock when the previous task is done.</div>`;
+                }
+              }
               const c = o.show_if || {};
               const op = c && ('ne' in c) ? 'ne' : 'eq';
               h += `<div class="plb-pal-grp" style="margin-top:16px">Show only if (optional)</div>` +
