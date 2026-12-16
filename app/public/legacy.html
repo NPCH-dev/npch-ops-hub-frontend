@@ -16982,6 +16982,35 @@ async function ckLoadOverview() {
   const out = mineO.filter(r => /INVOICE|PAYMENT/.test(r.status) && !/DONE|PAID/.test(r.status));
   const finRole = seeAll || /finance|management/.test(String((vu ? '' : (window._currentUser && window._currentUser.role)) || ''));
   window._ckFinKpi = { finRole, out };
+  // Clickable entry points: every KPI card leads to the list behind it
+  const goOrders = () => { try { if (document.documentElement.classList.contains('embed') && window.parent !== window) { window.parent.location.hash = '#/orders'; return; } } catch (e) {} navigate('orders'); };
+  const link = (id, fn) => { const el = document.getElementById(id); const card = el && el.parentElement; if (card) { card.style.cursor = 'pointer'; card.title = 'Open the list behind this number'; card.onclick = fn; } };
+  link('ck-orders', goOrders);
+  link('ck-tasks', () => { switchCockpitTab('board'); switchBoardView('mine'); });
+  link('ck-outstanding', () => { location.hash = 'delivery'; });
+  // Role strip: a few figures from My Performance, click opens the full tab
+  try {
+    const pd = v => { v = String(v || ''); let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return new Date(+m[1], m[2] - 1, +m[3]); m = v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
+    const nowD = new Date(), inM = d => d && d.getFullYear() === nowD.getFullYear() && d.getMonth() === nowD.getMonth();
+    const salesO = running.filter(r => seeAll || nm(r.extra.sales));
+    const coordO = running.filter(r => seeAll || nm(r.extra.coordinator));
+    const eurS = n => '€' + Math.round(n).toLocaleString('en-US');
+    let items;
+    if (salesO.length || !coordO.length) {
+      const mo = salesO.filter(r => inM(pd(r.extra.orderDate || r.extra.date) || pd(r.created_at)));
+      const rev = mo.reduce((x, r) => x + (+r.extra.amountNum || 0), 0);
+      let tg = 0; try { tg = parseFloat(localStorage.getItem('npch_target_' + window.wtMeName()) || '0') || 0; } catch (e) {}
+      items = [['Bookings this month', mo.length], ['Revenue this month', eurS(rev)], ['Target reached', tg ? Math.round(rev / tg * 100) + '%' : 'set target'], ['Waiting for approval', pending.filter(r => seeAll || nm(r.extra.sales)).length]];
+    } else {
+      const d30 = coordO.filter(r => { const d = pd(r.extra.delivery || r.extra.deliveryDate); return d && d.getTime() > Date.now() - 86400000 && d.getTime() < Date.now() + 31 * 86400000; });
+      items = [['Trainings this month', coordO.filter(r => inM(pd(r.extra.delivery || r.extra.deliveryDate))).length], ['Next 30 days', d30.length], ['Trainer search', coordO.filter(r => /TRAINER|CANDIDATE/.test(r.status)).length], ['Open orders', coordO.length]];
+    }
+    let strip = document.getElementById('ck-perf-strip'); const row = document.getElementById('cockpit-kpi-row');
+    if (!strip && row) { strip = document.createElement('div'); strip.id = 'ck-perf-strip'; row.parentNode.insertBefore(strip, row); }
+    if (strip) { strip.style.cssText = 'display:flex;align-items:stretch;gap:0;margin-bottom:16px;border:1px solid var(--border);border-radius:10px;background:var(--bg2);cursor:pointer;overflow:hidden';
+      strip.onclick = () => switchCockpitTab('performance');
+      strip.innerHTML = '<div style="padding:10px 16px;display:flex;flex-direction:column;justify-content:center;border-right:1px solid var(--border);min-width:120px"><div style="font-size:11px;color:var(--fg3);text-transform:uppercase;letter-spacing:.06em">My Performance</div><div style="font-size:11px;color:var(--accent)">open details →</div></div>' + items.map(([l, v]) => `<div style="flex:1;padding:10px 16px;border-right:1px solid var(--border)"><div style="font-size:11px;color:var(--fg3)">${l}</div><div style="font-size:18px;font-weight:700">${v}</div></div>`).join(''); }
+  } catch (e) { console.warn('perf strip', e); }
   // Tasks: process steps, order tasks and admin tasks assigned to me
   const open = (CK_TASKS || []).filter(t => t.status !== 'done' && !t._approval && (seeAll ? true : nm(t.assignee)));
   setEl('ck-tasks', open.length);
