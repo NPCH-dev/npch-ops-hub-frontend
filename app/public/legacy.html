@@ -15798,7 +15798,7 @@ async function loadCockpitBoard() {
     const ol = await api('/orders?limit=200');
     const deptOf = { coordination:'Coordination', sales:'Sales', recruitment:'Recruitment', finance:'Finance', management:'Management', admin:'Management' };
     // Real order tasks (assignee, due date, status) from the work-task list, limited by who is looking
-    const custOf = {}; (ol || []).forEach(r => { custOf[r.id] = r.customer_name || ''; });
+    const custOf = {}, projOf = {}; (ol || []).forEach(r => { custOf[r.id] = r.customer_name || ''; projOf[r.id] = (r.customer_name || '') + (r.training_title ? ' — ' + r.training_title : ''); });
     try {
       const wtAll = await api('/work-tasks');
       const wtArr = Array.isArray(wtAll) ? wtAll : [];
@@ -15808,7 +15808,7 @@ async function loadCockpitBoard() {
         if (vu || am) sc = window.wtScope(wtArr);
         else { const dv = ckVisibleDepts(); sc = wtArr.filter(t => window.wtIsMine(t) || dv.includes(deptOf[t.role] || '')); } }
       const stMap = { open:'not_started', blocked:'blocked', done:'done', in_progress:'in_progress', review:'review' };
-      sc.forEach(t => { CK_TASKS.push({ id:'wt-' + t.id, wt_id:t.id, wt_order:t.order_id, title: t.title, customer: custOf[t.order_id] || '', type:'order', rt: t.result_type || 'none', status: stMap[t.status] || 'not_started', priority: ckPrioFromDue(t.due_date, t.status),
+      sc.forEach(t => { CK_TASKS.push({ id:'wt-' + t.id, wt_id:t.id, wt_order:t.order_id, title: t.title, customer: custOf[t.order_id] || '', project: projOf[t.order_id] || '', type:'order', rt: t.result_type || 'none', status: stMap[t.status] || 'not_started', priority: ckPrioFromDue(t.due_date, t.status),
         assignee: t.assignee_name || '', due_date: t.due_date ? String(t.due_date).slice(0, 10) : '', order_id: custOf[t.order_id] || '', dept: deptOf[t.role] || 'Coordination', phase: t.status_key || '' }); });
     } catch {}
     // Admin Hub tasks (own status flow: assigned / active / done)
@@ -15839,22 +15839,8 @@ function ckGetGrouped() {
     || (t.customer||'').toLowerCase().includes(CK_SEARCH)
     || (t.order_id||'').toLowerCase().includes(CK_SEARCH));
 
-  // Mine view: in dev mode show tasks for the simulated role's dept; in prod filter by current user
-  if (CK_VIEW === 'mine') {
-    const devKey = window._devRoleKey || '';
-    const devCfg = (typeof ROLE_BOARD_CONFIG !== 'undefined' && devKey) ? ROLE_BOARD_CONFIG[devKey] : null;
-    if (devCfg && devCfg.dept) {
-      // Dev mode: show dept tasks as "mine" (since we have no per-user mock data)
-      tasks = tasks.filter(t => (t.dept || 'General') === devCfg.dept);
-    } else if (devKey === 'coordination' || devKey === 'coord_manager') {
-      // Coordination has no fixed dept filter — show Coordination dept tasks
-      tasks = tasks.filter(t => t.dept === 'Coordination');
-    } else {
-      // Prod: filter by actual logged-in user initials
-      const me = window._currentUser?.full_name?.split(' ').map(s=>s[0]).join('').toUpperCase() || '';
-      tasks = tasks.filter(t => !t.assignee || me.length < 2 || t.assignee.toUpperCase().includes(me));
-    }
-  }
+  // My Tasks: only what is assigned to me (or to the person selected in "View as")
+  if (CK_VIEW === 'mine') tasks = tasks.filter(t => window.wtIsMine && window.wtIsMine({ assignee_name: t.assignee }));
 
   // Department filter (from subtabs or auto-set for non-management users)
   if (CK_VIEW === 'dept' && CK_DEPT_FILTER) {
@@ -15865,8 +15851,7 @@ function ckGetGrouped() {
   tasks.forEach(t => {
     let key;
     if (CK_VIEW === 'dept')    key = t.dept     || 'General';
-    else if (CK_VIEW === 'mine') key = t.phase  || 'Unassigned';
-    else                        key = t.order_id || 'No Project';
+    else                        key = t.project || t.order_id || 'No project';
     if (!groups[key]) groups[key] = [];
     groups[key].push(t);
   });
