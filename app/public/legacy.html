@@ -19184,7 +19184,8 @@ async function loadApprovals() {
       items = Array.isArray(data) ? data : (data.items || []);
     }
     let cands = [];
-    try { const ol = await api('/orders?limit=200'); cands = (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived); } catch {}
+    let allOrders = [];
+    try { const ol = await api('/orders?limit=200'); allOrders = ol || []; cands = (ol || []).filter(r => r.extra && r.extra.approval && r.extra.approval.status === 'requested' && !r.extra.archived); } catch {}
     let bkLinks = {}; try { const bi = await api('/booking-imports?limit=200'); (Array.isArray(bi) ? bi : (bi.items || [])).forEach(b => { if (b.backend_link) { if (b.booking_ref) bkLinks[b.booking_ref] = b.backend_link; if (b.message_id) bkLinks[b.message_id] = b.backend_link; } }); } catch {}
     const nIcon = '<svg width="14" height="14" viewBox="0 0 64 64" style="vertical-align:-2px;margin-right:4px"><text x="32" y="52" text-anchor="middle" font-size="60" font-style="italic" font-weight="700" font-family="Arial,sans-serif" fill="#1f6fd0">N</text></svg>';
     let coordList = '';
@@ -19193,6 +19194,20 @@ async function loadApprovals() {
       const x = r.extra, ap = x.approval || {}, msgs = ap.messages || [];
       const fld = (label, key, val, type) => `<div style="min-width:0"><label style="display:block;font-size:11px;color:var(--fg3);margin:0 0 3px">${label}</label><input id="ap-${key}-${r.id}" type="${type || 'text'}" value="${escHtml(val == null ? '' : val)}" style="width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;font-size:12px"></div>`;
       const model = x.paymentModel || 'after';
+      const prev = allOrders.filter(o2 => o2.id !== r.id && o2.customer_name && o2.customer_name === r.customer_name && !(o2.extra && o2.extra.archived));
+      const dv = (lbl, val) => `<div style="min-width:0"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">${lbl}</div><div style="font-size:13px;margin-top:2px;overflow-wrap:anywhere">${val ? escHtml(val) : '<span style="color:var(--fg3)">—</span>'}</div></div>`;
+      const trainerLine = x.trainer ? (x.trainer + (x.trainerConfirmed ? ' · confirmed ✅' : ' · not confirmed yet')) : 'No trainer discussed yet';
+      const contentTxt = x.topics || x.content || x.description || x.agenda || x.notes || '';
+      const summaryHtml = `<div style="margin:10px 0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg3);margin-bottom:8px">For your decision</div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px">
+          ${dv('Customer', r.customer_name)}${dv('Training', r.training_title)}${dv('Key contact', x.keyContact || x.contact)}
+          ${dv('Delivery', [x.delivery, x.days ? x.days + ' day(s)' : ''].filter(Boolean).join(' · '))}${dv('Location', x.location)}${dv('Participants', x.participants)}
+          ${dv('Trainer', trainerLine)}${dv('Sales owner', x.sales)}${dv('Value', x.amountNum ? Number(x.amountNum).toLocaleString('de-DE') + ' EUR' : '')}
+        </div>
+        ${contentTxt ? `<div style="margin-top:10px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg3)">Content</div><div style="font-size:12px;margin-top:2px;white-space:pre-wrap">${escHtml(String(contentTxt).slice(0, 600))}</div></div>` : ''}
+        <div style="margin-top:10px;font-size:12px;color:var(--fg2)">${prev.length ? 'Existing customer: ' + prev.length + ' earlier order' + (prev.length > 1 ? 's' : '') + ' (latest: ' + escHtml(String(prev[0].training_title || '—')) + ')' : 'New customer: no earlier orders in the system'}</div>
+      </div>`;
       return `
         <div style="padding:14px;border:1px solid #f59e0b;border-radius:var(--radius);margin-bottom:10px;background:var(--bg3)">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap">
@@ -19202,6 +19217,7 @@ async function loadApprovals() {
           </div>
           <div style="color:var(--fg2);font-size:12px;margin-bottom:4px">${escHtml(r.training_title || '')} · requested by ${escHtml(ap.by || 'sales')} · ${String(ap.at || '').slice(0,10)}${x.simulated ? ' · <em>simulated re-trigger</em>' : ''}</div>
           <div style="font-size:12px;margin:4px 0">${x.offerFileId ? `<span style="color:var(--accent);cursor:pointer;text-decoration:underline" onmouseenter="apOfferHover('${r.id}','${x.offerFileId}',event)" onmousemove="smPdfMove(event)" onmouseleave="smPdfHoverEnd()">📄 ${escHtml(x.offerFile || 'Offer PDF')}</span>` : '<span style="color:var(--fg3)">No offer PDF found yet</span>'}</div>
+          ${summaryHtml}
           <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin-top:8px">
             ${fld('Offer number', 'offer', x.offerNumber)}
             ${fld('Amount (EUR)', 'amount', x.amountNum, 'number')}
