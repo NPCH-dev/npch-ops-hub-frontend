@@ -27,15 +27,15 @@ export default function ViewAsSelect() {
   }
   const on = isViewing(cur)
   return (
-    <label className={'hidden shrink-0 items-center gap-1.5 text-[12px] md:flex ' + (on ? 'text-amber-500' : 'text-fg3')} title="View every page as a user or a role (test data and menu restrictions)">
-      <span className="font-semibold uppercase tracking-wide">View as</span>
+    <label className={'hidden shrink-0 flex-row flex-nowrap items-center gap-2 whitespace-nowrap text-[12px] md:flex ' + (on ? 'text-amber-500' : 'text-fg3')} title="View every page as a user or a role (test data and menu restrictions)">
+      <span className="shrink-0 font-semibold uppercase tracking-wide">View as</span>
       <select id="view-as-global" value={value} onChange={e => pick(e.target.value)}
-        className={'max-w-[200px] rounded-md border bg-page px-1.5 py-1 text-[12px] text-fg ' + (on ? 'border-amber-500/60' : 'border-line')}>
+        className={'w-[190px] shrink-0 rounded-md border bg-page px-1.5 py-1 text-[12px] text-fg ' + (on ? 'border-amber-500/60' : 'border-line')}>
         <option value="">Me (admin, sees everything)</option>
         <optgroup label="Roles">{ROLES.map(r => <option key={r} value={'r:' + r}>{r}</option>)}</optgroup>
         <optgroup label="Users">
           {cur.user && !users.some(u => u.name === cur.user) && <option value={'u:' + cur.user}>{cur.user}</option>}
-          {users.filter(u => u.name !== (me?.full_name || '')).map(u => <option key={u.name} value={'u:' + u.name}>{u.name}{u.roles && u.roles.length ? ' (' + u.roles.join(', ') + ')' : ''}</option>)}
+          {users.filter(u => u.name !== (me?.full_name || '')).map(u => <option key={u.name} value={'u:' + u.name} title={(u.roles || []).join(', ')}>{u.name}</option>)}
         </optgroup>
       </select>
     </label>

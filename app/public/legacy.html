@@ -5153,12 +5153,24 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ${done ? `<span style="color:var(--fg3);height:30px;display:inline-flex;align-items:center">${plbEsc(t.result_url ? 'Result: ' + t.result_url : (t.result_text || ''))}</span>` : `<button class="btn btn-primary btn-sm" style="height:30px" ${blocked ? 'disabled' : ''} onclick="wtDone('${t.id}','${q(seq)}','${q(status)}','${q(b.key)}',${oIdx})">Complete task</button>`}</div>`;
         }
         // Open order tasks for Today and Cockpit
-        window.wtLoadAll = async function(){ try { const r = await api('/work-tasks?status=open'); return Array.isArray(r) ? r : []; } catch(e){ return null; } };
+        window.wtMeName = function(){
+          let n = ''; try { n = (localStorage.getItem('npch_view_as') || '').trim(); if(!n){ const u = JSON.parse(localStorage.getItem('npch_user') || '{}'); n = (u.full_name || u.username || '').trim(); } } catch(e){}
+          return n.toLowerCase();
+        };
         window.wtIsMine = function(t){
-          let me = ''; try { const u = JSON.parse(localStorage.getItem('npch_user') || '{}'); me = (u.full_name || u.username || '').trim().toLowerCase(); } catch(e){}
-          const a = String(t.assignee_name || '').trim().toLowerCase(); if(!me || !a) return false;
+          const me = window.wtMeName(); const a = String(t.assignee_name || '').trim().toLowerCase(); if(!me || !a) return false;
           return a === me || a.split(' ')[0] === me.split(' ')[0];
         };
+        // Who sees which tasks: "View as" a user or role shows only theirs; admin mode shows the whole team; otherwise only your own
+        window.wtScope = function(ts){
+          let vu = '', vr = ''; try { vu = localStorage.getItem('npch_view_as') || ''; vr = localStorage.getItem('npch_view_role') || ''; } catch(e){}
+          if(vu) return ts.filter(window.wtIsMine);
+          if(vr) return ts.filter(t => t.role === vr);
+          let am = false; try { am = localStorage.getItem('npch_admin_mode') === '1' || document.body.classList.contains('admin-mode'); } catch(e){}
+          if(am) return ts;
+          return ts.filter(window.wtIsMine);
+        };
+        window.wtLoadAll = async function(){ try { const r = await api('/work-tasks?status=open'); return window.wtScope(Array.isArray(r) ? r : []); } catch(e){ return null; } };
         window.wtListHtml = function(tasks, max){
           const todayIso = new Date().toISOString().slice(0, 10);
           const sorted = tasks.slice().sort((x, y) => (window.wtIsMine(y) - window.wtIsMine(x)) || String(x.due_date || '9999').localeCompare(String(y.due_date || '9999')));
@@ -5520,7 +5532,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             const L = PLB.layout, c = document.getElementById('plb-canvas');
             if(!c) return;
             plbNormalize(L);
-            let html = L.sections.length > 2 ? `<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:6px"><button class="plb-btn" onclick="plb.collapseAll(true)">Collapse all</button><button class="plb-btn" onclick="plb.collapseAll(false)">Expand all</button></div>` : '';
+            let html = `<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:6px"><div class="plb-pal-grp" style="margin:0">Workflow Layout</div>${L.sections.length > 2 ? `<div style="display:flex;gap:8px"><button class="plb-btn" onclick="plb.collapseAll(true)">Collapse all</button><button class="plb-btn" onclick="plb.collapseAll(false)">Expand all</button></div>` : ''}</div>`;
             L.sections.forEach((s, si) => {
               const secSel = PLB.sel && PLB.sel.kind === 'section' && PLB.sel.s === si;
               const isTk = s.id === 's_tasks';
@@ -16549,11 +16561,11 @@ function loadCockpit() {
     if(!ts) return;
     const mine = ts.filter(window.wtIsMine);
     setEl('ck-tasks', mine.length);
-    const sub = document.getElementById('ck-tasks'); if(sub && sub.nextElementSibling) sub.nextElementSibling.textContent = 'open order tasks · ' + ts.length + ' in the team';
+    const sub = document.getElementById('ck-tasks'); if(sub && sub.nextElementSibling) sub.nextElementSibling.textContent = 'open order tasks';
     let box = document.getElementById('ck-ordertasks');
     const row = document.getElementById('cockpit-kpi-row');
     if(!box && row){ box = document.createElement('div'); box.id = 'ck-ordertasks'; box.className = 'card'; box.style.cssText = 'padding:0;margin-bottom:20px'; row.parentNode.insertBefore(box, row.nextSibling); }
-    if(box) box.innerHTML = '<div class="card-header">✅ Order tasks <span style="color:var(--fg3);font-weight:400;font-size:12px">(' + ts.length + ' open)</span></div><div class="card-body" style="padding:0">' + (ts.length ? window.wtListHtml(ts, 12) : '<div style="color:var(--fg3);font-size:12px;padding:12px">No open order tasks</div>') + '</div>';
+    if(box) box.innerHTML = '<div class="card-header">✅ Order tasks <span style="color:var(--fg3);font-weight:400;font-size:12px">(' + ts.length + ' open)</span></div><div class="card-body" style="padding:0">' + (ts.length ? window.wtListHtml(ts, 12) : '<div style="color:var(--fg3);font-size:12px;padding:12px">No open order tasks for you</div>') + '</div>';
   });
   setEl('ck-outstanding', outstanding);
 

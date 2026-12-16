@@ -23,7 +23,7 @@ const BASE = ['cockpit', 'settings']
 const ROLE_PAGES: Record<string, string[]> = {
   admin: ['*'],
   management: ['*'],
-  office_management: ['finance-admin', 'approvals', 'tasks', 'invoices', 'payments', 'finance', 'todos', 'notes'],
+  office_management: ['today', 'finance-admin', 'approvals', 'tasks', 'invoices', 'payments', 'finance', 'todos', 'notes'],
   finance: ['finance-admin', 'invoices', 'payments', 'finance', 'approvals'],
   hr: ['finance-admin', 'team', 'trainer-db'],
   sales: ['dashboard', 'inquiries', 'bookings', 'orders', 'campaigns', 'leads', 'today'],
