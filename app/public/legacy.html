@@ -16838,6 +16838,56 @@ function ckPerfMock() {
   </div>`;
 }
 
+window.ckPerfRole = null;
+window.ckSetPerfRole = function(r) { window.ckPerfRole = r; ckLoadPerformance(); };
+function ckPerfRoleMock(role) {
+  const eur = n => '€' + Math.round(n).toLocaleString('en-US');
+  const mons = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const SPEC = {
+    coordination: { title:'Coordination dashboard',
+      kpis:[['Booking → confirmed','2.1 days','0.4 days',true],['Trainer found in','3.4 days','0.6 days',true],['Order set up in','5.2 days','0.5 days',false],['Delivery confirmed → completed','4.0 days','1.0 days',true],['Completed → invoice date','1.8 days','0.3 days',true],['Training rating','4.6 / 5','0.1',true]],
+      chartTitle:'Trainings delivered per month (2026)', vals:[6,7,5,9,8,11,6,4,12,10,13,9], max:16, unit:'', hl:[11,10],
+      barsTitle:'Steps done within SLA', bars:[['Booking review',96,'%'],['Trainer selection',88,'%'],['Customer confirmation',92,'%'],['Delivery preparation',85,'%'],['Feedback collected',79,'%']],
+      lists:[['Trainings this month',[['OWASP GenAI-Sicherheit — WienIT','08.12.','4.8'],['NATO Architecture Framework — Bundesheer','10.12.','4.5'],['KI-gestützte Softwareentwicklung — BHS','15.12.','4.7']]],['Trainings last month',[['Transact SQL Advanced — Merck KGaA','04.11.','4.4'],['Machine Learning with Azure Databricks — FMA','12.11.','4.9'],['AI Agents with n8n — Helaba','19.11.','4.6'],['Cloudflare Essentials — Accuride','26.11.','4.3']]]] },
+    recruitment: { title:'Recruitment dashboard',
+      kpis:[['Trainer requests open','7','2',false],['Time to confirmed trainer','3.4 days','0.6 days',true],['Acceptance rate','71%','4 pts',true],['Trainer pool','142','6',true],['Repeat trainers','64%','3 pts',true],['Avg. trainer rating','4.6 / 5','0.1',true]],
+      chartTitle:'Trainers placed per month (2026)', vals:[5,6,4,8,7,9,5,4,10,9,11,8], max:14, unit:'', hl:[11,10],
+      barsTitle:'Candidates by source', bars:[['Own trainer pool',58,'%'],['Partner network',24,'%'],['HR portal search',12,'%'],['Referrals',6,'%']],
+      lists:[['Open trainer searches',[['Python Best Practices — online','due 18.12.','3 candidates'],['SAP S/4HANA Finance — Wien','due 21.12.','1 candidate'],['Leadership Workshop — Zürich','due 08.01.','no candidate yet']]]] },
+    finance: { title:'Finance dashboard',
+      kpis:[['Outstanding receivables','€84,300','€6,100',false],['Overdue invoices','3 · €18,400','1',false],['Days sales outstanding','28 days','2 days',true],['Invoices sent in time','94%','3 pts',true],['Cash in this month','€112,800','€9,400',true],['Supplier invoices open','11','2',true]],
+      chartTitle:'Cash in per month (2026, €k)', vals:[78,92,85,101,96,110,88,95,121,104,118,113], max:140, unit:'k', hl:[11,10],
+      barsTitle:'Receivables by age', bars:[['Not due',62,'%'],['1–30 days',24,'%'],['31–60 days',9,'%'],['> 60 days',5,'%']],
+      lists:[['Overdue invoices',[['RG-2026-00412 — Accuride','24 days','€7,200'],['RG-2026-00398 — Helaba','17 days','€6,400'],['RG-2026-00401 — Merck KGaA','9 days','€4,800']]]] },
+    management: { title:'Management dashboard',
+      kpis:[['Revenue this month','€262,400','€21,000',true],['Margin','41%','2 pts',false],['Open orders','52','4',true],['Orders in delivery','9','2',true],['Pipeline (weighted)','€418,000','€36,000',true],['Customer rating','4.6 / 5','0.1',true]],
+      chartTitle:'Revenue per month (2026, €k)', vals:[198,221,205,244,238,267,219,231,276,251,284,262], max:320, unit:'k', hl:[11,10],
+      barsTitle:'Orders per process stage', bars:[['Booking',12,''],['Planning',9,''],['Confirmed',8,''],['Delivery',9,''],['Invoicing',7,''],['Closeout',7,'']],
+      lists:[['Needs attention',[['2 bookings waiting for approval','today',''],['3 overdue invoices','€18,400',''],['4 orders without trainer','this week','']]]] },
+    generic: { title:'Team dashboard',
+      kpis:[['Tasks done in time','91%','3 pts',true],['Open tasks','8','2',true],['Avg. turnaround','1.6 days','0.2 days',true],['Tasks completed this month','37','5',true]],
+      chartTitle:'Tasks completed per month (2026)', vals:[22,25,19,28,31,27,24,29,35,33,38,37], max:45, unit:'', hl:[11,10],
+      barsTitle:'Tasks by area', bars:[['Finance',40,'%'],['Office',30,'%'],['HR',20,'%'],['Other',10,'%']],
+      lists:[['Recently completed',[['Prepare payment run','today',''],['Update insurance contract','yesterday',''],['Onboarding checklist — new colleague','14.12.','']]]] }
+  };
+  const sp = SPEC[role] || SPEC.generic;
+  const card = (t, b) => `<div class="card"><div class="card-header">${t}</div><div class="card-body">${b}</div></div>`;
+  const kpi = ([l, v, d, up]) => `<div class="card" style="padding:14px 16px"><div style="font-size:11px;color:var(--fg3);text-transform:uppercase;letter-spacing:.06em">${l}</div><div style="font-size:24px;font-weight:700;margin-top:2px">${v}</div><div style="font-size:11px;margin-top:2px;color:${up ? '#22c55e' : '#ef4444'}">${up ? '▲' : '▼'} ${d} vs. last month</div></div>`;
+  const W = 560, H = 190, pl = 30, pb = 22, bw = (W - pl) / 12, y = v => H - pb - (H - pb - 8) * v / sp.max;
+  let bars = '', grid = '';
+  [0, .25, .5, .75, 1].forEach(f => { const v = sp.max * f; grid += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/><text x="${pl - 4}" y="${y(v) + 3}" text-anchor="end" font-size="9" fill="var(--fg3)">${Math.round(v)}</text>`; });
+  sp.vals.forEach((v, i) => { const x = pl + i * bw + bw * .18, w = bw * .64, hh = (H - pb - 8) * v / sp.max;
+    bars += `<rect class="pm-bar" x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="3" fill="${sp.hl.includes(i) ? 'var(--accent)' : 'rgba(59,130,246,.40)'}" style="animation-delay:${i * 60}ms"><title>${mons[i]}: ${v}${sp.unit}</title></rect><text x="${(x + w / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="9" fill="var(--fg3)">${mons[i]}</text>`; });
+  const chart = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${bars}</svg><div style="font-size:11px;color:var(--fg3)">Bright bars: this month and last month</div>`;
+  const bh = sp.bars.map(([l, v, u], i) => { const m = u === '%' ? 100 : Math.max(...sp.bars.map(b => b[1])); return `<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--fg3)"><span>${l}</span><b style="color:var(--fg)">${v}${u}</b></div><div style="height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-top:3px"><div class="pm-grow" style="height:100%;width:${v / m * 100}%;background:var(--accent);animation-delay:${i * 100}ms"></div></div></div>`; }).join('');
+  const lists = sp.lists.map(([t, rows]) => card(t, rows.map(([a, b, c]) => `<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="flex:1;min-width:0">${a}</span><span style="color:var(--fg3)">${b}</span>${c ? `<b>${c}</b>` : ''}</div>`).join(''))).join('');
+  return `<style>@keyframes pmUp{from{transform:scaleY(0)}to{transform:scaleY(1)}} @keyframes pmGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}} .pm-bar{transform-box:fill-box;transform-origin:bottom;animation:pmUp .7s ease-out both} .pm-grow{transform-origin:left;animation:pmGrow .9s ease-out both} @media (prefers-reduced-motion:reduce){.pm-bar,.pm-grow{animation:none}}</style>
+  <div style="display:flex;align-items:center;gap:10px;margin:8px 0 14px"><h3 style="margin:0;font-size:15px">${sp.title}</h3><span class="badge badge-yellow">Mockup · sample data</span></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:16px">${sp.kpis.map(kpi).join('')}</div>
+  <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:16px">${card(sp.chartTitle, chart)}${card(sp.barsTitle, bh)}</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${lists}</div>`;
+}
+
 async function ckLoadPerformance() {
   const box = document.getElementById('ck-perf-body'); if (!box) return;
   const esc = v => (typeof escHtml === 'function' ? escHtml(String(v == null ? '' : v)) : String(v == null ? '' : v));
@@ -16849,7 +16899,18 @@ async function ckLoadPerformance() {
   const real = live.filter(r => !(r.extra.approval && /requested|rejected/.test(r.extra.approval.status || '')));
   const asSales = seeAll ? real : real.filter(r => nm(r.extra.sales));
   const asCoord = seeAll ? real : real.filter(r => nm(r.extra.coordinator));
-  const salesMode = seeAll || asSales.length || !asCoord.length;
+  // Which roles does the viewed person have? Several roles show as switchable chips.
+  let roles = [];
+  if (vr) roles = [vr];
+  else if (vu) roles = asSales.length || !asCoord.length ? ['sales'] : ['coordination'];
+  else { try { roles = String((window._currentUser && window._currentUser.role) || '').split(',').map(r => r.trim().toLowerCase()).filter(Boolean); } catch (e) {} }
+  if (!vu && !vr && roles.includes('admin')) roles = ['sales', 'coordination', 'recruitment', 'finance', 'management', 'admin'];
+  if (!roles.length) roles = ['sales'];
+  const RL = { sales:'Sales', coordination:'Coordination', recruitment:'Recruitment', finance:'Finance', management:'Management', admin:'Admin', hr:'HR', office_management:'Office', pre_sales:'Pre-Sales', mitarbeiter:'Employee' };
+  const role = roles.includes(window.ckPerfRole) ? window.ckPerfRole : roles[0];
+  const chips = roles.length > 1 ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px">' + roles.map(r => `<button class="ck-type-chip${r === role ? ' on' : ''}" onclick="ckSetPerfRole('${r}')">${RL[r] || r}</button>`).join('') + '</div>' : '';
+  const salesMode = role === 'sales' || role === 'pre_sales';
+  const coordMode = role === 'coordination';
   const parse = v => { v = String(v || ''); let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return new Date(+m[1], m[2] - 1, +m[3]); m = v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
   const now = new Date(), ym = d => d && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
   const odate = r => parse(r.extra.orderDate || r.extra.date) || parse(r.created_at);
@@ -16874,7 +16935,7 @@ async function ckLoadPerformance() {
     </div>`;
     const last = asSales.slice().sort((x, y) => (odate(y) || 0) - (odate(x) || 0)).slice(0, 8);
     h += `<div class="card"><div class="card-header">Latest orders</div><div class="card-body" style="padding:0">` + (last.length ? last.map(r => { const d = odate(r); return `<div style="display:flex;gap:12px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--border);cursor:pointer" onclick="openOrderById('${esc(r.id)}')"><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:500">${esc(r.customer_name)}</div><div style="font-size:11px;color:var(--fg3)">${esc((r.training_title || '').substring(0, 60))}</div></div><div style="font-size:12px;font-weight:600">${r.extra.amountNum ? eur(+r.extra.amountNum) : ''}</div><div style="font-size:11px;color:var(--fg3);min-width:78px;text-align:right">${d ? String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear() : ''}</div></div>`; }).join('') : '<div style="color:var(--fg3);font-size:12px;padding:14px 16px">No orders yet</div>') + '</div></div>';
-  } else {
+  } else if (coordMode) {
     const dl = r => parse(r.extra.delivery || r.extra.deliveryDate);
     const inMonth = asCoord.filter(r => ym(dl(r)));
     const t30 = asCoord.filter(r => { const d = dl(r); return d && d > Date.now() - 86400000 && d < Date.now() + 31 * 86400000; });
@@ -16884,7 +16945,8 @@ async function ckLoadPerformance() {
       ${tile('Trainings this month', inMonth.length, 'scheduled deliveries')}${tile('Next 30 days', t30.length, 'upcoming deliveries')}${tile('Trainer search', staffing.length, 'orders without confirmed trainer')}${tile('Running now', run.length, 'deliveries in progress')}</div>`;
     h += `<div class="card"><div class="card-header">Upcoming deliveries</div><div class="card-body" style="padding:0">` + (t30.length ? t30.sort((x, y) => dl(x) - dl(y)).slice(0, 8).map(r => { const d = dl(r); return `<div style="display:flex;gap:12px;padding:9px 16px;border-bottom:1px solid var(--border);cursor:pointer" onclick="openOrderById('${esc(r.id)}')"><div style="flex:1"><div style="font-size:12px;font-weight:500">${esc(r.customer_name)}</div><div style="font-size:11px;color:var(--fg3)">${esc((r.training_title || '').substring(0, 60))}</div></div><div style="font-size:11px;color:var(--fg3)">${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}</div></div>`; }).join('') : '<div style="color:var(--fg3);font-size:12px;padding:14px 16px">No deliveries in the next 30 days</div>') + '</div></div>';
   }
-  box.innerHTML = h + (salesMode ? ckPerfMock() : '');
+  const gen = { recruitment:'recruitment', finance:'finance', management:'management' }[role] || 'generic';
+  box.innerHTML = chips + (salesMode ? h + ckPerfMock() : coordMode ? h + ckPerfRoleMock('coordination') : ckPerfRoleMock(gen));
 }
 
 async function ckLoadOverview() {
