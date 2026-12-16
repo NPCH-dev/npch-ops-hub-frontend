@@ -5065,6 +5065,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
         setTimeout(plbLoadCardStyle, 1500);
         function plbRender(layout, oIdx, seq, status){
           plbHydrate(MOCK[oIdx]);
+          layout = plbPruneTasks(JSON.parse(JSON.stringify(layout)), status);
           const secHtml = s => {
             const cols = +s.columns > 1 ? +s.columns : 1;
             const inner = (s.blocks || []).map((b, bi) => { const h = plbBlockHtml(b, seq, status, oIdx); if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="grid-column:${full ? '1/-1' : c}">${h}</div>`; }).join('');
@@ -5095,6 +5096,18 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           return `<div class="plb-host" data-oidx="${oIdx}" data-seq="${seq}" data-status="${status}">${secs}${acts}</div>`;
         }
         // Starting layout built from the hand-built step view (fields, tasks, advance action)
+        // Tasks that carry a status belong to exactly that status; hide/remove them everywhere else
+        function plbTaskStatusOf(key){
+          if(!/^task_/.test(key || '')) return null; const id = key.slice(5);
+          for(const st of PROCESS_STEPS){ const t = (st.tasks || []).find(x => x.id === id && x.status); if(t) return t.status; }
+          return null;
+        }
+        function plbPruneTasks(layout, status){
+          if(!layout || !layout.sections) return layout;
+          layout.sections.forEach(sec => { sec.blocks = (sec.blocks || []).filter(b => { if(b.type !== 'checkbox') return true; const ts = plbTaskStatusOf(b.key); return !ts || ts === status; }); });
+          layout.sections = layout.sections.filter(sec => (sec.blocks || []).length || !/^s_tasks/.test(sec.id || ''));
+          return layout;
+        }
         function plbDefaultLayout(stage, status){
           const si = PROCESS_STEPS.findIndex(s => s.id === stage);
           const grp = SP_GROUPS[si]; if(!grp) return null;
@@ -5106,8 +5119,10 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             ? { type:'orderfield', label:f.label, source:src[f.key], format: f.type==='date' ? 'date_input' : f.type==='number' ? 'currency' : 'text', editable:true }
             : { type: f.type==='date' ? 'date' : f.type==='number' ? 'number' : 'text', key:f.key, label:f.label, required:!!f.mandatory }) });
           const tasks = (PROCESS_STEPS[si].tasks || []);
-          if(tasks.length && grp.statuses[0] && grp.statuses[0].key === status)
-            sections.push({ id:'s_tasks', title:'Tasks', icon:'✅', tone:'default', columns:1, blocks: tasks.map(t => ({ type:'checkbox', key:'task_' + t.id, label:t.label + (t.optional ? ' (optional)' : '') })) });
+          const hasSt = tasks.some(t => t.status);
+          const mine = hasSt ? tasks.filter(t => t.status === status) : ((grp.statuses[0] && grp.statuses[0].key === status) ? tasks : []);
+          if(mine.length)
+            sections.push({ id:'s_tasks', title:'Tasks', icon:'✅', tone:'default', columns:1, blocks: mine.map(t => ({ type:'checkbox', key:'task_' + t.id, label:t.label + (t.optional ? ' (optional)' : ''), task_std:true, task_role:t.role || 'coordination', task_days:2, task_depends:'', task_result:'comment' })) });
           if(status === 'SALES_CONFIRMED'){
             sections.unshift({ id:'s_gate', title:'Sales Confirmed — Gateway', icon:'🔑', tone:'default', columns:1, blocks:[
               { type:'info', text:'Review the booking details and either approve or place on hold with a note.', tone:'' },
@@ -5339,6 +5354,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               this.msg('Could not load layout: ' + ((e && e.message) || 'backend not available yet'));
             }
             if(!PLB.layout.actions) PLB.layout.actions = [];
+            { const _b = PLB.layout.sections.reduce((n, x) => n + (x.blocks || []).length, 0); plbPruneTasks(PLB.layout, PLB.status); if(PLB.layout.sections.reduce((n, x) => n + (x.blocks || []).length, 0) !== _b) PLB.dirty = true; }
             Object.keys(PLB_SCOLL).forEach(k => delete PLB_SCOLL[k]); PLB.layout.sections.forEach((_, i) => { PLB_SCOLL[i] = true; });
             if(PLB.vstate === 'none' && !PLB.loadFailed && !PLB.layout.sections.length && PLB.stage.charAt(0) !== '_'){
               const seeded = plbDefaultLayout(PLB.stage, PLB.status);
