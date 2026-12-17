@@ -4976,10 +4976,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           { type:'cc_activities', grp:'Customer cards', label:'📇 Activities' },
           { type:'mailpreview', grp:'Other', label:'✉️ Mail preview' },
           { type:'tasklist', grp:'Other', label:'✅ Task list of this step' },
+          { type:'taskslot', grp:'Other', label:'🔗 Task placeholder' },
           { type:'signoff',  grp:'Other',  label:'✅ Sign-off' },
           { type:'action',   grp:'Other',  label:'▶ Action button' },
         ];
-        const PLB_ICON = { tasklist:'✅', custcard:'📇', mailpreview:'✉️', orderfield:'▤', calc:'🧮', date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶', task_email:'✉️', task_document:'📄', task_event:'📅', task_inform:'📣', task_approval:'✔️', task_checklist:'☑️', task_comment:'💬' };
+        const PLB_ICON = { taskslot:'🔗', tasklist:'✅', custcard:'📇', mailpreview:'✉️', orderfield:'▤', calc:'🧮', date:'📅', number:'#', checkbox:'☑', text:'T', textarea:'¶', chips:'◉', info:'ℹ', signoff:'✅', action:'▶', task_email:'✉️', task_document:'📄', task_event:'📅', task_inform:'📣', task_approval:'✔️', task_checklist:'☑️', task_comment:'💬' };
         const PLB_TASKS = { task_email:{name:'E-mail', result:'email'}, task_document:{name:'Document', result:'document'}, task_event:{name:'Calendar entry', result:'calendar'}, task_inform:{name:'Inform person', result:'comment'}, task_approval:{name:'Approval', result:'comment'}, task_checklist:{name:'Checklist', result:'none'}, task_comment:{name:'Comment', result:'comment'} };
         const PLB_COLL = { 'Layout':true, 'Inputs':true, 'Display fields':true, 'Tasks':true, 'Customer cards':true, 'Other':true };
         const PLB_SCOLL = {};
@@ -5077,6 +5078,11 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const v = b.key ? plbVal(seq, status, b.key) : undefined;
           const id = 'plb_' + seq + '_' + (b.key || Math.random().toString(36).slice(2));
           if(b.type === 'tasklist') return window.wtTaskListHtml(oIdx, status, seq, b);
+          if(b.type === 'taskslot'){
+            let ref = null; try { const lay = PLB_CACHE['SP-0' + ((STATUS_SP_IDX[status] || 0) + 1) + '/' + status] || PLB_CACHE[(window._plbStage || 'SP-02') + '/' + status]; if(lay && lay !== 'loading') (lay.sections || []).forEach(sc => (sc.blocks || []).forEach(bb => { if(bb.key && bb.key === b.task_ref && plbIsTaskBlock(bb)) ref = bb; })); } catch(_){}
+            if(!ref) return document.body.classList.contains('admin-mode') ? `<div style="grid-column:1/-1;font-size:12px;color:var(--fg3);padding:8px;border:1px dashed var(--border);border-radius:8px">Task placeholder: no task chosen yet</div>` : '';
+            return plbBlockHtml(ref, seq, status, oIdx);
+          }
           if(PLB_TASKS[b.type]){
             const fk = f => b.key + '__' + f, fv = f => plbVal(seq, status, fk(f));
             const sv = (f, el) => `onchange="plbSet('${q(seq)}','${q(status)}','${q(fk(f))}',${el},false)"`;
@@ -5240,6 +5246,26 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           else if(rt === 'checklist') txt = plbVal(seq, status, key) ? 'Checklist completed' : (Object.keys(getStageData(seq, status) || {}).some(k => k.indexOf(key + '__i') === 0 && getStageData(seq, status)[k]) ? 'Checklist completed' : '');
           else txt = g('result') || '';
           wtPatch(taskId, { status:'done', result_text: txt || undefined, result_url: url || undefined }, oIdx).then(() => { plbSet(seq, status, key, true, false); });
+        };
+        // Input in the layout completes the task in the list; clearing the input reopens it (debounced)
+        window.wtAutoSync = function(seq, status, fieldKey){
+          const base = fieldKey.split('__')[0];
+          const host = document.querySelector('.plb-host[data-seq="' + String(seq).replace(/"/g, '') + '"]'); if(!host) return;
+          const oIdx = +host.dataset.oidx; const id = wtOrder(oIdx); if(!id) return;
+          const t0 = wtState(id).tasks.find(x => x.template_key === status + '.' + base); if(!t0 || t0.result_type === 'document' || t0.result_type === 'none') return;
+          window._wtAuto = window._wtAuto || {}; clearTimeout(window._wtAuto[t0.id]);
+          window._wtAuto[t0.id] = setTimeout(async () => {
+            const t = wtState(id).tasks.find(x => x.id === t0.id); if(!t) return;
+            const g = f => plbVal(seq, status, base + '__' + f);
+            const rt = t.result_type; let txt = '';
+            if(rt === 'email') txt = [g('to') && ('To: ' + g('to')), g('subject') && ('Subject: ' + g('subject'))].filter(Boolean).join(' · ');
+            else if(rt === 'event') txt = [g('participants'), g('when')].filter(Boolean).join(' · ');
+            else if(rt === 'inform') txt = [g('person') && ('Informed: ' + g('person')), g('message')].filter(Boolean).join(' · ');
+            else if(rt === 'approval') txt = g('decision') === 'yes' ? 'Approved' : g('decision') === 'no' ? 'Rejected' : '';
+            else txt = g('result') || '';
+            if(txt && t.status === 'open') { await wtPatch(t.id, { status:'done', result_text: txt }, oIdx); }
+            else if(!txt && t.status === 'done') { await wtPatch(t.id, { status:'open', result_text:'' }, oIdx); }
+          }, 700);
         };
         window.wtSetCoord = async function(oIdx, name){
           const id = wtOrder(oIdx); if(!id) return; name = (name || '').trim(); if(!name) return;
@@ -5408,7 +5434,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           const _lk = (() => { const c = STATUS_SEQUENCE.indexOf((MOCK[oIdx] || {}).status), m = STATUS_SEQUENCE.indexOf(status); return c >= 0 && m >= 0 && c > m; })();
           const secHtml = s => {
             const cols = +s.columns > 1 ? +s.columns : 1;
-            const inner = (s.id === 's_tasks' && (s.blocks || []).length ? wtCoordHtml(oIdx) : '') + (s.blocks || []).map((b, bi) => { let h = plbBlockHtml(b, seq, status, oIdx); if(h && plbIsTaskBlock(b)) h += wtRow(b, oIdx, status, seq); if(h && b.icon && !plbIsTaskBlock(b)){ const fl = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; h = `<div class="plb-tile"${fl ? ' style="grid-column:1/-1"' : ''}><div class="plb-tile-ic">${plbEsc(b.icon)}</div><div class="plb-tile-body">${h.split('grid-column:1/-1').join('grid-column:auto')}</div></div>`; if(fl) return h; } if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="${full ? 'grid-column:1/-1' : (cols >= 3 ? '' : 'grid-column:' + c)}">${h}</div>`; }).join('');
+            const inner = (s.id === 's_tasks' && (s.blocks || []).length ? wtCoordHtml(oIdx) : '') + (s.blocks || []).map((b, bi) => { const _refd = plbIsTaskBlock(b) && (layout.sections || []).some(sc2 => (sc2.blocks || []).some(b2 => b2.type === 'taskslot' && b2.task_ref && b2.task_ref === b.key)); let h = _refd ? `<div style="grid-column:1/-1;font-size:13px;font-weight:600;margin-top:6px">${plbEsc(b.label || b.key)} <span style="font-weight:400;font-size:11px;color:var(--fg3)">· filled in above</span></div>` : plbBlockHtml(b, seq, status, oIdx); if(h && plbIsTaskBlock(b)) h += wtRow(b, oIdx, status, seq); if(h && b.icon && !plbIsTaskBlock(b)){ const fl = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; h = `<div class="plb-tile"${fl ? ' style="grid-column:1/-1"' : ''}><div class="plb-tile-ic">${plbEsc(b.icon)}</div><div class="plb-tile-body">${h.split('grid-column:1/-1').join('grid-column:auto')}</div></div>`; if(fl) return h; } if(!h || cols < 2) return h; const full = h.indexOf('grid-column:1/-1') >= 0 && b.type !== 'custcard'; const c = Math.min(cols, Math.max(1, +b.col || (bi % cols) + 1)); return `<div style="${full ? 'grid-column:1/-1' : (cols >= 3 ? '' : 'grid-column:' + c)}">${h}</div>`; }).join('');
             if(!inner) return '';
             const body = cols > 1 ? `<div class="plb-cg" style="--c:${cols}">${inner}</div>` : inner;
             const sp = [1,2,3].includes(+s.span) ? +s.span : 3;
@@ -5524,6 +5550,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           setStageField(seq, st, k, val);
           plbPersist(seq, st + '.' + k, val);
           plbUpdateMail(seq, status);
+          try { if(k.indexOf('__') > 0) window.wtAutoSync(seq, st, k); } catch(_){}
           if(!refresh) return;
           document.querySelectorAll('.plb-host').forEach(h => {
             if(h.dataset.seq !== seq || h.dataset.status !== status) return;
@@ -5818,7 +5845,8 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               h += F('Button label', inp('label', o.label)) + F('Moves the order to', `<div style="font-size:12px;color:var(--fg2);padding:6px 0">${plbEsc((() => { const i = PLB.stmap.findIndex(x => x.key === PLB.status); const n = PLB.stmap[i + 1]; return n ? n.label + ' (next status in the process)' : 'Next stage of the process'; })())}</div>`) + F('Hint text', inp('hint', o.hint));
             } else {
               const t = o.type;
-              if(t !== 'signoff' && t !== 'info') h += F('Label', inp('label', o.label));
+              if(t !== 'signoff' && t !== 'info' && t !== 'taskslot') h += F('Label', inp('label', o.label));
+              if(t === 'taskslot'){ const tb = []; (PLB.layout.sections || []).forEach(sc => (sc.blocks || []).forEach(bb => { if(plbIsTaskBlock(bb) && bb.key) tb.push(bb); })); h += F('Task of this step (shown here instead of at the bottom)', `<select onchange="plb.set('task_ref',this.value);plb.renderProps()"><option value="">— choose a task —</option>${tb.map(bb => `<option value="${plbEsc(bb.key)}" ${o.task_ref === bb.key ? 'selected' : ''}>${plbEsc(bb.label || bb.key)}</option>`).join('')}</select>`) + `<div style="font-size:11px;color:var(--fg3);margin-top:6px">The task input appears at this spot. Entering something completes the task in the list below, clearing it reopens the task.</div>`; }
               if(t === 'mailpreview') h += F('Subject', inp('subject', o.subject)) + F('Mail text ({customer}, {training}, {value}, {summaryLine}, {reviewComment} …)', `<textarea rows="8" oninput="plb.set('template',this.value)">${plbEsc(o.template||'')}</textarea>`);
               if(t === 'orderfield') h += `<label class="ffb-p-chk"><input type="checkbox" ${o.editable?'checked':''} onchange="plb.set('editable',this.checked)"> Editable (text / amount)</label>`;
               if(t === 'orderfield') h += F('Order attribute (a|b = first non-empty)', inp('source', o.source)) + F('Format', `<select onchange="plb.set('format',this.value)">${['text','textarea','select','cards','chips','currency','date_input','bool','link'].map(f=>`<option ${o.format===f?'selected':''}>${f}</option>`).join('')}</select>`) + F('Tile icon (emoji, optional)', inp('icon', o.icon, 'e.g. 🏢')) + ((o.format === 'select' || o.format === 'cards' || o.format === 'chips') ? F('Options, one per line: value | label | icon | description', `<textarea rows="6" style="width:100%;font-size:12px" oninput="plb.setOpts(this.value)" placeholder="after | 100 % after training | 🧾 | Invoice after delivery">${plbEsc((o.options || []).map(x => [x.value, x.label, x.icon || '', x.desc || ''].join(' | ').replace(/( \| )+$/, '')).join('\n'))}</textarea>`) + (o.format === 'cards' ? `<label class="plb-lbl" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" ${o.stack ? 'checked' : ''} onchange="plb.set('stack',this.checked)"> Compact list (cards stacked, icon left)</label>` : '') : '');
@@ -5884,6 +5912,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
             if(type === 'textarea') return { type, key:k, label:'Notes', placeholder:'' };
             if(type === 'mailpreview') return { type, label:'Mail preview', subject:'Booking confirmed: {customer}', template:'Hello team,\n\nthe booking for {customer} ({training}) was confirmed.\n\n{summaryLine}' };
             if(type === 'tasklist') return { type, label:'Tasks of this step' };
+            if(type === 'taskslot') return { type, label:'Task placeholder', task_ref:'' };
             if(type === 'orderfield') return { type, label:'New field', source:'customer', format:'text' };
             if(type === 'calc') return { type, label:'Training calculator' };
             if(type === 'date') return { type, key:k, label:'New date' };
