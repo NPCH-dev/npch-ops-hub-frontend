@@ -41,6 +41,15 @@ export default function Layout() {
   useEffect(() => { if (page !== 'wiki') localStorage.setItem('npch_sidebar_collapsed', collapsed ? '1' : '0') }, [collapsed, page])
   // legacy iframe pages and old CSS key off this body class
   useEffect(() => { document.body.classList.toggle('admin-mode', isAdmin && adminOn) }, [isAdmin, adminOn])
+  // tell the embedded legacy page directly, so it updates without a reload
+  useEffect(() => {
+    document.querySelectorAll('iframe').forEach(f => {
+      try {
+        const w = (f as HTMLIFrameElement).contentWindow as (Window & { ADMIN_MODE?: boolean; applyAdminMode?: () => void; __adminRerender?: () => void }) | null
+        if (w && typeof w.applyAdminMode === 'function' && !!w.ADMIN_MODE !== (isAdmin && adminOn)) { w.ADMIN_MODE = isAdmin && adminOn; w.applyAdminMode(); w.__adminRerender?.() }
+      } catch { /* cross-origin or not ready */ }
+    })
+  }, [isAdmin, adminOn])
   useEffect(() => { setMobileOpen(false) }, [loc.pathname])
   // Restore saved pane widths
   useEffect(() => {
