@@ -5831,7 +5831,7 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
               if(t === 'signoff') h += F('Description', `<textarea rows="3" oninput="plb.set('description',this.value)">${plbEsc(o.description)}</textarea>`) + F('Parties (key|label|checkbox text|role)', `<textarea rows="4" oninput="plb.setParties(this.value)">${plbEsc((o.parties||[]).map(x=>[x.key,x.label,x.checkbox_label||'',x.role||''].join('|')).join('\n'))}</textarea>`) + F('Done text', inp('done_text', o.done_text));
               if(PLB_TASKS[t]){
                 if(t === 'task_email') h += F('Recipient (default)', inp('to', o.to)) + F('Subject', inp('subject', o.subject)) + F('Mail text', `<textarea rows="5" oninput="plb.set('body',this.value)">${plbEsc(o.body||'')}</textarea>`);
-                if(t === 'task_document') h += F('Document type', `<select onchange="plb.set('doc_type',this.value)">${[['presentation','Presentation'],['excel','Excel'],['text','Text document'],['pdf','PDF']].map(x=>`<option value="${x[0]}" ${o.doc_type===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select>`) + F('Drive folder (link)', inp('drive_url', o.drive_url));
+                if(t === 'task_document') h += F('Document type', `<select onchange="plb.set('doc_type',this.value)">${[['presentation','Presentation'],['excel','Excel'],['text','Text document'],['pdf','PDF']].map(x=>`<option value="${x[0]}" ${o.doc_type===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select>`) + F('Drive folder (where the documents are saved)', plbDriveSelect(o.drive_url));
                 if(t === 'task_event') h += F('Participants', inp('participants', o.participants)) + F('Duration (minutes)', inp('duration', o.duration));
                 if(t === 'task_inform') h += F('Person or role to inform', inp('person', o.person)) + F('Message', `<textarea rows="3" oninput="plb.set('message',this.value)">${plbEsc(o.message||'')}</textarea>`);
                 if(t === 'task_approval') h += F('Approver role', `<select onchange="plb.set('approver_role',this.value)">${['management','finance','coordination','sales','recruitment'].map(x=>`<option ${o.approver_role===x?'selected':''}>${x}</option>`).join('')}</select>`);
@@ -12837,6 +12837,30 @@ tr:hover td { background: var(--bg3); cursor: pointer; }
           try { if(typeof window.smSetTab === 'function') window.smSetTab('ops'); } catch(e){}
           try { const o = MOCK[ix]; const si = (typeof STATUS_SP_IDX !== 'undefined') ? (STATUS_SP_IDX[statusKey || (o && o.status)] ?? STATUS_SP_IDX[o && o.status]) : undefined; if(si !== undefined && window.viewStep) window.viewStep(si); } catch(e){}
         }
+        // Drive folder dropdown for document tasks: the standard order sub-folders plus the folders read from Drive (n8n, login checked)
+        window.PLB_DRIVE = window.PLB_DRIVE || { list: null, loading: false, err: '' };
+        window.plbDriveLoad = async function(){
+          const D = window.PLB_DRIVE; if(D.loading) return; D.loading = true; D.err = '';
+          try {
+            const r = await fetch('https://hel1-n8n.npch-nobleprog.com/webhook/npch-drive-folders-6e1a9c4d2b7f4083a5d1e9c0b3f7a2d8', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + CONFIG.authToken }, body:'{}' });
+            if(!r.ok) throw new Error('HTTP ' + r.status);
+            const j = await r.json(); D.list = (j.folders || []).map(f => ({ id:f.id, name:f.name }));
+          } catch(e){ D.err = (e && e.message) || 'failed'; D.list = []; }
+          D.loading = false; try { plb.renderProps(); } catch(e){}
+        };
+        window.plbDriveSelect = function(cur){
+          const D = window.PLB_DRIVE; if(D.list === null && !D.loading) setTimeout(() => window.plbDriveLoad(), 0);
+          const std = [['agenda','Agenda'],['materials','Training Materials'],['contracts','Contracts'],['invoices','Invoices'],['misc','Miscellaneous'],['offers','Offers & PO']];
+          const val = cur || '';
+          const isStd = /^order:/.test(val), known = (D.list || []).some(f => 'https://drive.google.com/drive/folders/' + f.id === val);
+          let h = '<select onchange="plb.set(\'drive_url\',this.value)"><option value="">— not set —</option><optgroup label="In the order\'s own Drive folder">';
+          h += std.map(x => `<option value="order:${x[0]}" ${val === 'order:' + x[0] ? 'selected' : ''}>${x[1]}</option>`).join('') + '</optgroup>';
+          if(D.list && D.list.length) h += '<optgroup label="Other Drive folders">' + D.list.map(f => { const u = 'https://drive.google.com/drive/folders/' + f.id; return `<option value="${plbEsc(u)}" ${val === u ? 'selected' : ''}>${plbEsc(f.name)}</option>`; }).join('') + '</optgroup>';
+          if(val && !isStd && !known) h += `<option value="${plbEsc(val)}" selected>${plbEsc(val)}</option>`;
+          h += '</select>';
+          h += `<div style="font-size:11px;color:var(--fg3);margin-top:4px">${D.loading ? 'Reading the Drive folders…' : D.err ? 'Drive folders could not be read (' + plbEsc(D.err) + ').' : 'Read from Google Drive.'} <a href="#" onclick="PLB_DRIVE.list=null;plbDriveLoad();return false">Reload</a></div>`;
+          return h;
+        };
         window.openOrderById = async function(id, statusKey){
           if(!id) return;
           try { if(document.documentElement.classList.contains('embed') && window.parent !== window && (location.hash || '').replace('#','').split('?')[0] !== 'orders'){ sessionStorage.setItem('npch_open_order', id); if(statusKey) sessionStorage.setItem('npch_open_status', statusKey); window.parent.location.hash = '#/orders'; return; } } catch(e){}
