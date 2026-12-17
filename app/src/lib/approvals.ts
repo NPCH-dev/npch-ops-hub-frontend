@@ -1,3 +1,4 @@
+import { hasRoleName } from './roles'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 
@@ -8,7 +9,7 @@ type OrderRow = { id: string; customer_name?: string; training_title?: string; e
 // Open approvals for the current user: order candidates waiting for management plus entries of /approvals.
 export function usePendingApprovals(role: string | undefined) {
   const [items, setItems] = useState<PendingItem[]>([])
-  const approver = role === 'admin' || role === 'management'
+  const approver = hasRoleName(role, 'admin', 'management')
   const load = useCallback(async () => {
     const out: PendingItem[] = []
     try {

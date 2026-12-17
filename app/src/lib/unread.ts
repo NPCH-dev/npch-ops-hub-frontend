@@ -1,3 +1,4 @@
+import { hasRoleName } from './roles'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 
@@ -20,14 +21,14 @@ export function useUnread(user: { full_name?: string; email?: string; role?: str
         const x = o.extra || {}
         const arrived = Math.max(new Date(o.created_at || 0).getTime(), new Date(x.approval?.decidedAt || 0).getTime())
         if (x.archived || seen.has(o.id) || !arrived || arrived <= base) return false
-        if (user.role === 'admin' || user.role === 'management') return true
+        if (hasRoleName(user.role, 'admin', 'management')) return true
         return ['sales', 'coordinator', 'recruiter', 'finance', 'financeOwner'].some(k => x[k] && sameName(x[k], user.full_name || user.email))
       }).length
     } catch { /* keep zero */ }
     try {
       const [m, rows] = await Promise.all([api<Marks>('/read-marks?kind=booking'), api<any[]>('/booking-imports?limit=200')])
       const base = new Date(m.baseline).getTime(), seen = new Set(m.refs)
-      const all = user.role === 'admin' || user.role === 'management'
+      const all = hasRoleName(user.role, 'admin', 'management')
       next.bookings = (Array.isArray(rows) ? rows : []).filter(b => {
         if (!(b.company || b.course_name) || seen.has(b.message_id)) return false
         const t = new Date(b.received_at || b.created_at || 0).getTime()

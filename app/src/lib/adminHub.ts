@@ -1,3 +1,4 @@
+import { hasRoleName } from './roles'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 
@@ -15,7 +16,7 @@ export function useAdminHub(user: { full_name?: string; email?: string; role?: s
   const [c, setC] = useState({ unread: 0, active: 0, overdue: 0 })
   const load = useCallback(async () => {
     if (!user?.email) return
-    const all = user.role === 'admin' || user.role === 'management'
+    const all = hasRoleName(user.role, 'admin', 'management')
     const me = user.full_name || user.email
     const mine = (o?: string | null) => all || same(o, me)
     const next = { unread: 0, active: 0, overdue: 0 }

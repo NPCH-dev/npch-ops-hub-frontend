@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, clearToken, getToken, login as apiLogin, googleLogin, setToken, setUnauthorizedHandler } from './lib/api'
+import { hasRoleName } from './lib/roles'
 import type { User } from './lib/types'
 
 type Ctx = {
@@ -35,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(() => ({
     user, loading, signIn, signInGoogle, signOut,
-    hasRole: (...roles) => !!user && (user.role === 'admin' || roles.includes(user.role) || (user.roles ?? []).some(r => roles.includes(r))),
+    hasRole: (...roles) => !!user && (hasRoleName(user.role, 'admin') || hasRoleName(user.role, ...roles) || (user.roles ?? []).some(r => roles.includes(r))),
   }), [user, loading, signIn, signInGoogle, signOut])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

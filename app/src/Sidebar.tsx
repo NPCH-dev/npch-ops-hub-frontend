@@ -26,6 +26,7 @@ function useExtraCompanies() {
   return list
 }
 
+import { hasRoleName } from './lib/roles'
 export default function Sidebar({ hub = { unread: 0, active: 0, overdue: 0 }, approvals = 0, unread = { orders: 0, bookings: 0 }, page, showAll, onlyPages, collapsed, mobileOpen, onNavigate, onClose, user }: {
   hub?: { unread: number; active: number; overdue: number }; approvals?: number; unread?: { orders: number; bookings: number }; page: string; showAll: boolean; onlyPages?: string[] | null; collapsed: boolean; mobileOpen: boolean; onNavigate: () => void; onClose: () => void
   user: { name: string; role: string; initials: string }
@@ -36,7 +37,7 @@ export default function Sidebar({ hub = { unread: 0, active: 0, overdue: 0 }, ap
   const link = (i: NavItem, style?: string) => (
     <Link key={i.to} to={i.to} onClick={onNavigate} className={itemCls(i.page === page && !(i.page === 'finance-admin' && /^\/finance-admin\/x-/.test(pathname))) + (style ? ' ' + style : '')}>
       <Icon svg={i.icon} />{i.label}
-      {i.page === 'orders' && unread.orders > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 py-px text-[10px] font-bold text-accent-fg" title={unread.orders + (unread.orders === 1 ? (user.role === 'admin' || user.role === 'management' ? ' new order that you have not opened yet' : ' new order in your project team that you have not opened yet') : (user.role === 'admin' || user.role === 'management' ? ' new orders that you have not opened yet' : ' new orders in your project team that you have not opened yet'))} aria-label={unread.orders + ' unread orders'}>{unread.orders > 99 ? '99+' : unread.orders}</span>}
+      {i.page === 'orders' && unread.orders > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 py-px text-[10px] font-bold text-accent-fg" title={unread.orders + (unread.orders === 1 ? (hasRoleName(user.role, 'admin', 'management') ? ' new order that you have not opened yet' : ' new order in your project team that you have not opened yet') : (hasRoleName(user.role, 'admin', 'management') ? ' new orders that you have not opened yet' : ' new orders in your project team that you have not opened yet'))} aria-label={unread.orders + ' unread orders'}>{unread.orders > 99 ? '99+' : unread.orders}</span>}
       {i.page === 'bookings' && unread.bookings > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 py-px text-[10px] font-bold text-accent-fg" title={unread.bookings + (unread.bookings === 1 ? ' new booking that you have not opened yet' : ' new bookings that you have not opened yet')} aria-label={unread.bookings + ' unread bookings'}>{unread.bookings > 99 ? '99+' : unread.bookings}</span>}
       {i.page === 'finance-admin' && (hub.unread > 0 || hub.active > 0 || hub.overdue > 0) && (
         <span className="ml-auto flex items-center gap-1">

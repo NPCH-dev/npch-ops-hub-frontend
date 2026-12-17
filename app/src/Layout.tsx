@@ -5,6 +5,7 @@ import AiPanel from './AiPanel'
 import Header from './Header'
 import Sidebar from './Sidebar'
 import { usePendingApprovals } from './lib/approvals'
+import { hasRoleName } from './lib/roles'
 import { useUnread } from './lib/unread'
 import { useAdminHub } from './lib/adminHub'
 import { getViewAs, pagesFor } from './lib/viewAs'
@@ -20,7 +21,7 @@ export default function Layout() {
   const [adminOn, setAdminOn] = useState(() => lsBool('npch_admin_mode', false))
   const [collapsed, setCollapsed] = useState(() => lsBool('npch_sidebar_collapsed', false))
   const [mobileOpen, setMobileOpen] = useState(false)
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = hasRoleName(user?.role, 'admin') || (user?.roles ?? []).includes('admin')
   const pending = usePendingApprovals(user?.role)
   const unread = useUnread(user)
   const hub = useAdminHub(user)
