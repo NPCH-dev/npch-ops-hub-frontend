@@ -41,6 +41,12 @@ export default function Layout() {
   useEffect(() => { if (page !== 'wiki') localStorage.setItem('npch_sidebar_collapsed', collapsed ? '1' : '0') }, [collapsed, page])
   // legacy iframe pages and old CSS key off this body class
   useEffect(() => { document.body.classList.toggle('admin-mode', isAdmin && adminOn) }, [isAdmin, adminOn])
+  // leaving a page forgets the remembered order view, so the next visit starts at the module's initial view (a reload keeps it)
+  const firstRoute = useRef(true)
+  useEffect(() => {
+    if (firstRoute.current) { firstRoute.current = false; return }
+    try { sessionStorage.removeItem('npch_orders_view') } catch { /* ignore */ }
+  }, [loc.pathname])
   // tell the embedded legacy page directly, so it updates without a reload
   useEffect(() => {
     document.querySelectorAll('iframe').forEach(f => {
