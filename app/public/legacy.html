@@ -20626,7 +20626,7 @@ window.apSend = async function(id) {
   } catch (e) { showToast('Error: ' + e.message); }
 };
 window.apCoordNames = async function(){
-  let all = []; try { const r = await api('/users'); all = (Array.isArray(r) ? r : (r.items || r.users || [])).filter(u => u.is_active !== false); } catch(e){}
+  let all = []; for (const path of ['/admin/users', '/users']) { try { const r = await api(path); all = (Array.isArray(r) ? r : (r.items || r.users || [])).filter(u => u.is_active !== false); if (all.length) break; } catch(e){} }
   const nm = u => u.full_name || u.name || u.email;
   let co = all.filter(u => (u.roles || []).some(r => String(r.name || r).toLowerCase() === 'coordination')).map(nm).filter(Boolean);
   if(!co.length) co = all.map(nm).filter(Boolean);
